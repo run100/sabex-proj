@@ -892,18 +892,18 @@ class SabWikiPageTest extends TestCase
         $this->assertCount(19, $context['rebirths']['levels'] ?? []);
         $this->assertSame('Rare', $context['rebirths']['levels'][0]['rarity'] ?? null);
         $this->assertSame('Secret', $context['rebirths']['levels'][15]['rarity'] ?? null);
-        $this->assertSame('2026-09-01', $context['rebirths']['verified_at'] ?? null);
-        $this->assertSame('Steal a Brainrot Rebirth List (Sep 2026) — All 19 Levels', $context['seoTitle']);
-        $this->assertStringContainsString('Updated Sep 2026', $context['seoDescription']);
+        $this->assertSame('2026-12-25', $context['rebirths']['verified_at'] ?? null);
+        $this->assertSame('Steal a Brainrot Rebirth List (Dec 2026) — All 19 Levels', $context['seoTitle']);
+        $this->assertStringContainsString('Updated Dec 2026', $context['seoDescription']);
         $this->assertSame('Steal a Brainrot Rebirth List — All 19 Levels', $context['wikiH1']);
         $this->assertCount(11, $context['wikiFaqItems']);
 
         $response = $this->get('/wiki/steal-a-brainrot-rebirth-list');
         $response->assertOk();
-        $response->assertSee('Steal a Brainrot Rebirth List (Sep 2026) — All 19 Levels', false);
+        $response->assertSee('Steal a Brainrot Rebirth List (Dec 2026) — All 19 Levels', false);
         $response->assertSee('All 19 Steal a Brainrot Rebirth requirements and rewards', false);
         $response->assertSee('<h1 class="sab-wiki-title">Steal a Brainrot Rebirth List — All 19 Levels</h1>', false);
-        $response->assertSee('19 Rebirth levels · Updated Sep 1, 2026', false);
+        $response->assertSee('19 Rebirth levels · Updated Dec 25, 2026', false);
         $response->assertSee('id="all-rebirth-requirements"', false);
         $response->assertSee('id="all-rebirth-rewards"', false);
         $response->assertSee('id="how-to-rebirth"', false);

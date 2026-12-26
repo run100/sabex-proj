@@ -16,7 +16,7 @@
   const chunkPromises = new Map();
 
   async function fetchJson(url) {
-    const response = await fetch(url, { credentials: 'same-origin' });
+    const response = await fetch(url, { mode: 'cors', credentials: 'omit' });
     if (!response.ok) throw new Error(`Catalog request failed: ${response.status}`);
     return response.json();
   }
@@ -32,9 +32,25 @@
   async function loadCatalog() {
     if (data?.brainrots?.length) return;
     const manifestUrl = config.catalogManifestUrl;
-    if (!manifestUrl) throw new Error('Calculator catalog URL is missing.');
-    const manifest = await fetchJson(manifestUrl);
-    const bootstrap = await fetchJson(manifest.bootstrap);
+    let manifest = (config.catalogManifest && typeof config.catalogManifest.bootstrap === 'string')
+      ? config.catalogManifest
+      : null;
+    let bootstrap = null;
+
+    if (manifest) {
+      try {
+        bootstrap = await fetchJson(manifest.bootstrap);
+      } catch (error) {
+        manifest = null;
+      }
+    }
+
+    if (!manifest) {
+      if (!manifestUrl) throw new Error('Calculator catalog URL is missing.');
+      manifest = await fetchJson(manifestUrl);
+      bootstrap = await fetchJson(manifest.bootstrap);
+    }
+
     data = {
       ...bootstrap,
       brainrots: bootstrap.brainrots || bootstrap.items || [],
@@ -60,9 +76,41 @@
     return data.brainrots.find((row) => row.slug === slug || String(row.id) === String(id)) || null;
   }
 
+  function parsePositiveValue(rawVal) {
+    if (rawVal === null || rawVal === undefined || rawVal === '') return null;
+    const num = Number(rawVal);
+    return Number.isFinite(num) && num > 0 ? num : null;
+  }
+
+  function effectiveMutationsFor(brainrot) {
+    const baseList = Array.isArray(brainrot?.mutations) ? brainrot.mutations.slice() : [];
+    if (Number(brainrot?.baseIncome || 0) <= 0) return baseList;
+    const seenNames = new Set(
+      baseList.map((row) => String(row?.name || '').trim().toLowerCase()).filter(Boolean)
+    );
+    (data.mutations || []).forEach((gm) => {
+      const name = String(gm?.name || '').trim();
+      const key = name.toLowerCase();
+      if (!name || seenNames.has(key)) return;
+      seenNames.add(key);
+      baseList.push({
+        id: gm.id || ('meta-' + key.replace(/[^a-z0-9]+/g, '-')),
+        name,
+        multiplier: Number(gm.multiplier || 1),
+        image: gm.image || null,
+        robuxValue: null,
+        fromGlobalMeta: true,
+      });
+    });
+    return baseList;
+  }
+
   async function loadBrainrotDetails(indexItem) {
     if (!indexItem) throw new Error('Brainrot is missing from the catalog.');
-    if (Array.isArray(indexItem.mutations)) return indexItem;
+    if (Array.isArray(indexItem.mutations)) {
+      indexItem.mutations = effectiveMutationsFor(indexItem);
+      return indexItem;
+    }
     const chunkId = String(indexItem.chunk || '');
     const chunkUrl = data.manifest?.chunks?.[chunkId];
     if (!chunkUrl) throw new Error(`Catalog chunk is missing: ${chunkId}`);
@@ -70,13 +118,17 @@
       chunkPromises.set(chunkId, fetchJson(chunkUrl).then((payload) => {
         (payload.brainrots || []).forEach((row) => {
           const target = data.brainrots.find((item) => item.slug === row.slug || String(item.id) === String(row.id));
-          if (target) Object.assign(target, row);
+          if (target) {
+            Object.assign(target, row);
+            target.mutations = effectiveMutationsFor(target);
+          }
         });
         return payload;
       }));
     }
     await chunkPromises.get(chunkId);
     if (!Array.isArray(indexItem.mutations)) throw new Error(`Catalog item is missing details: ${indexItem.slug}`);
+    indexItem.mutations = effectiveMutationsFor(indexItem);
     return indexItem;
   }
 
@@ -98,8 +150,22 @@
     traits: [],
     traitDescending: true,
     rarityFilter: '',
+    brainrotLimit: 48,
     configTab: 'mutation',
   };
+
+  let helpRendered = false;
+
+  function debounce(fn, waitMs) {
+    let timer = null;
+    return function (...args) {
+      if (timer !== null) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        timer = null;
+        fn.apply(this, args);
+      }, waitMs);
+    };
+  }
 
   const modal = root.querySelector('[data-modal]');
   const dialog = root.querySelector('.sab-calc-dialog');
@@ -130,12 +196,17 @@
     return sign + '$' + v.replace('.0', '') + '/s';
   }
 
-  function image(src, alt, cls) {
+  function image(src, alt, cls, size = 56) {
     const img = document.createElement('img');
-    img.src = src || '';
+    if (src) img.src = src;
     img.alt = alt || '';
     img.className = cls || '';
+    if (size > 0) {
+      img.width = size;
+      img.height = size;
+    }
     img.loading = 'lazy';
+    img.decoding = 'async';
     return img;
   }
 
@@ -160,10 +231,18 @@
     });
     const incomeMultiplier = (Number(mutation.multiplier || 1) + additiveTraitMult) * multiplicativeTraitMult;
     const calculatedIncome = Number(item.brainrot.baseIncome || 0) * incomeMultiplier * item.quantity;
-    const baseValue = Number.isFinite(Number(mutation.robuxValue)) ? Number(mutation.robuxValue) : Number(item.brainrot.robuxValue);
+    const mutVal = parsePositiveValue(mutation.robuxValue);
+    const brVal = mutation.fromGlobalMeta ? null : parsePositiveValue(item.brainrot.robuxValue);
+    const rawVal = mutVal !== null ? mutVal : brVal;
+    const baseValue = (rawVal !== null && rawVal !== undefined && rawVal !== '' && Number.isFinite(Number(rawVal)))
+      ? Number(rawVal)
+      : null;
     const streak = streakMultiplier(item.traits.length);
-    const traitValueMultiplier = Math.max(0.1, 1 + item.traits.reduce((sum, trait) => sum + (Number(trait.valueMultiplier || 1) - 1), 0) * streak);
-    const value = Number.isFinite(baseValue) ? Math.round(baseValue * traitValueMultiplier) * item.quantity : null;
+    const traitValueMultiplier = Math.max(0.1, 1 + item.traits.reduce((sum, trait) => {
+      if (trait.valueMultiplier === null || trait.valueMultiplier === undefined || trait.valueMultiplier === '') return sum;
+      return sum + (Number(trait.valueMultiplier) - 1);
+    }, 0) * streak);
+    const value = baseValue !== null ? Math.round(baseValue * traitValueMultiplier) * item.quantity : null;
     return { calculatedIncome, incomeMultiplier, value, baseValue, traitValueMultiplier };
   }
 
@@ -179,9 +258,14 @@
     return items.reduce((acc, item) => {
       const calc = calcItem(item);
       acc.income += calc.calculatedIncome;
-      if (calc.value !== null) acc.value += calc.value;
+      if (calc.value === null) {
+        acc.hasPendingValue = true;
+      } else {
+        acc.value += calc.value;
+        acc.hasKnownValue = true;
+      }
       return acc;
-    }, { income: 0, value: 0 });
+    }, { income: 0, value: 0, hasPendingValue: false, hasKnownValue: false });
   }
 
   function escapeHtml(value) {
@@ -235,7 +319,7 @@
             </div>
             <div style="margin-top:.75rem;display:flex;flex-wrap:wrap;align-items:center;gap:.75rem">
               <span class="sab-calc-income" style="font-weight:900">${income(calc.calculatedIncome).replace('+', '')}</span>
-              <span class="sab-calc-value" style="font-weight:900">${calc.value === null ? 'N/A' : money(calc.value) + '+'}</span>
+              <span class="sab-calc-value" style="font-weight:900">${calc.value === null ? escapeHtml(ui.valuePending || 'Pending') : money(calc.value) + '+'}</span>
               <button type="button" style="padding:0 .5rem;color:#94a3b8;cursor:pointer;background:none;border:none" data-dec="${index}">−</button>
               <span style="font-weight:700;color:#fff">${item.quantity}</span>
               <button type="button" style="padding:0 .5rem;color:#94a3b8;cursor:pointer;background:none;border:none" data-inc="${index}">+</button>
@@ -272,9 +356,12 @@
 
     const total = totals(items);
     if (totalBox) {
+      const totalValueLabel = total.hasPendingValue
+        ? escapeHtml(ui.valuePending || 'Pending')
+        : `${money(total.value)}${total.value > 0 ? '+' : ''}`;
       totalBox.innerHTML = items.length ? `
         <div style="display:flex;justify-content:space-between;gap:1rem"><span style="color:#64748b">${escapeHtml(ui.totalIncome || 'Total Income')}</span><span class="sab-calc-income" style="font-weight:900">${income(total.income).replace('+', '')}</span></div>
-        <div style="display:flex;justify-content:space-between;gap:1rem"><span style="color:#64748b">${escapeHtml(ui.totalValue || 'Total Value')}</span><span class="sab-calc-value" style="font-weight:900">${money(total.value)}${total.value > 0 ? '+' : ''}</span></div>
+        <div style="display:flex;justify-content:space-between;gap:1rem"><span style="color:#64748b">${escapeHtml(ui.totalValue || 'Total Value')}</span><span class="sab-calc-value" style="font-weight:900">${totalValueLabel}</span></div>
       ` : '';
     }
   }
@@ -333,7 +420,7 @@
             <span class="trades-create-slot__name">${escapeHtml(item.brainrot.name)}</span>
             <span class="trades-create-slot__meta">${escapeHtml(item.mutation?.name || ui.defaultMutation || 'Default')}</span>
             ${traitsHtml}
-            <span class="trades-create-slot__value">${calc.value === null ? 'N/A' : money(calc.value)}</span>
+            <span class="trades-create-slot__value">${calc.value === null ? escapeHtml(ui.valuePending || 'Pending') : money(calc.value)}</span>
             <span class="trades-create-slot__remove" data-remove="${i}" role="button" aria-label="Remove item">×</span>
           `;
           slots.appendChild(slot);
@@ -363,10 +450,13 @@
 
     const total = totals(items);
     if (totalBox) {
+      const gridTotalValue = items.length && total.hasPendingValue
+        ? escapeHtml(ui.valuePending || 'Pending')
+        : money(total.value);
       totalBox.innerHTML = `
         <div class="trades-create-stat">
           <span class="trades-create-stat__label">Value</span>
-          <span class="trades-create-stat__value trades-create-stat__value--value">${money(total.value)}</span>
+          <span class="trades-create-stat__value trades-create-stat__value--value">${gridTotalValue}</span>
         </div>
         <div class="trades-create-stat">
           <span class="trades-create-stat__label">Income</span>
@@ -382,17 +472,33 @@
     const offer = totals(state.offer);
     const receive = totals(state.receive);
     const incomeDiff = receive.income - offer.income;
+    const hasPendingValue = offer.hasPendingValue || receive.hasPendingValue;
     const valueDiff = receive.value - offer.value;
     const valuePct = offer.value > 0 ? (valueDiff / offer.value) * 100 : (receive.value > 0 ? 100 : 0);
     let deal = ui.fairTrade || 'Fair trade';
-    if (state.offer.length && state.receive.length && valuePct > 10) { deal = ui.winTrade || 'Win trade'; }
-    if (state.offer.length && state.receive.length && valuePct < -10) { deal = ui.loseTrade || 'Lose trade'; }
+    if (!hasPendingValue && state.offer.length && state.receive.length && valuePct > 10) { deal = ui.winTrade || 'Win trade'; }
+    if (!hasPendingValue && state.offer.length && state.receive.length && valuePct < -10) { deal = ui.loseTrade || 'Lose trade'; }
     const dealClass = deal === (ui.winTrade || 'Win trade') ? 'sab-calc-deal-good' : (deal === (ui.loseTrade || 'Lose trade') ? 'sab-calc-deal-bad' : 'sab-calc-deal-fair');
     let statusText = rotTheme ? (ui.compareEmpty || 'Add items to compare trades') : (ui.compareBothEmpty || 'Add items to both sides to check W/F/L.');
     if (!rotTheme && state.offer.length && !state.receive.length) statusText = ui.compareNeedReceive || 'Add items to You Receive to compare the trade.';
     if (!rotTheme && !state.offer.length && state.receive.length) statusText = ui.compareNeedOffer || 'Add items to Your Offer to compare the trade.';
     if (rotTheme && (state.offer.length || state.receive.length) && !(state.offer.length && state.receive.length)) {
       statusText = ui.compareBothEmpty || 'Add items to both sides to compare trades';
+    }
+
+    if (state.offer.length && state.receive.length && hasPendingValue) {
+      compare.innerHTML = `
+        <div>
+          <p class="text-xs uppercase tracking-wide text-slate-500">${escapeHtml(ui.incomeLabel || 'Income')}</p>
+          <p class="${incomeDiff >= 0 ? 'sab-calc-income' : 'sab-calc-danger'} text-2xl font-black">${income(incomeDiff)}</p>
+        </div>
+        <div>
+          <p class="text-xs uppercase tracking-wide text-slate-500">${escapeHtml(ui.valueLabel || 'Value')}</p>
+          <p class="text-lg font-black text-slate-300">${escapeHtml(ui.valuePending || 'Pending')}</p>
+        </div>
+        <span class="sab-calc-deal-pill sab-calc-deal-fair">${escapeHtml(ui.valuePendingConclusion || 'Value Pending · Income Comparison Only')}</span>
+      `;
+      return;
     }
 
     compare.innerHTML = state.offer.length && state.receive.length ? `
@@ -451,6 +557,7 @@
     if (searchBrainrot) searchBrainrot.value = '';
     if (searchTrait) searchTrait.value = '';
     state.rarityFilter = '';
+    state.brainrotLimit = 48;
     state.configTab = 'mutation';
     document.body.classList.add('sab-calc-modal-open');
     modal.classList.add('is-open');
@@ -487,7 +594,15 @@
     root.querySelector('[data-modal-footer]')?.classList.toggle('hidden', showPicker);
     if (showPicker) { renderRarityFilters(); renderBrainrotGrid(); return; }
     const selectedImage = root.querySelector('[data-selected-image]');
-    if (selectedImage) selectedImage.src = state.selected.image || '';
+    if (selectedImage) {
+      if (state.selected.image) {
+        selectedImage.src = state.selected.image;
+        selectedImage.hidden = false;
+      } else {
+        selectedImage.removeAttribute('src');
+        selectedImage.hidden = true;
+      }
+    }
     const selectedName = root.querySelector('[data-selected-name]');
     if (selectedName) selectedName.textContent = state.selected.name;
     const selectedMeta = root.querySelector('[data-selected-meta]');
@@ -522,15 +637,17 @@
     if (!brainrotGrid || !searchBrainrot) return;
     const q = searchBrainrot.value.toLowerCase().trim();
     brainrotGrid.innerHTML = '';
-    const items = data.brainrots
+    const matched = data.brainrots
       .filter(item => !q || item.name.toLowerCase().includes(q))
-      .filter(item => !state.rarityFilter || rarityKey(item.rarity) === state.rarityFilter)
-      .slice(0, 160);
+      .filter(item => !state.rarityFilter || rarityKey(item.rarity) === state.rarityFilter);
 
-    if (!items.length) {
+    if (!matched.length) {
       brainrotGrid.innerHTML = `<div class="sab-calc-empty-grid">${escapeHtml(ui.noBrainrotsFound || 'No matching Brainrots found.')}</div>`;
       return;
     }
+
+    const items = matched.slice(0, state.brainrotLimit);
+    const frag = document.createDocumentFragment();
 
     items.forEach(item => {
       const btn = document.createElement('button');
@@ -539,7 +656,7 @@
       btn.className = `sab-calc-brainrot-btn${isSelected ? ' is-selected' : ''}`;
       const imageWrap = document.createElement('span');
       imageWrap.className = 'sab-calc-brainrot-img-wrap';
-      imageWrap.appendChild(image(item.image, item.name, 'sab-calc-brainrot-img'));
+      imageWrap.appendChild(image(item.image, item.name, 'sab-calc-brainrot-img', 56));
       btn.appendChild(imageWrap);
       const name = document.createElement('p');
       name.className = 'sab-calc-brainrot-name';
@@ -566,13 +683,32 @@
           btn.disabled = false;
         }
       });
-      brainrotGrid.appendChild(btn);
+      frag.appendChild(btn);
     });
+
+    const remaining = matched.length - items.length;
+    if (remaining > 0) {
+      const moreWrap = document.createElement('div');
+      moreWrap.className = 'sab-calc-grid-more-wrap';
+      const moreBtn = document.createElement('button');
+      moreBtn.type = 'button';
+      moreBtn.className = 'sab-calc-grid-more-btn';
+      moreBtn.textContent = `Show more (${remaining} remaining)`;
+      moreBtn.addEventListener('click', () => {
+        state.brainrotLimit += 72;
+        renderBrainrotGrid();
+      });
+      moreWrap.appendChild(moreBtn);
+      frag.appendChild(moreWrap);
+    }
+
+    brainrotGrid.appendChild(frag);
   }
 
   function renderRarityFilters() {
     if (!rarityFilters) return;
     rarityFilters.innerHTML = '';
+    const frag = document.createDocumentFragment();
     [{ key: '', label: rarityAll }, ...rarityOptions].forEach(option => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -581,22 +717,25 @@
       btn.textContent = option.label;
       btn.addEventListener('click', () => {
         state.rarityFilter = option.key;
+        state.brainrotLimit = 48;
         renderRarityFilters();
         renderBrainrotGrid();
       });
-      rarityFilters.appendChild(btn);
+      frag.appendChild(btn);
     });
+    rarityFilters.appendChild(frag);
   }
 
   function renderMutations() {
     if (!mutationGrid || !state.selected) return;
     mutationGrid.innerHTML = '';
+    const frag = document.createDocumentFragment();
     state.selected.mutations.forEach(mutation => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'sab-calc-chip sab-calc-mutation-btn sab-calc-mutation-chip text-sm font-bold text-slate-300';
       btn.classList.toggle('is-selected', state.mutation?.id === mutation.id);
-      if (mutation.image) btn.appendChild(image(mutation.image, mutation.name, 'sab-calc-mutation-img'));
+      if (mutation.image) btn.appendChild(image(mutation.image, mutation.name, 'sab-calc-mutation-img', 20));
       const label = document.createElement('span');
       label.textContent = `${mutation.name} (${mutation.multiplier}x)`;
       btn.appendChild(label);
@@ -609,8 +748,20 @@
         state.configTab = 'traits';
         renderModal(false);
       });
-      mutationGrid.appendChild(btn);
+      frag.appendChild(btn);
     });
+    mutationGrid.appendChild(frag);
+  }
+
+  function applyTraitSelectionVisual(btn, mark, isSelected) {
+    btn.classList.toggle('is-selected', isSelected);
+    if (isSelected) {
+      mark.style.cssText = 'width:18px;height:18px;border-radius:50%;background:#16a34a;display:flex;align-items:center;justify-content:center;font-size:.6rem;font-weight:700;color:#fff;flex-shrink:0';
+      mark.textContent = '✓';
+    } else {
+      mark.style.cssText = 'font-size:.75rem;color:#475569;flex-shrink:0;line-height:1';
+      mark.textContent = '+';
+    }
   }
 
   function renderTraits() {
@@ -623,34 +774,36 @@
     const traitCount = root.querySelector('[data-trait-count]');
     if (traitCount) traitCount.textContent = state.traits.length;
     traitGrid.innerHTML = '';
+    const frag = document.createDocumentFragment();
     traits.forEach(trait => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'sab-calc-chip sab-calc-trait text-left';
-      btn.classList.toggle('is-selected', selectedIds.has(trait.id));
-      btn.appendChild(image(trait.image, '', 'sab-calc-trait-img'));
+      btn.appendChild(image(trait.image, '', 'sab-calc-trait-img', 24));
       const text = document.createElement('span');
       text.className = 'min-w-0';
       text.innerHTML = `<span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.75rem;font-weight:700;color:#fff">${escapeHtml(trait.name)}</span><span style="display:block;font-size:.65rem;color:#64748b">${escapeHtml(trait.multiplier)}x</span>`;
       btn.appendChild(text);
       const mark = document.createElement('span');
-      const sel = selectedIds.has(trait.id);
-      if (sel) {
-        mark.style.cssText = 'width:18px;height:18px;border-radius:50%;background:#16a34a;display:flex;align-items:center;justify-content:center;font-size:.6rem;font-weight:700;color:#fff;flex-shrink:0';
-        mark.textContent = '✓';
-      } else {
-        mark.style.cssText = 'font-size:.75rem;color:#475569;flex-shrink:0;line-height:1';
-        mark.textContent = '+';
-      }
+      applyTraitSelectionVisual(btn, mark, selectedIds.has(trait.id));
       btn.appendChild(mark);
       btn.addEventListener('click', () => {
         const idx = state.traits.findIndex(row => row.id === trait.id);
-        if (idx >= 0) state.traits.splice(idx, 1);
-        else state.traits.push(trait);
-        renderModal(false);
+        let nowSelected = false;
+        if (idx >= 0) {
+          state.traits.splice(idx, 1);
+        } else {
+          state.traits.push(trait);
+          nowSelected = true;
+        }
+        applyTraitSelectionVisual(btn, mark, nowSelected);
+        const countEl = root.querySelector('[data-trait-count]');
+        if (countEl) countEl.textContent = state.traits.length;
+        renderIncomeBox();
       });
-      traitGrid.appendChild(btn);
+      frag.appendChild(btn);
     });
+    traitGrid.appendChild(frag);
   }
 
   function renderIncomeBox() {
@@ -702,9 +855,11 @@
   }
 
   function renderHelpSection() {
+    if (helpRendered) return;
     const streakBox = root.querySelector('[data-streak-help]');
     const bonusBox = root.querySelector('[data-trait-value-bonuses]');
     if (!streakBox || !bonusBox) return;
+    helpRendered = true;
 
     const streakEntries = Object.entries(data.streakMultipliers || {})
       .map(([threshold, multiplier]) => ({ threshold: Number(threshold), multiplier: Number(multiplier) }))
@@ -725,7 +880,9 @@
 
     const tiers = {};
     (data.traits || []).forEach(trait => {
-      const pct = Math.round((Number(trait.valueMultiplier || 1) - 1) * 100);
+      if (trait.valueMultiplier === null || trait.valueMultiplier === undefined || trait.valueMultiplier === '') return;
+      const pct = Math.round((Number(trait.valueMultiplier) - 1) * 100);
+      if (pct === 0) return;
       tiers[pct] = tiers[pct] || [];
       tiers[pct].push(trait);
     });
@@ -745,7 +902,7 @@
           <div class="sab-calc-bonus-tags">
             ${traits.map(trait => `
               <span class="sab-calc-bonus-tag">
-                ${trait.image ? `<img src="${escapeHtml(trait.image)}" alt="">` : ''}
+                ${trait.image ? `<img src="${escapeHtml(trait.image)}" alt="" width="16" height="16" loading="lazy" decoding="async">` : ''}
                 <span>${escapeHtml(trait.name)}</span>
               </span>
             `).join('')}
@@ -983,10 +1140,22 @@
   const helpToggle = root.querySelector('[data-help-toggle]');
   const helpPanel = root.querySelector('[data-help]');
   if (helpToggle && helpPanel) {
-    helpToggle.addEventListener('click', () => helpPanel.classList.toggle('hidden'));
+    helpToggle.addEventListener('click', () => {
+      if (helpPanel.classList.contains('hidden')) {
+        renderHelpSection();
+      }
+      helpPanel.classList.toggle('hidden');
+    });
   }
-  searchBrainrot?.addEventListener('input', renderBrainrotGrid);
-  searchTrait?.addEventListener('input', renderTraits);
+  const debouncedBrainrotSearch = debounce(() => {
+    state.brainrotLimit = 48;
+    renderBrainrotGrid();
+  }, 120);
+  const debouncedTraitSearch = debounce(() => {
+    renderTraits();
+  }, 100);
+  searchBrainrot?.addEventListener('input', debouncedBrainrotSearch);
+  searchTrait?.addEventListener('input', debouncedTraitSearch);
   modal?.addEventListener('click', event => { if (event.target === modal) closeModal(); });
   noteInput?.addEventListener('input', () => {
     updateNoteCount();
@@ -1016,7 +1185,6 @@
     publishBtn.addEventListener('click', publishTrade);
   });
 
-  renderHelpSection();
   await restoreDraft();
   updateNoteCount();
 

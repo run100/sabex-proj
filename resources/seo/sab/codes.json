@@ -1,16 +1,9 @@
 {
-    "verified_at": "2026-09-01",
+    "verified_at": "2026-12-25",
     "wiki_url": "https://stealabrainrot.fandom.com/wiki/Codes",
     "wiki_label": "Steal a Brainrot Wiki Codes",
-    "active": [
-        {
-            "code": "BESTBRAINROTEVER",
-            "reward": "La Vacca Saturno Saturnita",
-            "reward_slug": "la-vacca-saturno-saturnita",
-            "reward_image": "/uploads/images/sab/codes/rewards/la-vacca-saturno-saturnita.webp",
-            "note": "Spawns La Vacca Saturno Saturnita on the Red Carpet. Stand near the tunnel entrance and keep $80M available to buy it."
-        }
-    ],
+    "status_note": "No permanent unlimited public Steal a Brainrot code is active as of December 25, 2026. Former shared code BESTBRAINROTEVER has expired, and recent Update 74–80 public codes were limited-stock or Sammy riddle drops during Admin Abuse windows that expire once their redemption cap is exhausted.",
+    "active": [],
     "random_dlc": {
         "label": "DLC / Single-use Random Codes",
         "description": "Eligible DLC or merchandise may include a uniquely generated, single-use code. The code itself is not public, and redeeming it awards one result from the documented reward pool.",
@@ -56,6 +49,46 @@
         ]
     },
     "expired": [
+        {
+            "code": "LAJOLLYGRANDE",
+            "reward": "La Ginger Grande (December 2026 Sammy riddle / limited-stock code)"
+        },
+        {
+            "code": "RENITOCABINITO",
+            "reward": "Renito Cabinito (December 2026 Sammy riddle / limited-stock code)"
+        },
+        {
+            "code": "6ft185lb",
+            "reward": "Rudo Frigo (December 2026 Sammy riddle / limited-stock code)"
+        },
+        {
+            "code": "Orchidox7",
+            "reward": "Festivora (December 2026 Sammy riddle code, 25-stock cap)"
+        },
+        {
+            "code": "SCARYBROS",
+            "reward": "Dragon Cannelloni (November 2026 Bros Machine limited-stock code)"
+        },
+        {
+            "code": "BROSMACHINE",
+            "reward": "Cerberus (November 2026 Bros Machine limited-stock code)"
+        },
+        {
+            "code": "GOAT",
+            "reward": "Gold and Diamond (November 2026 limited-stock code)"
+        },
+        {
+            "code": "BLINGBLINGBLING",
+            "reward": "Bling Luming (November 2026 Update 74 Red Carpet limited-stock code)"
+        },
+        {
+            "code": "NOMOREBOTS151",
+            "reward": "Garama and Madundung (Admin Abuse limited-stock code)"
+        },
+        {
+            "code": "BESTBRAINROTEVER",
+            "reward": "La Vacca Saturno Saturnita (Red Carpet spawn)"
+        },
         {
             "code": "SUMMERUPD3",
             "reward": "Rocketini Frostini (75%) or Frullato Framingo (25%)"

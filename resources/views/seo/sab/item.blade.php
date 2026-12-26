@@ -1,5 +1,11 @@
 @extends('seo.sab.layout')
 
+@once
+@push('head')
+<link rel="stylesheet" href="/static/css/sab-item.css?v={{ filemtime(public_path('static/css/sab-item.css')) }}" />
+@endpush
+@endonce
+
 @section('content')
 
 @php
@@ -193,13 +199,25 @@
   $rarestMutationCount = $item->rarest_mutation_count;
   $rarestTraitName = trim((string) ($item->rarest_trait_name ?? ''));
   $rarestTraitCount = $item->rarest_trait_count;
-  $hasSnapshot = $totalExists !== null || $existDisplay['kind'] === 'estimated' || $rarestMutationName !== '' || $rarestTraitName !== '' || ($baseValueCv && ($baseValueCv->value_normalized !== null || $baseValueCv->demand)) || ($bestCv && $bestCv->changed_at) || $item->avg_coins_raw || \App\Services\Seo\SabRenderService::parseItemCoinsValue($item) !== null;
+  $verifiedStats = \App\Services\Seo\SabRenderService::itemVerifiedGameStats($item);
+  $baseCostFmt = $verifiedStats['baseCostFormatted'];
+  $baseIncomeFmt = $verifiedStats['baseIncomeFormatted'];
+  $paybackFmt = $verifiedStats['paybackFormatted'];
+  $confirmedObtainMethod = $verifiedStats['obtainMethod'];
+  $fandomSourceUrl = $verifiedStats['fandomSourceUrl'];
+  $verifiedAtIso = $verifiedStats['verifiedAtIso'];
+  $verifiedAtLabel = $verifiedStats['verifiedAtLabel'];
+  $hasVerifiedGameStats = $baseCostFmt !== null
+    || $baseIncomeFmt !== null
+    || $paybackFmt !== null
+    || $confirmedObtainMethod !== null
+    || $fandomSourceUrl !== null;
+  $hasSnapshot = true;
   $rarityKey = \App\Services\Seo\SabRenderService::canonicalRarityKey($item->rarity ?? null);
   $rarityLabel = $rarityKey !== '' ? \App\Services\Seo\SabRenderService::canonicalRarityLabel($rarityKey) : '';
   $rarityLower = $rarityKey;
   $purchaseUrl = trim((string) ($item->purchase_url ?? ''));
   $itemSummary = trim((string) ($item->summary ?? ''));
-  $avgCoinsRaw = trim((string) ($item->avg_coins_raw ?? ''));
   $rotRocksAttrs = is_array($itemAttrs['rot_rocks'] ?? null) ? $itemAttrs['rot_rocks'] : [];
   $rotRocksDemand = trim((string) ($rotRocksAttrs['demand'] ?? ''));
   $rotRocksTrend = trim((string) ($rotRocksAttrs['trend'] ?? ''));
@@ -214,7 +232,6 @@
   $demandDisplay = \App\Services\Seo\SabRenderService::itemDemandDisplay($item, $baseValueCv);
   $calculatorItemHref = rtrim($urlPrefix ?? '', '/') . '/' . \App\Services\Seo\SabRenderService::PAGE_TRADING_CALCULATOR
       . '?item=' . rawurlencode((string) $item->slug);
-  $hasSnapshot = $hasSnapshot || $valueDisplay['kind'] !== 'calculator' || $demandDisplay !== '';
   $priceHistoryUrl = $priceHistoryUrl
     ?? (rtrim((string) ($urlPrefix ?? ''), '/') . '/products/' . \App\Services\Seo\SabRenderService::productPublicSlug((string) $item->slug) . '/price-history.json');
   $priceHistorySource = $showMutationPriceSection
@@ -257,6 +274,21 @@
   }
   if (in_array($valueDisplay['kind'], ['robux', 'coins'], true) && $valueDisplay['amount'] !== null) {
     $rarityValueSentences[] = 'The latest tracked value signal is around ' . number_format((float) $valueDisplay['amount']) . ' ' . $valueDisplay['unit'] . '.';
+  } else {
+    $rarityValueSentences[] = 'Trade Value: Valuation pending market observation. In-game cost and cash generation are separate from player-to-player trade valuation.';
+  }
+  if ($baseCostFmt !== null || $baseIncomeFmt !== null) {
+    $statParts = [];
+    if ($baseCostFmt !== null) {
+      $statParts[] = 'Base Cost ' . $baseCostFmt;
+    }
+    if ($baseIncomeFmt !== null) {
+      $statParts[] = 'Base Income ' . $baseIncomeFmt;
+    }
+    if ($paybackFmt !== null) {
+      $statParts[] = 'Payback Time ' . $paybackFmt;
+    }
+    $rarityValueSentences[] = 'Verified in-game stats: ' . implode(', ', $statParts) . '.';
   }
   if ($demandDisplay !== '') {
     $rarityValueSentences[] = 'Current demand is marked as ' . $demandDisplay . '.';
@@ -299,7 +331,9 @@
   if ($itemSummary !== '') {
     $availabilityTradeSentences[] = $itemSummary;
   }
-  if ($purchaseUrl !== '') {
+  if ($confirmedObtainMethod !== null) {
+    $availabilityTradeSentences[] = 'Confirmed obtain method: ' . $confirmedObtainMethod . '.';
+  } elseif ($purchaseUrl !== '') {
     $availabilityTradeSentences[] = 'A source link is stored for checking the current acquisition or market context before making a trade decision.';
   } else {
     $availabilityTradeSentences[] = 'No confirmed acquisition method is stored yet, so this page avoids guessing how to obtain ' . $displayName . '.';
@@ -323,235 +357,15 @@
     }
     $availabilityTradeSentences[] = 'rot.rocks currently records ' . implode(' and ', $parts) . ' for this item.';
   }
-  if ($avgCoinsRaw !== '') {
-    $availabilityTradeSentences[] = 'The base income signal is ' . $avgCoinsRaw . ', which can matter when players compare collecting value against trading value.';
+  if ($baseIncomeFmt !== null) {
+    $availabilityTradeSentences[] = 'Verified base income is ' . $baseIncomeFmt . ($paybackFmt !== null ? ' (in-game payback time: ' . $paybackFmt . ' from ' . $baseCostFmt . ' base cost)' : '') . ', which helps compare passive cash output against trading interest.';
+  }
+  if ($verifiedAtLabel !== null) {
+    $availabilityTradeSentences[] = 'In-game parameters verified on ' . $verifiedAtLabel . ($fandomSourceUrl !== null ? ' against the Steal a Brainrot Wiki (Fandom)' : '') . '.';
   }
   $hasSeoInsights = count($rarityValueSentences) > 0 || count($mutationTraitSentences) > 0 || count($tradeSentences) > 0 || count($availabilityTradeSentences) > 0;
   $hasAboutContent = $hasAboutContent || $hasSeoInsights;
 @endphp
-
-<style>
-  #variants-more-wrap {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-direction: column;
-    gap: 0;
-    border-top: 1px solid rgba(30, 41, 59, 0.9);
-    text-align: center;
-    width: 100%;
-    max-width: 100%;
-    box-sizing: border-box;
-  }
-  #variants-more-btn {
-    display: block;
-    margin: 0 auto;
-    text-align: center;
-    text-transform: none;
-  }
-  @media (min-width: 640px) {
-    #variants-more-btn {
-      font-size: 0.875rem;
-    }
-  }
-  .sab-variant-target:target {
-    background: rgba(34, 211, 238, 0.12);
-    outline: 1px solid rgba(34, 211, 238, 0.45);
-    outline-offset: -1px;
-  }
-  .sab-section-nav {
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-  .sab-section-nav::-webkit-scrollbar {
-    display: none;
-  }
-  .sab-section-nav > a {
-    flex-shrink: 0;
-  }
-  .sab-snapshot-mobile {
-    display: none;
-  }
-  .sab-snapshot-compact {
-    display: block;
-  }
-  .sab-snapshot-compact-row {
-    display: grid;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  }
-  .sab-snapshot-compact-row:last-child {
-    border-bottom: 0;
-  }
-  .sab-snapshot-compact-row--stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .sab-snapshot-compact-row--meta {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .sab-snapshot-compact-cell {
-    min-width: 0;
-    padding: 0.625rem 0.75rem;
-  }
-  .sab-snapshot-compact-cell + .sab-snapshot-compact-cell {
-    border-left: 1px solid rgba(255, 255, 255, 0.1);
-  }
-  .sab-snapshot-compact-label {
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: rgb(100, 116, 139);
-  }
-  .sab-snapshot-value-demand-md {
-    display: none;
-  }
-  .sab-snapshot-card {
-    width: 100%;
-  }
-  .sab-snapshot-table {
-    display: none;
-  }
-  .sab-item-hero {
-    display: grid;
-    grid-template-columns: 4.5rem minmax(0, 1fr);
-    gap: 0.75rem;
-    align-items: center;
-  }
-  .sab-item-hero-image {
-    width: 4.5rem;
-    height: 4.5rem;
-    align-self: stretch;
-  }
-  .sab-item-hero-title {
-    font-size: 1.125rem;
-    line-height: 1.2;
-    letter-spacing: 0;
-  }
-  .sab-item-hero-intro {
-    display: none;
-  }
-  .sab-item-hero-tags {
-    min-height: 1.5rem;
-  }
-  .sab-market-link {
-    position: relative;
-    display: inline-flex;
-    width: fit-content;
-    max-width: 100%;
-    color: rgb(103, 232, 249);
-  }
-  .sab-market-link:hover,
-  .sab-market-link:focus-visible {
-    color: rgb(165, 243, 252);
-    text-decoration: underline;
-  }
-  .sab-market-tooltip {
-    position: absolute;
-    z-index: 50;
-    left: 0;
-    top: calc(100% + 0.375rem);
-    width: min(18rem, calc(100vw - 2rem));
-    max-width: 18rem;
-    border: 1px solid rgba(34, 211, 238, 0.22);
-    border-radius: 0.5rem;
-    background: rgba(15, 23, 42, 0.98);
-    box-shadow: 0 12px 30px rgba(2, 6, 23, 0.35);
-    color: rgb(148, 163, 184);
-    opacity: 0;
-    padding: 0.625rem 0.75rem;
-    pointer-events: none;
-    text-decoration: none;
-    transform: translateY(-0.25rem);
-    transition: opacity 120ms ease, transform 120ms ease;
-  }
-  .sab-market-link:hover .sab-market-tooltip,
-  .sab-market-link:focus-visible .sab-market-tooltip {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  @media (min-width: 768px) {
-    .sab-snapshot-compact {
-      display: none;
-    }
-    .sab-snapshot-value-demand-md {
-      display: block;
-    }
-    .sab-snapshot-card {
-      width: auto;
-    }
-    .sab-snapshot-table {
-      display: table;
-    }
-    .sab-item-hero {
-      grid-template-columns: 7rem minmax(0, 1fr);
-      gap: 1rem;
-    }
-    .sab-item-hero-image {
-      width: 7rem;
-      height: 7rem;
-    }
-    .sab-item-hero-title {
-      font-size: 1.5rem;
-    }
-    .sab-item-hero-intro {
-      display: block;
-    }
-  }
-  .sab-item-price-stats {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.75rem;
-    margin-bottom: 1rem;
-  }
-  .sab-item-price-stat-label {
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: rgb(100, 116, 139);
-  }
-  .sab-item-mutation-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.375rem;
-    margin-bottom: 1rem;
-  }
-  .sab-item-mut-tab {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.35rem 0.65rem;
-    border: 1px solid rgba(148, 163, 184, 0.25);
-    border-radius: 0.5rem;
-    background: rgba(15, 23, 42, 0.6);
-    color: #94a3b8;
-    font-size: 0.75rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: border-color 120ms, background 120ms, color 120ms;
-  }
-  .sab-item-mut-tab img {
-    width: 1rem;
-    height: 1rem;
-    object-fit: contain;
-  }
-  .sab-item-mut-tab:hover {
-    color: #e2e8f0;
-    border-color: rgba(148, 163, 184, 0.45);
-  }
-  .sab-item-mut-tab.is-active {
-    border-color: rgba(34, 197, 94, 0.7);
-    background: rgba(6, 78, 59, 0.22);
-    color: #4ade80;
-  }
-  .sab-item-chart-empty {
-    display: none;
-    padding: 1.5rem 0;
-    text-align: center;
-    font-size: 0.875rem;
-    color: rgb(100, 116, 139);
-  }
-</style>
 
 {{-- Hero and current snapshot --}}
 <section id="exist-count" class="mb-8 scroll-mt-32" style="scroll-margin-top:8rem">
@@ -560,6 +374,7 @@
       @if($imgSrc)
       <img src="{{ $imgSrc }}" alt="{{ $item->name }}"
            width="112" height="112"
+           fetchpriority="high" decoding="async"
            class="h-full w-full rounded-lg object-cover" />
       @else
         <div class="flex h-full w-full items-center justify-center rounded-lg bg-slate-900 text-center text-[10px] font-semibold uppercase tracking-wide text-slate-500">
@@ -589,14 +404,13 @@
         <span class="text-cyan-300" aria-hidden="true">→</span>
       </a>
       @endif
-      <p class="sab-item-hero-intro mt-3 max-w-3xl text-sm leading-6 text-slate-300 md:text-base md:leading-7" aria-hidden="true">{{ $itemHeroIntro }}</p>
+      <p class="sab-item-hero-intro mt-3 max-w-3xl text-sm leading-6 text-slate-300 md:text-base md:leading-7">{{ $itemHeroIntro }}</p>
     </div>
   </div>
 
   <div class="mt-3 overflow-visible md:mt-4 md:overflow-x-auto">
     <div class="flex min-w-0 flex-col items-start gap-4 md:min-w-max md:flex-row md:items-center">
       @if($hasSnapshot)
-      @if($totalExists !== null || $existDisplay['kind'] === 'estimated' || $rarestMutationName !== '' || $rarestTraitName !== '' || $valueDisplay['kind'] !== 'calculator' || $demandDisplay !== '')
       <div class="sab-snapshot-card shrink-0 overflow-hidden rounded-xl border border-white/10 bg-slate-900">
         <div class="sab-snapshot-compact text-sm">
           <div class="sab-snapshot-compact-row sab-snapshot-compact-row--stats">
@@ -627,7 +441,10 @@
               @if(in_array($valueDisplay['kind'], ['robux', 'coins'], true) && $valueDisplay['amount'] !== null)
               <div class="mt-0.5 text-base font-bold leading-tight text-purple-400">{{ number_format($valueDisplay['amount']) }} <span class="text-[10px]">{{ $valueDisplay['unit'] }}</span></div>
               @else
-              <a href="{{ $calculatorItemHref }}" class="mt-0.5 inline-block text-[11px] font-bold leading-tight text-cyan-300 hover:text-cyan-200">Compare in calculator</a>
+              <div class="mt-0.5 text-[11px] font-semibold leading-snug text-amber-300">Valuation pending market observation</div>
+              @if(!empty($calculatorBrainrot))
+              <a href="{{ $calculatorItemHref }}" class="mt-0.5 inline-block text-[10px] font-bold leading-tight text-cyan-300 hover:text-cyan-200">Compare income in calculator →</a>
+              @endif
               @endif
             </div>
             <div class="sab-snapshot-compact-cell">
@@ -773,7 +590,6 @@
           </tbody>
         </table>
       </div>
-      @endif
     @if(in_array($valueDisplay['kind'], ['robux', 'coins'], true) && $valueDisplay['amount'] !== null)
       <div class="sab-snapshot-value-demand-md shrink-0">
         <div class="text-lg font-bold leading-none text-purple-400 md:text-xl">{{ number_format($valueDisplay['amount']) }} {{ $valueDisplay['unit'] }}</div>
@@ -781,7 +597,10 @@
       </div>
     @elseif($valueDisplay['kind'] === 'calculator')
       <div class="sab-snapshot-value-demand-md shrink-0">
-        <a href="{{ $calculatorItemHref }}" class="text-sm font-bold leading-tight text-cyan-300 hover:text-cyan-200">Compare in calculator</a>
+        <div class="text-sm font-bold leading-tight text-amber-300">Valuation pending market observation</div>
+        @if(!empty($calculatorBrainrot))
+        <a href="{{ $calculatorItemHref }}" class="mt-1 inline-block text-xs font-bold leading-tight text-cyan-300 hover:text-cyan-200">Compare income in calculator →</a>
+        @endif
         <div class="mt-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{{ $t['value'] }}</div>
       </div>
     @endif
@@ -796,9 +615,53 @@
       @endif
     </div>
   </div>
+
+  @if($hasVerifiedGameStats)
+  <div class="mt-4 rounded-xl border border-white/10 bg-slate-900/80 px-4 py-3 text-sm">
+    <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+      @if($baseCostFmt !== null)
+      <div>
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Base Cost</span>
+        <div class="mt-0.5 font-bold text-slate-100">{{ $baseCostFmt }}</div>
+      </div>
+      @endif
+      @if($baseIncomeFmt !== null)
+      <div>
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Base Income</span>
+        <div class="mt-0.5 font-bold text-emerald-400">{{ $baseIncomeFmt }}</div>
+      </div>
+      @endif
+      @if($paybackFmt !== null)
+      <div>
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Payback Time</span>
+        <div class="mt-0.5 font-bold text-cyan-300">{{ $paybackFmt }}</div>
+      </div>
+      @endif
+      @if($confirmedObtainMethod !== null)
+      <div>
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Obtain Method</span>
+        <div class="mt-0.5 font-semibold text-slate-100">{{ $confirmedObtainMethod }}</div>
+      </div>
+      @endif
+    </div>
+    @if($fandomSourceUrl !== null || $verifiedAtLabel !== null)
+    <div class="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-white/5 pt-2 text-xs text-slate-400">
+      @if($fandomSourceUrl !== null)
+      <span>In-game stats source: <a href="{{ $fandomSourceUrl }}" target="_blank" rel="noopener noreferrer" class="text-cyan-300 hover:underline">Steal a Brainrot Wiki (Fandom)</a></span>
+      @endif
+      @if($fandomSourceUrl !== null && $verifiedAtLabel !== null)
+      <span aria-hidden="true">·</span>
+      @endif
+      @if($verifiedAtLabel !== null)
+      <span>Verified <time datetime="{{ $verifiedAtIso }}">{{ $verifiedAtLabel }}</time></span>
+      @endif
+    </div>
+    @endif
+  </div>
+  @endif
 </section>
 
-@if($showMutationPriceSection || $priceHistoryLatestValue !== null || !empty($priceHistoryUrl))
+@if($showMutationPriceSection || $priceHistoryLatestValue !== null)
 <section id="price-history" class="mb-8 scroll-mt-32" style="scroll-margin-top:8rem">
   <div class="rounded-2xl border border-white/10 bg-slate-900/80 p-5 shadow-[0_20px_60px_rgba(0,0,0,.22)]">
     @if($showMutationPriceSection)
@@ -853,13 +716,20 @@
     @if(count($mpdMutations) > 1)
     <div class="sab-item-mutation-tabs" id="sabItemMutTabs" role="group" aria-label="Mutations">
       @foreach($mpdMutations as $mutIdx => $mut)
+      @php
+        $mutImgSrc = !empty($mut['image'])
+          ? (class_exists(\App\Services\Seo\SabOptimizedImageService::class)
+              ? (\App\Services\Seo\SabOptimizedImageService::resolve((string) $mut['image'], 'mutation64') ?: (string) $mut['image'])
+              : (string) $mut['image'])
+          : '';
+      @endphp
       <button
         type="button"
         class="sab-item-mut-tab{{ $mutIdx === 0 ? ' is-active' : '' }}"
         data-mut-idx="{{ $mutIdx }}"
       >
-        @if(!empty($mut['image']))
-        <img src="{{ $mut['image'] }}" alt="" loading="lazy">
+        @if($mutImgSrc !== '')
+        <img src="{{ $mutImgSrc }}" alt="" width="20" height="20" loading="lazy" decoding="async">
         @endif
         {{ $mut['name'] ?? 'Default' }}
       </button>
@@ -895,42 +765,6 @@
 @endif
 
 @if($galleryImages->isNotEmpty())
-<style>
-  .item-gallery-lightbox {
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
-    background: rgba(2, 6, 23, 0.94);
-    padding: 1rem;
-  }
-  .item-gallery-lightbox[hidden] {
-    display: none;
-  }
-  .item-gallery-lightbox-inner {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    max-width: 72rem;
-    margin: 0 auto;
-  }
-  .item-gallery-lightbox-media {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 0.5rem;
-    background: rgb(15, 23, 42);
-  }
-  .item-gallery-lightbox-media img {
-    max-width: 100%;
-    max-height: 100%;
-    object-fit: contain;
-    padding: 0.75rem;
-  }
-</style>
-
 <div class="item-gallery-lightbox" hidden data-item-gallery-lightbox>
   <div class="item-gallery-lightbox-inner">
     <div class="mb-3 flex items-center justify-between gap-3">
@@ -940,7 +774,7 @@
       </button>
     </div>
     <div class="item-gallery-lightbox-media">
-      <img src="" alt="" data-item-gallery-lightbox-image />
+      <img alt="" width="1200" height="900" hidden data-item-gallery-lightbox-image />
     </div>
   </div>
 </div>
@@ -1057,7 +891,13 @@
   <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
     @foreach($galleryImages as $galleryImage)
       @php
-        $gallerySrc = '/' . ltrim((string) ($galleryImage['local_image_url'] ?? ''), '/');
+        $galleryFullSrc = '/' . ltrim((string) ($galleryImage['fullSrc'] ?? $galleryImage['src'] ?? $galleryImage['local_image_url'] ?? ''), '/');
+        $galleryThumbRaw = !empty($galleryImage['thumbSrc'])
+          ? (string) $galleryImage['thumbSrc']
+          : (class_exists(\App\Services\Seo\SabOptimizedImageService::class)
+              ? (string) (\App\Services\Seo\SabOptimizedImageService::resolve($galleryFullSrc, 'gallery240') ?: $galleryFullSrc)
+              : $galleryFullSrc);
+        $galleryThumbSrc = '/' . ltrim($galleryThumbRaw, '/');
         $galleryName = trim((string) ($galleryImage['name'] ?? $displayName));
       @endphp
       <article class="rounded-lg border border-white/10 bg-slate-900/80 p-2">
@@ -1065,8 +905,8 @@
                 class="block aspect-square w-full overflow-hidden rounded-md border border-white/10 bg-slate-800"
                 data-item-gallery-open
                 data-name="{{ $galleryName }}"
-                data-src="{{ $gallerySrc }}">
-          <img src="{{ $gallerySrc }}" alt="{{ $galleryName }}" class="h-full w-full object-contain" loading="lazy" />
+                data-src="{{ $galleryFullSrc }}">
+          <img src="{{ $galleryThumbSrc }}" alt="{{ $galleryName }}" width="96" height="96" class="h-full w-full object-contain" loading="lazy" decoding="async" />
         </button>
         <h3 class="mt-2 text-sm font-semibold leading-snug text-slate-100">{{ $galleryName }}</h3>
       </article>
@@ -1076,15 +916,9 @@
 @endif
 
 @php
-  // ── avg_coins_raw helper ─────────────────────────────────────────────────
-  $avgCoinsRaw   = trim((string) ($item->avg_coins_raw ?? ''));
-  $avgCoinsInt   = null;
-  $avgCoinsClean = str_replace([',', ' '], '', $avgCoinsRaw);
-  if ($avgCoinsClean !== '' && ctype_digit($avgCoinsClean)) {
-      $avgCoinsInt = (int) $avgCoinsClean;
-  }
-  $coinsSuffix = $avgCoinsInt !== null
-      ? ' Community trading data shows an average value of around <strong>' . number_format($avgCoinsInt) . ' coins</strong>.'
+  // ── Coin value suffix only when itemValueDisplay confirms an actual coins valuation ──
+  $coinsSuffix = ($valueDisplay['kind'] === 'coins' && $valueDisplay['amount'] !== null)
+      ? ' Community trading data shows an average value of around <strong>' . number_format((float) $valueDisplay['amount']) . ' coins</strong>.'
       : '';
 
   // ── Q0: What is the [name] value? Same resolver as the snapshot card. ─
@@ -1094,7 +928,20 @@
   } elseif ($valueDisplay['kind'] === 'coins' && $valueDisplay['amount'] !== null) {
       $faqQ0Answer = 'Community trading data shows an average value of around <strong>' . number_format((float) $valueDisplay['amount']) . ' coins</strong> for ' . e($displayName) . ' in Steal a Brainrot. Use ' . $faqCalculatorLink . ' to compare both sides before you trade.';
   } else {
-      $faqQ0Answer = 'Compare the latest community value in the SAB trading calculator. Use ' . $faqCalculatorLink . ' to check live offers before you trade.';
+      $inGameDetails = [];
+      if ($baseCostFmt !== null) {
+          $inGameDetails[] = 'Base Cost <strong>' . e($baseCostFmt) . '</strong>';
+      }
+      if ($baseIncomeFmt !== null) {
+          $inGameDetails[] = 'Base Income <strong>' . e($baseIncomeFmt) . '</strong>';
+      }
+      if ($paybackFmt !== null) {
+          $inGameDetails[] = 'Payback Time <strong>' . e($paybackFmt) . '</strong>';
+      }
+      $inGameSentence = $inGameDetails !== []
+          ? ' Verified in-game parameters are ' . implode(', ', $inGameDetails) . ' (in-game purchase cost and per-second cash output are distinct from player-to-player trade value).'
+          : '';
+      $faqQ0Answer = '<strong>Valuation pending market observation.</strong> Community trade value for ' . e($displayName) . ' has not been confirmed yet.' . $inGameSentence . (!empty($calculatorBrainrot) ? ' Use ' . $faqCalculatorLink . ' to compare income output while trade pricing stabilizes.' : '');
   }
 
   // ── Q1: How many [name] exist? ───────────────────────────────────────────
@@ -1120,16 +967,13 @@
   };
   $faqQ2Answer .= $coinsSuffix;
 
-  /* Q3: How do you get [name]? — temporarily disabled
-  $wikiUrl = trim((string) ($item->wiki_page_url ?? ''));
-  if ($purchaseUrl !== '') {
-      $faqQ3Answer = e($displayName) . ' can be obtained via the in-game store. A direct purchase link is listed on this page.';
-  } elseif ($wikiUrl !== '') {
-      $faqQ3Answer = 'Refer to the <a href="' . e($wikiUrl) . '" target="_blank" rel="nofollow noreferrer" class="text-cyan-300 hover:text-cyan-200">' . e($displayName) . ' wiki page</a> for the latest information on how to obtain it in Steal a Brainrot.';
-  } else {
-      $faqQ3Answer = e($displayName) . ' can be obtained through standard in-game methods in Steal a Brainrot. Check the official game wiki or community Discord for the most up-to-date acquisition details.';
+  $faqQ3Answer = null;
+  if ($confirmedObtainMethod !== null) {
+      $faqQ3Answer = 'Confirmed obtain method for ' . e($displayName) . ' in Steal a Brainrot: <strong>' . e($confirmedObtainMethod) . '</strong>.';
+      if ($baseCostFmt !== null) {
+          $faqQ3Answer .= ' Its verified in-game Base Cost is <strong>' . e($baseCostFmt) . '</strong>' . ($paybackFmt !== null ? ' with a base payback time of <strong>' . e($paybackFmt) . '</strong>' : '') . '.';
+      }
   }
-  */
 
   // ── Q4: Best mutation / trait (skip when no data) ───────────────────────
   $faqQ4Answer = null;
@@ -1183,7 +1027,9 @@
       $faqPairs[] = ['How many ' . $displayName . ' exist in Steal a Brainrot?', $faqQ1Answer];
   }
   $faqPairs[] = ['Is ' . $displayName . ' rare?', $faqQ2Answer];
-  // Q3 temporarily disabled
+  if ($faqQ3Answer !== null) {
+      $faqPairs[] = ['How do you get ' . $displayName . ' in Steal a Brainrot?', $faqQ3Answer];
+  }
   if ($faqQ4Answer !== null) {
       $faqPairs[] = ['What is the best mutation for ' . $displayName . '?', $faqQ4Answer];
   }
@@ -1296,464 +1142,31 @@
 @endsection
 
 @section('scripts')
-<script>
-  (function () {
-    var nav = document.querySelector('[data-section-nav]');
-    if (!nav) return;
-    var navShell = document.querySelector('[data-section-nav-shell]');
-    var siteHeader = document.querySelector('body > header');
-
-    var links = Array.prototype.slice.call(nav.querySelectorAll('[data-section-link]'));
-    if (!links.length) return;
-
-    var activeClasses = ['border-cyan-300', 'text-cyan-300'];
-    var inactiveClasses = ['border-transparent'];
-    var sections = links
-      .map(function (link) {
-        var id = link.getAttribute('data-section-link') || '';
-        var section = document.getElementById(id);
-        return section ? { id: id, section: section, link: link } : null;
-      })
-      .filter(Boolean);
-
-    if (!sections.length) return;
-
-    function syncStickyTop() {
-      if (!navShell || !siteHeader) return;
-      var headerBottom = Math.ceil(siteHeader.getBoundingClientRect().bottom);
-      navShell.style.setProperty('--sab-sticky-anchor-top', Math.max(0, headerBottom) + 'px');
-    }
-
-    function setActive(id) {
-      links.forEach(function (link) {
-        var isActive = link.getAttribute('data-section-link') === id;
-        activeClasses.forEach(function (className) { link.classList.toggle(className, isActive); });
-        inactiveClasses.forEach(function (className) { link.classList.toggle(className, !isActive); });
-        if (isActive) {
-          link.setAttribute('aria-current', 'true');
-        } else {
-          link.removeAttribute('aria-current');
-        }
-      });
-    }
-
-    function activeByScrollPosition() {
-      var offset = Math.max(120, Math.floor(window.innerHeight * 0.22));
-      var current = sections[0];
-      sections.forEach(function (entry) {
-        if (entry.section.getBoundingClientRect().top <= offset) {
-          current = entry;
-        }
-      });
-      setActive(current.id);
-    }
-
-    if ('IntersectionObserver' in window) {
-      var visibleIds = {};
-      var observer = new IntersectionObserver(function (entries) {
-        entries.forEach(function (entry) {
-          visibleIds[entry.target.id] = entry.isIntersecting;
-        });
-
-        var visible = sections.filter(function (entry) { return visibleIds[entry.id]; });
-        if (visible.length) {
-          visible.sort(function (a, b) {
-            return Math.abs(a.section.getBoundingClientRect().top) - Math.abs(b.section.getBoundingClientRect().top);
-          });
-          setActive(visible[0].id);
-        } else {
-          activeByScrollPosition();
-        }
-      }, {
-        rootMargin: '-28% 0px -55% 0px',
-        threshold: [0, 0.1, 0.25, 0.5],
-      });
-
-      sections.forEach(function (entry) { observer.observe(entry.section); });
-    }
-
-    window.addEventListener('scroll', activeByScrollPosition, { passive: true });
-    window.addEventListener('resize', function () {
-      syncStickyTop();
-      activeByScrollPosition();
-    });
-    syncStickyTop();
-    activeByScrollPosition();
-  })();
-</script>
-
-<script>
-  (function () {
-    var canvas = document.getElementById('sabPriceHistoryChart');
-    if (!canvas) return;
-
-    var emptyEl = document.getElementById('sabPriceHistoryEmpty');
-    var signalEl = document.getElementById('sabPriceHistorySignal');
-    var pctEl = document.getElementById('sabPriceHistoryPct');
-    var rangeEl = document.getElementById('sabPriceHistoryRange');
-    var curValEl = document.getElementById('sabPriceHistoryCurVal');
-    var mutValueEl = document.getElementById('sabItemMutValue');
-    var mutTabsEl = document.getElementById('sabItemMutTabs');
-
-    var mutations = [];
-    var legacyHistory = [];
-    var historyUrl = canvas.getAttribute('data-price-history-url') || '';
-
-    function normalizeHistory(raw) {
-      return (raw || [])
-        .filter(function (point) { return point && point.value !== null && point.value !== undefined; })
-        .map(function (point) {
-          return { date: String(point.date || ''), value: Number(point.value) };
-        })
-        .filter(function (point) { return Number.isFinite(point.value); });
-    }
-
-    function fmtDate(dateStr) {
-      if (!dateStr) return '';
-      var d = new Date(dateStr);
-      if (Number.isNaN(d.getTime())) return dateStr;
-      return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    }
-
-    function fmtValue(n) {
-      if (n === null || n === undefined || !Number.isFinite(Number(n))) return '—';
-      n = Number(n);
-      if (n >= 1e9) return '$' + (n / 1e9).toFixed(2) + 'B';
-      if (n >= 1e6) return '$' + (n / 1e6).toFixed(2) + 'M';
-      if (n >= 1e3) return '$' + (n / 1e3).toFixed(1) + 'K';
-      return '$' + n.toFixed(2);
-    }
-
-    function fmtRobuxFooter(n) {
-      if (n === null || n === undefined || !Number.isFinite(Number(n))) return '';
-      n = Number(n);
-      return n.toLocaleString('en-US', { maximumFractionDigits: n >= 1000 ? 0 : 2 }) + ' ROBUX';
-    }
-
-    function updateMeta(history, robuxValue) {
-      var lastVal = history.length > 0 ? history[history.length - 1].value : robuxValue;
-      var firstVal = history.length > 0 ? history[0].value : null;
-      var pctChange = (history.length >= 2 && firstVal > 0)
-        ? ((lastVal - firstVal) / firstVal) * 100
-        : null;
-
-      if (mutValueEl && robuxValue != null) {
-        mutValueEl.textContent = fmtValue(robuxValue);
-      }
-      if (curValEl) {
-        curValEl.textContent = lastVal != null ? fmtRobuxFooter(lastVal) : '';
-      }
-
-      if (signalEl && pctEl) {
-        if (pctChange !== null) {
-          var isPositive = pctChange >= 0;
-          signalEl.textContent = isPositive ? 'High' : 'Low';
-          signalEl.className = 'rounded-full border px-3 py-1 text-xs font-black '
-            + (isPositive
-              ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300'
-              : 'border-rose-400/40 bg-rose-400/10 text-rose-300');
-          signalEl.classList.remove('hidden');
-          pctEl.textContent = (isPositive ? '+' : '') + pctChange.toFixed(1) + '%';
-          pctEl.className = 'text-lg font-black ' + (isPositive ? 'text-emerald-300' : 'text-rose-300');
-          pctEl.classList.remove('hidden');
-        } else {
-          signalEl.classList.add('hidden');
-          pctEl.classList.add('hidden');
-        }
-      }
-
-      if (rangeEl) {
-        if (history.length === 0) {
-          rangeEl.textContent = '';
-        } else if (history.length === 1) {
-          rangeEl.textContent = '1 price point · ' + fmtDate(history[0].date);
-        } else {
-          rangeEl.textContent = history.length + ' days · ' + fmtDate(history[0].date) + ' - ' + fmtDate(history[history.length - 1].date);
-        }
-      }
-    }
-
-    function drawHistory(history) {
-      history = normalizeHistory(history);
-
-      if (history.length === 0) {
-        canvas.style.display = 'none';
-        if (emptyEl) emptyEl.style.display = 'block';
-        return;
-      }
-
-      canvas.style.display = 'block';
-      if (emptyEl) emptyEl.style.display = 'none';
-
-      var dpr = window.devicePixelRatio || 1;
-      var width = canvas.clientWidth || 720;
-      var height = canvas.clientHeight || 112;
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
-
-      var ctx = canvas.getContext('2d');
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, width, height);
-
-      var padX = 12;
-      var padY = 10;
-      var plotW = width - padX * 2;
-      var plotH = height - padY * 2;
-
-      ctx.strokeStyle = 'rgba(148, 163, 184, .12)';
-      ctx.lineWidth = 1;
-      ctx.setLineDash([5, 5]);
-      for (var i = 0; i < 3; i++) {
-        var gridY = padY + (plotH / 2) * i;
-        ctx.beginPath();
-        ctx.moveTo(padX, gridY);
-        ctx.lineTo(width - padX, gridY);
-        ctx.stroke();
-      }
-      ctx.setLineDash([]);
-
-      var values = history.map(function (point) { return point.value; });
-      var minVal = Math.min.apply(Math, values);
-      var maxVal = Math.max.apply(Math, values);
-      var range = maxVal - minVal || Math.max(maxVal, 1);
-
-      var points = values.map(function (value, index) {
-        return {
-          x: history.length === 1 ? width / 2 : padX + (index / (history.length - 1)) * plotW,
-          y: padY + (1 - (value - minVal) / range) * plotH,
-        };
-      });
-
-      if (history.length === 1) {
-        ctx.beginPath();
-        ctx.arc(points[0].x, points[0].y, 5, 0, Math.PI * 2);
-        ctx.fillStyle = '#fbbf24';
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = '#22c55e';
-        ctx.stroke();
-        return;
-      }
-
-      var firstVal = values[0];
-      var lastVal = values[values.length - 1];
-      var isPositive = lastVal >= firstVal;
-      var lineColor = isPositive ? '#22c55e' : '#ef4444';
-      var grad = ctx.createLinearGradient(0, padY, 0, height);
-      grad.addColorStop(0, isPositive ? 'rgba(34,197,94,.24)' : 'rgba(239,68,68,.22)');
-      grad.addColorStop(1, isPositive ? 'rgba(34,197,94,.02)' : 'rgba(239,68,68,.02)');
-
-      ctx.beginPath();
-      ctx.moveTo(points[0].x, points[0].y);
-      for (var j = 1; j < points.length; j++) {
-        var cpX = (points[j - 1].x + points[j].x) / 2;
-        ctx.bezierCurveTo(cpX, points[j - 1].y, cpX, points[j].y, points[j].x, points[j].y);
-      }
-      ctx.lineTo(points[points.length - 1].x, height - padY);
-      ctx.lineTo(points[0].x, height - padY);
-      ctx.closePath();
-      ctx.fillStyle = grad;
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.moveTo(points[0].x, points[0].y);
-      for (var k = 1; k < points.length; k++) {
-        var cp = (points[k - 1].x + points[k].x) / 2;
-        ctx.bezierCurveTo(cp, points[k - 1].y, cp, points[k].y, points[k].x, points[k].y);
-      }
-      ctx.strokeStyle = lineColor;
-      ctx.lineWidth = 3;
-      ctx.stroke();
-
-      var minIdx = values.indexOf(minVal);
-      var maxIdx = values.indexOf(maxVal);
-      [[minIdx, '#f59e0b'], [maxIdx, '#fbbf24']].forEach(function (entry) {
-        ctx.beginPath();
-        ctx.arc(points[entry[0]].x, points[entry[0]].y, 4, 0, Math.PI * 2);
-        ctx.fillStyle = entry[1];
-        ctx.fill();
-      });
-    }
-
-    var currentHistory = [];
-    var currentRobux = null;
-
-    function renderCurrent() {
-      updateMeta(currentHistory, currentRobux);
-      drawHistory(currentHistory);
-    }
-
-    function bindMutationTabs() {
-      if (!mutTabsEl || mutations.length === 0) return;
-      mutTabsEl.querySelectorAll('.sab-item-mut-tab').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var idx = Number(btn.getAttribute('data-mut-idx'));
-          if (!Number.isFinite(idx) || !mutations[idx]) return;
-          mutTabsEl.querySelectorAll('.sab-item-mut-tab').forEach(function (b) { b.classList.remove('is-active'); });
-          btn.classList.add('is-active');
-          currentHistory = normalizeHistory(mutations[idx].priceHistory);
-          currentRobux = mutations[idx].robuxValue;
-          renderCurrent();
-        });
-      });
-    }
-
-    function applyPayload(data) {
-      mutations = (data && Array.isArray(data.mutations)) ? data.mutations : [];
-      if (mutations.length > 0) {
-        currentHistory = normalizeHistory(mutations[0].priceHistory);
-        currentRobux = mutations[0].robuxValue;
-      } else {
-        currentHistory = normalizeHistory(legacyHistory);
-        currentRobux = null;
-      }
-      bindMutationTabs();
-      renderCurrent();
-    }
-
-    if (historyUrl) {
-      fetch(historyUrl, { credentials: 'omit' })
-        .then(function (response) { return response.ok ? response.json() : { mutations: [] }; })
-        .then(applyPayload)
-        .catch(function () { applyPayload({ mutations: [] }); });
-    } else {
-      applyPayload({ mutations: [] });
-    }
-
-    window.addEventListener('resize', renderCurrent, { passive: true });
-  })();
-</script>
-
-<script>
-  (function () {
-    var table = document.querySelector('[data-variants-table]');
-    var body = document.querySelector('[data-variants-body]');
-    var button = document.querySelector('[data-variants-value-sort]');
-    var moreWrap = document.getElementById('variants-more-wrap');
-    var moreBtn = document.getElementById('variants-more-btn');
-    if (!table || !body || !button) return;
-
-    var defaultLimit = 15;
-    var expanded = false;
-    var showAllLabel = {!! json_encode($t['home_show_all']) !!};
-    var showTopLabel = {!! json_encode($t['home_show_top_10']) !!};
-
-    function refreshRowsMeta() {
-      return Array.prototype.slice.call(body.querySelectorAll('tr')).map(function (row, index) {
-        return {
-          row: row,
-          index: index,
-          value: row.getAttribute('data-value-sort') === '' ? null : Number(row.getAttribute('data-value-sort')),
-        };
-      });
-    }
-
-    var rows = refreshRowsMeta();
-
-    function applyVariantMoreLimit() {
-      var domRows = Array.prototype.slice.call(body.querySelectorAll('tr'));
-      if (!moreWrap || !moreBtn) return;
-      if (domRows.length <= defaultLimit) {
-        moreWrap.classList.add('hidden');
-        domRows.forEach(function (tr) { tr.classList.remove('hidden'); });
-        return;
-      }
-      moreWrap.classList.remove('hidden');
-      moreBtn.style.display = 'block';
-      if (expanded) {
-        domRows.forEach(function (tr) { tr.classList.remove('hidden'); });
-        moreBtn.textContent = showTopLabel;
-      } else {
-        domRows.forEach(function (tr, i) {
-          tr.classList.toggle('hidden', i >= defaultLimit);
-        });
-        moreBtn.textContent = showAllLabel;
-      }
-    }
-
-    if (moreBtn) {
-      moreBtn.addEventListener('click', function () {
-        expanded = !expanded;
-        applyVariantMoreLimit();
-      });
-    }
-
-    var icon = document.querySelector('[data-variants-value-sort-icon]');
-    var valueHeader = button.closest('th');
-    var direction = '';
-
-    button.addEventListener('click', function () {
-      direction = direction === 'desc' ? 'asc' : 'desc';
-
-      rows = refreshRowsMeta();
-      rows
-        .slice()
-        .sort(function (a, b) {
-          var aMissing = a.value === null || Number.isNaN(a.value);
-          var bMissing = b.value === null || Number.isNaN(b.value);
-          if (aMissing && bMissing) return a.index - b.index;
-          if (aMissing) return 1;
-          if (bMissing) return -1;
-          if (a.value === b.value) return a.index - b.index;
-
-          return direction === 'desc' ? b.value - a.value : a.value - b.value;
-        })
-        .forEach(function (entry) {
-          body.appendChild(entry.row);
-        });
-
-      rows = refreshRowsMeta();
-
-      if (icon) icon.textContent = direction === 'desc' ? '↓ High to low' : '↑ Low to high';
-      if (valueHeader) valueHeader.setAttribute('aria-sort', direction === 'desc' ? 'descending' : 'ascending');
-
-      applyVariantMoreLimit();
-    });
-
-    applyVariantMoreLimit();
-  })();
-</script>
-
-@if(!empty($galleryImages) && $galleryImages->isNotEmpty())
-<script>
-  (function () {
-    var lightbox = document.querySelector('[data-item-gallery-lightbox]');
-    var image = document.querySelector('[data-item-gallery-lightbox-image]');
-    var title = document.querySelector('[data-item-gallery-lightbox-title]');
-
-    document.querySelectorAll('[data-item-gallery-open]').forEach(function (button) {
-      button.addEventListener('click', function () {
-        if (!lightbox || !image) return;
-        var src = button.getAttribute('data-src') || '';
-        var name = button.getAttribute('data-name') || '';
-        image.setAttribute('src', src);
-        image.setAttribute('alt', name);
-        if (title) title.textContent = name;
-        lightbox.hidden = false;
-        document.body.style.overflow = 'hidden';
-      });
-    });
-
-    function closeLightbox() {
-      if (!lightbox || !image) return;
-      lightbox.hidden = true;
-      image.setAttribute('src', '');
-      document.body.style.overflow = '';
-    }
-
-    document.querySelectorAll('[data-item-gallery-close]').forEach(function (button) {
-      button.addEventListener('click', closeLightbox);
-    });
-    if (lightbox) {
-      lightbox.addEventListener('click', function (event) {
-        if (event.target === lightbox) closeLightbox();
-      });
-    }
-    document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape') closeLightbox();
-    });
-  })();
-</script>
-@endif
-
+@php
+  $inlineHistorySource = array_key_exists('inlinePriceHistory', get_defined_vars()) && $inlinePriceHistory !== null
+    ? $inlinePriceHistory
+    : ($mutationPriceData ?? null);
+  $inlineHistoryPayload = null;
+  if (is_array($inlineHistorySource) && isset($inlineHistorySource['mutations']) && is_array($inlineHistorySource['mutations'])) {
+    $inlineHistoryPayload = [
+      'mutations' => array_values(array_map(static fn (array $mut): array => [
+        'name' => (string) ($mut['name'] ?? 'Default'),
+        'robuxValue' => $mut['robuxValue'] ?? null,
+        'priceHistory' => array_values($mut['priceHistory'] ?? []),
+      ], $inlineHistorySource['mutations'])),
+    ];
+  } elseif (!empty($priceHistory) && is_array($priceHistory)) {
+    $inlineHistoryPayload = [
+      'legacyHistory' => array_values($priceHistory),
+    ];
+  }
+  $itemPageConfig = [
+    'showAllLabel' => (string) ($t['home_show_all'] ?? 'Show all'),
+    'showTopLabel' => (string) ($t['home_show_top_10'] ?? 'Show top 10'),
+    'priceHistoryUrl' => (string) ($priceHistoryUrl ?? ''),
+    'inlinePriceHistory' => $inlineHistoryPayload,
+  ];
+@endphp
+<script type="application/json" id="sab-item-page-config">{!! json_encode($itemPageConfig, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
+<script src="/static/js/sab-item.js?v={{ filemtime(public_path('static/js/sab-item.js')) }}" defer></script>
 @endsection

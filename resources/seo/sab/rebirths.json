@@ -1,6 +1,8 @@
 {
-    "verified_at": "2026-09-01",
+    "verified_at": "2026-12-25",
     "max_level": 19,
+    "status_through_update": "Update 80 (December 2026)",
+    "reset_rule_note": "Since Update 66, confirming Rebirth only consumes the specific required Brainrot(s) for that Rebirth level and resets cash to the new starting amount, while keeping other unrelated Brainrots parked in your base. Through Update 80, Rebirth 19 remains the maximum Rebirth level.",
     "rebirth_19_news_slug": "steal-a-brainrot-august-15-2026-rebirth-19-candini-fluffini-la-fuse-machine",
     "groups": [
         {
@@ -25,7 +27,7 @@
             "image": "/uploads/images/sab/rebirths/rebirths-9-12.webp",
             "alt": "Rebirths 9–12: Third-Floor Progression Steal a Brainrot cash requirements, Brainrots, and rewards",
             "caption": "Rebirths 9–12 — Brainrot God requirements and the third-floor unlock at Rebirth 10.",
-            "body": "Cash moves from $12.5B to $3.5T, and every required Brainrot is a Brainrot God. Rebirth 10 unlocks the third floor, which is what lets the x9 multiplier actually use more parked income. Check Girafa Celestre and later Gods on the Exist Count list before you spend a low-supply copy on the reset."
+            "body": "Cash moves from $12.5B to $3.5T, and every required Brainrot is a Brainrot God. Rebirth 10 unlocks the third floor, which is what lets the x9 multiplier actually use more parked income. Since Update 66, Rebirth only deducts the required Brainrot for your current level rather than wiping your entire base, so check Girafa Celestre and later Gods on the Exist Count list before spending a low-supply copy as the required material."
         },
         {
             "id": "13-16",
@@ -41,7 +43,7 @@
             "image": "/uploads/images/sab/rebirths/rebirths-17-19.webp",
             "alt": "Rebirths 17–19: Current Endgame Steal a Brainrot cash requirements, Brainrots, and rewards",
             "caption": "Rebirths 17–19 — Secret-only requirements through the current max Rebirth.",
-            "body": "The last three levels are Secret-only, with cash at $2Qa, $10Qa, and $30Qa. Rebirth 17 is the only current level that needs two Secrets at once. Rebirth 19 is the current cap: $30Qa plus La Grande Combinasion for x19 income, $250T starting cash, and Grief Shield. Update 64 did not add Rebirth 20."
+            "body": "The last three levels are Secret-only, with cash at $2Qa, $10Qa, and $30Qa. Rebirth 17 is the only current level that needs two Secrets at once. Rebirth 19 is the current cap through Update 80: $30Qa plus La Grande Combinasion for x19 income, $250T starting cash, and Grief Shield (also listed as Grief Guard). Under the Update 66 reset rule, only the required material Brainrot(s) for that level are consumed, while other parked Brainrots in your base stay intact. Rebirth 20 has not been released as of Update 80."
         }
     ],
     "levels": [

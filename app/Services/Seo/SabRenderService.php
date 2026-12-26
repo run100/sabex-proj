@@ -13,6 +13,7 @@ use App\Models\SeoSite;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
@@ -22,6 +23,30 @@ use Illuminate\Support\Str;
 class SabRenderService
 {
     public const SITE_SLUG = 'sab-exist-count';
+
+    /** @var array<string, array<string, mixed>> */
+    private array $i18nCache = [];
+
+    /** @var array<string, array<string, mixed>> */
+    private static array $codesDataCache = [];
+
+    /** @var array<string, array<string, array<string, mixed>>> */
+    private static array $codesTranslationsCache = [];
+
+    /** @var array<string, array<string, mixed>> */
+    private static array $codesCopyCache = [];
+
+    /** @var array<string, array<string, array<string, mixed>>> */
+    private static array $calculatorTranslationsCache = [];
+
+    /** @var array<string, array<string, mixed>> */
+    private static array $calculatorCopyCache = [];
+
+    /** @var array<string, array{traits: array, mutations: array, streakMultipliers: array, synced_at?: mixed}> */
+    private static array $calculatorMetaCache = [];
+
+    /** @var array<string, array{width: int, height: int}|null> */
+    private static array $imageDimensionsCache = [];
 
     /** @var list<string> */
     public const HOME_LOCALES = ['en', 'pt', 'es', 'de', 'ru', 'fr', 'tr', 'pl'];
@@ -43,7 +68,7 @@ class SabRenderService
     public const EXIST_COUNTS_LIST_PER_PAGE = 50;
 
     /** Client/SSR page size for sab-value-list (load-more batch). */
-    public const VALUE_LIST_PER_PAGE = 48;
+    public const VALUE_LIST_PER_PAGE = 36;
 
     public const PAGE_EXIST_COUNT_GALLERY = 'exist-count-gallery';
 
@@ -1194,19 +1219,20 @@ class SabRenderService
         $i18n = $this->loadI18n($site);
         $locale = self::DEFAULT_LOCALE;
         $t = $this->mergeSabTranslations($locale, $i18n);
+        $cssHref = $ctx->isCalculatorOnly($site) ? self::CSS_HREF_SAB_CALCULATOR : self::CSS_HREF_LARAVEL;
 
         $this->ensureDir($outputPath);
 
         // index.html — calculator (write immediately then free the rendered string)
         file_put_contents(
             "{$outputPath}/index.html",
-            view('seo.sab.calculator', $this->calculatorViewPayload('', $locale, $baseUrl, $t, $items, $ctx->cssHrefForRender(), $site, $ctx))->render()
+            view('seo.sab.calculator', $this->calculatorViewPayload('', $locale, $baseUrl, $t, $items, $cssHref, $site, $ctx))->render()
         );
 
         // brainrots.html — share pre-loaded $items to avoid a second DB round-trip
         file_put_contents(
             "{$outputPath}/" . self::PAGE_BRAINROTS_LIST . ".html",
-            view('seo.sab.brainrots-list', $this->brainrotsListViewPayload('', $baseUrl, $items, $ctx->cssHrefForRender(), $site, $ctx))->render()
+            view('seo.sab.brainrots-list', $this->brainrotsListViewPayload('', $baseUrl, $items, $cssHref, $site, $ctx))->render()
         );
 
         // Product detail pages for every brainrot that appears in the list (income > 0).
@@ -1757,6 +1783,14 @@ class SabRenderService
             ]);
         }
 
+        $normalizedPageSlug = $pageSlug === '' ? self::PAGE_WIKI : $pageSlug;
+        $needsNews = in_array(
+            $normalizedPageSlug,
+            [self::PAGE_WIKI, SabWikiPageDefinitions::PAGE_WIKI_ADMIN_ABUSE],
+            true,
+        );
+        $news = $needsNews ? $this->loadWikiPublishedNews($site) : collect();
+
         return $this->wikiPagePayload(
             $pageSlug,
             self::publicUrlPrefix(),
@@ -1764,7 +1798,7 @@ class SabRenderService
             $this->mergeSabTranslations(self::DEFAULT_LOCALE, $i18n),
             $items,
             self::CSS_HREF_LARAVEL,
-            $this->loadPublishedNews($site),
+            $news,
             $game,
             $storedCatalog,
         );
@@ -2191,6 +2225,13 @@ class SabRenderService
         $knownRarest = $catalog['knownRarest'] !== null
             ? $this->serializeWikiCatalogRow($catalog['knownRarest'])
             : null;
+        $rarityCounts = array_fill_keys(array_keys(SabWikiPageDefinitions::RARITY_PAGE_SLUGS), 0);
+        foreach ($catalog['groups'] as $group) {
+            $groupKey = (string) ($group['key'] ?? '');
+            if (array_key_exists($groupKey, $rarityCounts)) {
+                $rarityCounts[$groupKey] = (int) ($group['count'] ?? 0);
+            }
+        }
 
         return [
             'rows' => $rows,
@@ -2199,9 +2240,7 @@ class SabRenderService
                 'updated_at' => $catalog['updatedAt']?->toIso8601String(),
                 'known_rarest' => $knownRarest,
                 'newest' => $newest,
-                'rarity_counts' => collect($catalog['groups'])
-                    ->mapWithKeys(fn (array $group): array => [(string) $group['key'] => (int) $group['count']])
-                    ->all(),
+                'rarity_counts' => $rarityCounts,
                 'topic_counts' => collect($catalog['topics'])
                     ->mapWithKeys(fn (array $topic): array => [(string) $topic['key'] => (int) $topic['count']])
                     ->all(),
@@ -2214,19 +2253,82 @@ class SabRenderService
      */
     private function wikiCatalogFromStored(string $urlPrefix, array $storedCatalog, ?Collection $news = null): array
     {
+        $productBase = rtrim($this->productUrlPrefix($urlPrefix), '/').'/products/';
+        $withProductUrl = static function (array $row) use ($productBase): array {
+            $row['productUrl'] = $productBase.self::productPublicSlug((string) ($row['slug'] ?? ''));
+
+            return $row;
+        };
+
+        $summary = is_array($storedCatalog['summary'] ?? null) ? $storedCatalog['summary'] : [];
+        $hasPrecomputedSummary = array_key_exists('updated_at', $summary)
+            && is_array($summary['newest'] ?? null)
+            && array_key_exists('known_rarest', $summary);
+
         $rows = collect($storedCatalog['rows'] ?? [])
             ->filter(fn ($row): bool => is_array($row))
-            ->map(function (array $row) use ($urlPrefix): array {
-                $row['updatedAt'] = $this->parseWikiCatalogDate($row['updatedAt'] ?? null);
-                $row['addedAt'] = $this->parseWikiCatalogDate($row['addedAt'] ?? null);
-                $row['productUrl'] = rtrim($this->productUrlPrefix($urlPrefix), '/')
-                    .'/products/'.self::productPublicSlug((string) ($row['slug'] ?? ''));
+            ->map(function (array $row) use ($withProductUrl, $hasPrecomputedSummary): array {
+                if (! $hasPrecomputedSummary) {
+                    $row['updatedAt'] = $this->parseWikiCatalogDate($row['updatedAt'] ?? null);
+                    $row['addedAt'] = $this->parseWikiCatalogDate($row['addedAt'] ?? null);
+                }
 
-                return $row;
+                return $withProductUrl($row);
             })
             ->values();
 
-        return $this->assembleWikiCatalog($rows, $urlPrefix, $news);
+        if (! $hasPrecomputedSummary) {
+            return $this->assembleWikiCatalog($rows, $urlPrefix, $news);
+        }
+
+        $groups = $this->wikiGroupsForRows($rows, null);
+        $updatedAt = $this->parseWikiCatalogDate($summary['updated_at'] ?? null);
+        $knownRarest = is_array($summary['known_rarest'] ?? null)
+            ? $withProductUrl($summary['known_rarest'])
+            : null;
+        $newest = array_values(array_map(
+            $withProductUrl,
+            array_filter($summary['newest'] ?? [], 'is_array'),
+        ));
+        $topics = collect(self::wikiTopicDefinitions())
+            ->map(function (array $topic) use ($rows): array {
+                $topicRows = $rows
+                    ->filter(fn (array $row): bool => in_array($topic['key'], $row['topicKeys'] ?? [], true))
+                    ->values()
+                    ->all();
+
+                return [
+                    ...$topic,
+                    'rows' => $topicRows,
+                    'count' => count($topicRows),
+                ];
+            })
+            ->all();
+        $newsItems = collect($news ?? [])
+            ->filter(fn ($article): bool => $article instanceof SeoNewsArticle
+                && $article->locale === self::DEFAULT_LOCALE
+                && $article->status === 'published')
+            ->take(6)
+            ->map(fn (SeoNewsArticle $article): array => [
+                'title' => (string) $article->title,
+                'href' => rtrim($urlPrefix, '/').'/news/'.$article->slug,
+                'dateLabel' => $article->published_at
+                    ? $article->published_at->copy()->setTimezone('America/Los_Angeles')->locale('en')->isoFormat('MMM D, YYYY')
+                    : null,
+            ])
+            ->values()
+            ->all();
+
+        return [
+            'rows' => $rows->all(),
+            'groups' => $groups,
+            'topics' => $topics,
+            'newest' => $newest,
+            'news' => $newsItems,
+            'total' => isset($summary['total']) && is_numeric($summary['total']) ? (int) $summary['total'] : $rows->count(),
+            'updatedAt' => $updatedAt,
+            'knownRarest' => $knownRarest,
+        ];
     }
 
     /**
@@ -2516,23 +2618,68 @@ class SabRenderService
      */
     public function wikiPublishedRarityCounts(?Collection $items = null): array
     {
-        $counts = array_fill_keys(array_keys(SabWikiPageDefinitions::RARITY_PAGE_SLUGS), 0);
-        $rarityOrder = SabWikiPageDefinitions::RARITY_ORDER;
+        $expectedKeys = array_keys(SabWikiPageDefinitions::RARITY_PAGE_SLUGS);
 
         if ($items === null) {
-            $site = SeoSite::query()->where('slug', self::SITE_SLUG)->first();
-            $game = $site
-                ? SeoGame::query()
-                    ->where('seo_site_id', $site->id)
-                    ->where('slug', self::GAME_SLUG)
-                    ->first()
-                : null;
-            $items = $game
-                ? SeoItem::query()
-                    ->where('seo_game_id', $game->id)
-                    ->get(['id', 'slug', 'rarity', 'is_publish_html'])
-                : collect();
+            if (! app()->runningUnitTests()) {
+                $storedCounts = SabWikiCatalogService::read()['summary']['rarity_counts'] ?? null;
+                if (is_array($storedCounts)) {
+                    $normalized = [];
+                    $hasAllStandardKeys = true;
+                    foreach ($expectedKeys as $rarityKey) {
+                        if (! array_key_exists($rarityKey, $storedCounts) || ! is_numeric($storedCounts[$rarityKey])) {
+                            $hasAllStandardKeys = false;
+                            break;
+                        }
+                        $normalized[$rarityKey] = (int) $storedCounts[$rarityKey];
+                    }
+                    if ($hasAllStandardKeys) {
+                        return $normalized;
+                    }
+                }
+
+                return Cache::remember(
+                    'sab:wiki:published_rarity_counts:v1',
+                    600,
+                    fn (): array => $this->queryWikiPublishedRarityCounts(),
+                );
+            }
+
+            return $this->queryWikiPublishedRarityCounts();
         }
+
+        return $this->countWikiPublishedRarities($items);
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function queryWikiPublishedRarityCounts(): array
+    {
+        $site = SeoSite::query()->where('slug', self::SITE_SLUG)->first();
+        $game = $site
+            ? SeoGame::query()
+                ->where('seo_site_id', $site->id)
+                ->where('slug', self::GAME_SLUG)
+                ->first()
+            : null;
+        $items = $game
+            ? SeoItem::query()
+                ->where('seo_game_id', $game->id)
+                ->get(['id', 'slug', 'rarity', 'is_publish_html'])
+            : collect();
+
+        return $this->countWikiPublishedRarities($items);
+    }
+
+    /**
+     * @param  Collection<int, SeoItem>  $items
+     * @return array<string, int>
+     */
+    private function countWikiPublishedRarities(Collection $items): array
+    {
+        $counts = array_fill_keys(array_keys(SabWikiPageDefinitions::RARITY_PAGE_SLUGS), 0);
+        $rarityOrder = SabWikiPageDefinitions::RARITY_ORDER;
 
         foreach ($items as $item) {
             if (! $item instanceof SeoItem
@@ -2604,9 +2751,14 @@ class SabRenderService
             return '/'.$thumbPath;
         }
 
+        $optThumbPath = 'uploads/images/sab-opt/thumbs/'.$item->slug.'-64.webp';
+        if (file_exists(public_path($optThumbPath))) {
+            return '/'.$optThumbPath;
+        }
+
         $localPath = ltrim((string) $item->local_image_url, '/');
         if ($localPath !== '' && file_exists(public_path($localPath))) {
-            return '/'.$localPath;
+            return self::resolveOptimizedImage('/'.$localPath, 'thumb64') ?? ('/'.$localPath);
         }
 
         return null;
@@ -2834,6 +2986,9 @@ class SabRenderService
         $locale = self::normalizeLocale($locale);
 
         $site = SeoSite::where('slug', self::SITE_SLUG)->firstOrFail();
+        $seoGame = SeoGame::where('seo_site_id', $site->id)
+            ->where('slug', self::GAME_SLUG)
+            ->first();
         $baseUrl = rtrim($site->base_url ?: 'https://sabexistcount.com', '/');
         $i18n = $this->loadI18n($site);
         $t = $this->mergeSabTranslations($locale, $i18n);
@@ -2845,6 +3000,8 @@ class SabRenderService
             $t,
             self::CSS_HREF_LARAVEL,
             $slug,
+            null,
+            $seoGame,
         );
     }
 
@@ -2867,8 +3024,9 @@ class SabRenderService
             $locale,
             $baseUrl,
             $t,
-            $this->loadItems($game),
+            null,
             self::CSS_HREF_LARAVEL,
+            $game,
         );
     }
 
@@ -2880,6 +3038,14 @@ class SabRenderService
         $path = resource_path('seo/sab/codes.json');
         if (! File::isFile($path)) {
             throw new \RuntimeException("SAB codes file not found: {$path}");
+        }
+
+        $useMemo = ! app()->runningUnitTests();
+        $cacheKey = $useMemo
+            ? $path.'|'.(int) @filemtime($path).'|'.(int) @filesize($path)
+            : '';
+        if ($useMemo && isset(self::$codesDataCache[$cacheKey])) {
+            return self::$codesDataCache[$cacheKey];
         }
 
         $data = json_decode(File::get($path), true);
@@ -2939,6 +3105,10 @@ class SabRenderService
             }
         }
 
+        if ($useMemo) {
+            self::$codesDataCache = [$cacheKey => $data];
+        }
+
         return $data;
     }
 
@@ -2947,30 +3117,55 @@ class SabRenderService
      */
     private function codesCopy(string $locale): array
     {
-        $translations = [];
-        foreach (['codes-i18n.json', 'codes-i18n-west.json', 'codes-i18n-east.json'] as $fileName) {
-            $path = resource_path("seo/sab/{$fileName}");
-            if (! File::isFile($path)) {
-                throw new \RuntimeException("SAB codes translations file not found: {$path}");
-            }
-            $bundle = json_decode(File::get($path), true);
-            if (! is_array($bundle)) {
-                throw new \RuntimeException("SAB codes translations file is not valid JSON: {$path}");
-            }
-            $translations = array_merge($translations, $bundle);
-        }
-
-        if (! is_array($translations) || ! is_array($translations[self::DEFAULT_LOCALE] ?? null)) {
-            throw new \RuntimeException('SAB codes translations must include an English object.');
-        }
-
-        foreach (self::HOME_LOCALES as $supportedLocale) {
-            if (! is_array($translations[$supportedLocale] ?? null)) {
-                throw new \RuntimeException("SAB codes translations missing locale: {$supportedLocale}");
-            }
-        }
-
         $locale = self::normalizeLocale($locale);
+        $fileNames = ['codes-i18n.json', 'codes-i18n-west.json', 'codes-i18n-east.json'];
+        $useMemo = ! app()->runningUnitTests();
+        $filesKey = '';
+        if ($useMemo) {
+            $keyParts = [];
+            foreach ($fileNames as $fileName) {
+                $filePath = resource_path("seo/sab/{$fileName}");
+                $keyParts[] = $filePath.':'.(int) @filemtime($filePath).':'.(int) @filesize($filePath);
+            }
+            $filesKey = implode('|', $keyParts);
+            $localeKey = $filesKey.'|'.$locale;
+            if (isset(self::$codesCopyCache[$localeKey])) {
+                return self::$codesCopyCache[$localeKey];
+            }
+        }
+
+        if ($useMemo && isset(self::$codesTranslationsCache[$filesKey])) {
+            $translations = self::$codesTranslationsCache[$filesKey];
+        } else {
+            $translations = [];
+            foreach ($fileNames as $fileName) {
+                $path = resource_path("seo/sab/{$fileName}");
+                if (! File::isFile($path)) {
+                    throw new \RuntimeException("SAB codes translations file not found: {$path}");
+                }
+                $bundle = json_decode(File::get($path), true);
+                if (! is_array($bundle)) {
+                    throw new \RuntimeException("SAB codes translations file is not valid JSON: {$path}");
+                }
+                $translations = array_merge($translations, $bundle);
+            }
+
+            if (! is_array($translations) || ! is_array($translations[self::DEFAULT_LOCALE] ?? null)) {
+                throw new \RuntimeException('SAB codes translations must include an English object.');
+            }
+
+            foreach (self::HOME_LOCALES as $supportedLocale) {
+                if (! is_array($translations[$supportedLocale] ?? null)) {
+                    throw new \RuntimeException("SAB codes translations missing locale: {$supportedLocale}");
+                }
+            }
+
+            if ($useMemo) {
+                self::$codesTranslationsCache = [$filesKey => $translations];
+                self::$codesCopyCache = [];
+            }
+        }
+
         $copy = array_replace_recursive(
             $translations[self::DEFAULT_LOCALE],
             $translations[$locale] ?? []
@@ -2996,6 +3191,10 @@ class SabRenderService
             throw new \RuntimeException("SAB codes translation {$locale} requires five FAQ and five troubleshooting entries.");
         }
 
+        if ($useMemo) {
+            self::$codesCopyCache[$filesKey.'|'.$locale] = $copy;
+        }
+
         return $copy;
     }
 
@@ -3004,48 +3203,77 @@ class SabRenderService
      */
     private function calculatorCopy(string $locale): array
     {
-        $translations = [];
-        foreach (['calculator-i18n.json', 'calculator-i18n-west.json', 'calculator-i18n-east.json'] as $fileName) {
-            $path = resource_path("seo/sab/{$fileName}");
-            if (! File::isFile($path)) {
-                throw new \RuntimeException("SAB calculator translations file not found: {$path}");
-            }
-            $bundle = json_decode(File::get($path), true);
-            if (! is_array($bundle)) {
-                throw new \RuntimeException("SAB calculator translations file is not valid JSON: {$path}");
-            }
-            $translations = array_merge($translations, $bundle);
-        }
-
-        $english = $translations[self::DEFAULT_LOCALE] ?? null;
-        if (! is_array($english)) {
-            throw new \RuntimeException('SAB calculator translations must include an English object.');
-        }
-
-        foreach (self::HOME_LOCALES as $supportedLocale) {
-            $localized = $translations[$supportedLocale] ?? null;
-            if (! is_array($localized)) {
-                throw new \RuntimeException("SAB calculator translations missing locale: {$supportedLocale}");
-            }
-            $missing = array_keys(array_diff_key($english, $localized));
-            if ($missing !== []) {
-                throw new \RuntimeException(
-                    "SAB calculator translation {$supportedLocale} missing keys: " . implode(', ', $missing)
-                );
-            }
-            if (count($localized['calculator_seo_steps'] ?? []) !== 5
-                || count($localized['calculator_tips'] ?? []) !== 6
-                || count($localized['calculator_faq_items'] ?? []) !== 6
-            ) {
-                throw new \RuntimeException(
-                    "SAB calculator translation {$supportedLocale} requires five steps, six tips, and six FAQ entries."
-                );
-            }
-        }
-
         $locale = self::normalizeLocale($locale);
+        $fileNames = ['calculator-i18n.json', 'calculator-i18n-west.json', 'calculator-i18n-east.json'];
+        $useMemo = ! app()->runningUnitTests();
+        $filesKey = '';
+        if ($useMemo) {
+            $keyParts = [];
+            foreach ($fileNames as $fileName) {
+                $filePath = resource_path("seo/sab/{$fileName}");
+                $keyParts[] = $filePath.':'.(int) @filemtime($filePath).':'.(int) @filesize($filePath);
+            }
+            $filesKey = implode('|', $keyParts);
+            $localeKey = $filesKey.'|'.$locale;
+            if (isset(self::$calculatorCopyCache[$localeKey])) {
+                return self::$calculatorCopyCache[$localeKey];
+            }
+        }
 
-        return array_replace_recursive($english, $translations[$locale] ?? []);
+        if ($useMemo && isset(self::$calculatorTranslationsCache[$filesKey])) {
+            $translations = self::$calculatorTranslationsCache[$filesKey];
+        } else {
+            $translations = [];
+            foreach ($fileNames as $fileName) {
+                $path = resource_path("seo/sab/{$fileName}");
+                if (! File::isFile($path)) {
+                    throw new \RuntimeException("SAB calculator translations file not found: {$path}");
+                }
+                $bundle = json_decode(File::get($path), true);
+                if (! is_array($bundle)) {
+                    throw new \RuntimeException("SAB calculator translations file is not valid JSON: {$path}");
+                }
+                $translations = array_merge($translations, $bundle);
+            }
+
+            $english = $translations[self::DEFAULT_LOCALE] ?? null;
+            if (! is_array($english)) {
+                throw new \RuntimeException('SAB calculator translations must include an English object.');
+            }
+
+            foreach (self::HOME_LOCALES as $supportedLocale) {
+                $localized = $translations[$supportedLocale] ?? null;
+                if (! is_array($localized)) {
+                    throw new \RuntimeException("SAB calculator translations missing locale: {$supportedLocale}");
+                }
+                $missing = array_keys(array_diff_key($english, $localized));
+                if ($missing !== []) {
+                    throw new \RuntimeException(
+                        "SAB calculator translation {$supportedLocale} missing keys: " . implode(', ', $missing)
+                    );
+                }
+                if (count($localized['calculator_seo_steps'] ?? []) !== 5
+                    || count($localized['calculator_tips'] ?? []) !== 6
+                    || count($localized['calculator_faq_items'] ?? []) !== 6
+                ) {
+                    throw new \RuntimeException(
+                        "SAB calculator translation {$supportedLocale} requires five steps, six tips, and six FAQ entries."
+                    );
+                }
+            }
+
+            if ($useMemo) {
+                self::$calculatorTranslationsCache = [$filesKey => $translations];
+                self::$calculatorCopyCache = [];
+            }
+        }
+
+        $merged = array_replace_recursive($translations[self::DEFAULT_LOCALE], $translations[$locale] ?? []);
+        if ($useMemo) {
+            self::$calculatorCopyCache[$filesKey.'|'.$locale] = $merged;
+        }
+
+        return $merged;
     }
 
     private function interpolateCodesCopy(mixed $value, array $replacements): mixed
@@ -3093,6 +3321,16 @@ class SabRenderService
             $entry['note'] = strtr((string) $copy['active_entry_note'], ['{code}' => (string) $entry['code']]);
         }
         unset($entry);
+        if ($activeCodes === []) {
+            $statusNote = trim((string) ($data['status_note'] ?? ''));
+            $fallbackNoActiveWarning = "No permanent unlimited public Steal a Brainrot code is active as of {$verifiedLabel}. Former shared code BESTBRAINROTEVER has expired, and recent Update 74–80 public codes were limited-stock or Sammy riddle drops during Admin Abuse windows.";
+            if ($locale === self::DEFAULT_LOCALE || str_contains((string) ($copy['active_warning'] ?? ''), 'BESTBRAINROTEVER')) {
+                $copy['active_warning'] = $statusNote !== '' ? $statusNote : $fallbackNoActiveWarning;
+            }
+            if (isset($faqItems[0]) && ($locale === self::DEFAULT_LOCALE || str_contains((string) ($faqItems[0]['answer'] ?? ''), 'BESTBRAINROTEVER'))) {
+                $faqItems[0]['answer'] = "There are no permanent unlimited active public codes as of {$verifiedLabel}; BESTBRAINROTEVER has expired. New public Steal a Brainrot codes are primarily released as limited-stock or Sammy riddle codes during Admin Abuse and seasonal events, which expire once their redemption cap is reached.";
+            }
+        }
         $randomDlc = $data['random_dlc'];
         $randomDlc['description'] = (string) $copy['dlc_description'];
 
@@ -3139,6 +3377,8 @@ class SabRenderService
         array $t,
         string $cssHref,
         string $slug = self::PAGE_GAME,
+        ?Collection $items = null,
+        ?SeoGame $seoGame = null,
     ): array {
         $catalog = self::gamesCatalog();
         $game = $catalog[$slug] ?? null;
@@ -3147,8 +3387,21 @@ class SabRenderService
         $copy = $this->gamePageCopy($slug, $urlPrefix);
         $canonical = $this->localePublicUrl($baseUrl, $locale, self::gamePublicPath($slug));
         $gamesIndexUrl = $this->localePublicUrl($baseUrl, $locale, self::gamesIndexPublicPath());
-        $coverSrc = (string) $game['coverSrc'];
-        $featuredCharacters = $this->featuredBrainrotsForGamesHub($this->loadSabCatalogItems(), $urlPrefix);
+        $rawCoverSrc = (string) $game['coverSrc'];
+        $coverSrc = (string) (self::resolveOptimizedImage($rawCoverSrc, 'game480') ?? $rawCoverSrc);
+        if ($items !== null) {
+            $featuredCharacters = $this->featuredBrainrotsForGamesHub($items, $urlPrefix);
+        } else {
+            if ($seoGame === null) {
+                $site = SeoSite::query()->where('slug', self::SITE_SLUG)->first();
+                $seoGame = $site
+                    ? SeoGame::query()->where('seo_site_id', $site->id)->where('slug', self::GAME_SLUG)->first()
+                    : null;
+            }
+            $featuredCharacters = $seoGame !== null
+                ? $this->featuredBrainrotsForGamesFromDatabase($seoGame, $urlPrefix)
+                : [];
+        }
         $recentValueChanges = $this->recentValueChangesForGames($urlPrefix);
         $codesHref = rtrim($this->productUrlPrefix($urlPrefix), '/') . '/' . self::PAGE_CODES;
         $valueChangesHref = rtrim($this->productUrlPrefix($urlPrefix), '/') . '/' . self::PAGE_VALUE_CHANGES;
@@ -3166,7 +3419,7 @@ class SabRenderService
             'canonical' => $canonical,
             'seoTitle' => $game['title'],
             'seoDescription' => $game['description'],
-            'ogImage' => $this->assetPublicUrl($baseUrl, $coverSrc),
+            'ogImage' => $this->assetPublicUrl($baseUrl, $rawCoverSrc),
             'ogImageAlt' => (string) $game['name'] . ' cover',
             'cssHref' => $cssHref,
             'websiteJsonLd' => $this->websiteJsonLd($baseUrl, (string) $game['description']),
@@ -3179,7 +3432,7 @@ class SabRenderService
                 (string) $game['name'],
                 $gamesIndexUrl,
                 $slug,
-                $coverSrc,
+                $rawCoverSrc,
             ),
             'gameEmbedUrl' => $game['embedUrl'],
             'gameSlug' => $slug,
@@ -3210,18 +3463,33 @@ class SabRenderService
         string $locale,
         string $baseUrl,
         array $t,
-        Collection $items,
+        ?Collection $items,
         string $cssHref,
+        ?SeoGame $seoGame = null,
     ): array {
         $title = 'Brainrot Games – Play Free Online | SABExistCount';
         $description = 'Play the best brainrot games online free: Steal a Brainrot and Rob Brainrot. Check exist counts, codes and rarity for every character. No download, instant play.';
         $canonical = $this->localePublicUrl($baseUrl, $locale, self::gamesIndexPublicPath());
-        $featuredCharacters = $this->featuredBrainrotsForGamesHub($items, $urlPrefix);
+        if ($items !== null) {
+            $featuredCharacters = $this->featuredBrainrotsForGamesHub($items, $urlPrefix);
+        } else {
+            if ($seoGame === null) {
+                $site = SeoSite::query()->where('slug', self::SITE_SLUG)->first();
+                $seoGame = $site
+                    ? SeoGame::query()->where('seo_site_id', $site->id)->where('slug', self::GAME_SLUG)->first()
+                    : null;
+            }
+            $featuredCharacters = $seoGame !== null
+                ? $this->featuredBrainrotsForGamesFromDatabase($seoGame, $urlPrefix)
+                : [];
+        }
         $faqItems = $this->gamesHubFaqItems($urlPrefix);
         $codesHref = rtrim($this->productUrlPrefix($urlPrefix), '/') . '/' . self::PAGE_CODES;
         $valueChangesHref = rtrim($this->productUrlPrefix($urlPrefix), '/') . '/' . self::PAGE_VALUE_CHANGES;
         $cards = [];
         foreach (self::gamesCatalog() as $game) {
+            $rawCoverSrc = (string) $game['coverSrc'];
+            $coverSrc = (string) (self::resolveOptimizedImage($rawCoverSrc, 'game480') ?? $rawCoverSrc);
             $cards[] = [
                 'slug' => $game['slug'],
                 'name' => $game['name'],
@@ -3229,7 +3497,7 @@ class SabRenderService
                 'hot' => (bool) $game['hot'],
                 'isNew' => (bool) $game['isNew'],
                 'blurb' => $game['cardBlurb'],
-                'coverSrc' => $game['coverSrc'],
+                'coverSrc' => $coverSrc,
                 'href' => rtrim($urlPrefix, '/') . '/' . self::gamePublicPath((string) $game['slug']),
                 'characters' => $featuredCharacters,
             ];
@@ -3582,6 +3850,89 @@ class SabRenderService
     }
 
     /**
+     * @return list<array{slug: string, name: string, href: string, existCount: string, rarity: string}>
+     */
+    private function featuredBrainrotsForGamesFromDatabase(SeoGame $game, string $urlPrefix): array
+    {
+        $compute = function () use ($game, $urlPrefix): array {
+            $preferred = [
+                'la-vacca-saturno-saturnita',
+                'orcalero-orcala',
+                'dragon-cannelloni',
+                'tung-tung-tung-sahur',
+                'ballerina-cappuccina',
+            ];
+            $columns = [
+                'id',
+                'slug',
+                'name',
+                'rarity',
+                'is_publish_html',
+                'is_listed',
+                'total_exists',
+                'exist_estimate_low',
+                'exist_estimate_high',
+                'exist_estimate_reason',
+                'exist_estimate_confidence',
+            ];
+
+            $preferredItems = SeoItem::query()
+                ->where('seo_game_id', $game->id)
+                ->where('is_publish_html', true)
+                ->whereIn('slug', $preferred)
+                ->get($columns)
+                ->keyBy(static fn (SeoItem $item): string => (string) $item->slug);
+
+            $picked = [];
+            $used = [];
+            foreach ($preferred as $slug) {
+                $item = $preferredItems->get($slug);
+                if (! $item instanceof SeoItem || ! self::shouldLinkProduct($item)) {
+                    continue;
+                }
+                $picked[] = $this->gamesHubCharacterLink($item, $urlPrefix);
+                $used[$slug] = true;
+                if (count($picked) >= 3) {
+                    return $picked;
+                }
+            }
+
+            $fallbackQuery = SeoItem::query()
+                ->where('seo_game_id', $game->id)
+                ->where('is_publish_html', true)
+                ->where('is_listed', true);
+            if ($used !== []) {
+                $fallbackQuery->whereNotIn('slug', array_keys($used));
+            }
+            $fallbackItems = $fallbackQuery
+                ->orderByDesc('total_exists')
+                ->orderBy('name')
+                ->limit(5)
+                ->get($columns);
+
+            foreach ($fallbackItems as $item) {
+                $slug = (string) $item->slug;
+                if (isset($used[$slug]) || ! self::shouldLinkProduct($item)) {
+                    continue;
+                }
+                $picked[] = $this->gamesHubCharacterLink($item, $urlPrefix);
+                $used[$slug] = true;
+                if (count($picked) >= 3) {
+                    break;
+                }
+            }
+
+            return $picked;
+        };
+
+        if (app()->runningUnitTests()) {
+            return $compute();
+        }
+
+        return Cache::remember('sab:games-featured:v1:'.$game->id.':'.$urlPrefix, 600, $compute);
+    }
+
+    /**
      * @return array{slug: string, name: string, href: string, existCount: string, rarity: string}
      */
     private function gamesHubCharacterLink(SeoItem $item, string $urlPrefix): array
@@ -3599,26 +3950,6 @@ class SabRenderService
             'existCount' => $display['primary'],
             'rarity' => $rarityLabel,
         ];
-    }
-
-    /**
-     * @return Collection<int, SeoItem>
-     */
-    private function loadSabCatalogItems(): Collection
-    {
-        $site = SeoSite::where('slug', self::SITE_SLUG)->first();
-        if (! $site) {
-            return collect();
-        }
-
-        $game = SeoGame::where('seo_site_id', $site->id)
-            ->where('slug', self::GAME_SLUG)
-            ->first();
-        if (! $game) {
-            return collect();
-        }
-
-        return $this->loadItems($game);
     }
 
     /**
@@ -3655,13 +3986,15 @@ class SabRenderService
         $locale = self::normalizeLocale($locale);
         $ctx = new SabSiteContext($siteSlug);
         $site = $ctx->resolve();
-        $defaultBase = $ctx->isCalculatorOnly($site) ? 'https://sabcalculator.com' : 'https://sabexistcount.com';
+        $isCalculatorOnly = $ctx->isCalculatorOnly($site);
+        $defaultBase = $isCalculatorOnly ? 'https://sabcalculator.com' : 'https://sabexistcount.com';
         $baseUrl = rtrim($site->base_url ?: $defaultBase, '/');
         $i18n = $this->loadI18n($site);
         $t = $this->mergeSabTranslations($locale, $i18n);
-        $urlPrefix = $ctx->isCalculatorOnly($site)
+        $urlPrefix = $isCalculatorOnly
             ? $ctx->previewUrlPrefix()
             : self::localizedPreviewPath($locale);
+        $cssHref = $isCalculatorOnly ? self::CSS_HREF_SAB_CALCULATOR : self::CSS_HREF_LARAVEL;
 
         return $this->calculatorViewPayload(
             $urlPrefix,
@@ -3669,7 +4002,7 @@ class SabRenderService
             $baseUrl,
             $t,
             null,
-            $ctx->cssHrefForRender(),
+            $cssHref,
             $site,
             $ctx,
             $includeTodaySummary,
@@ -3678,7 +4011,25 @@ class SabRenderService
 
     public function tradeBuilderViewContext(string $locale = self::DEFAULT_LOCALE): array
     {
-        return $this->calculatorViewContext($locale, self::SITE_SLUG, false);
+        $locale = self::normalizeLocale($locale);
+        $ctx = new SabSiteContext(self::SITE_SLUG);
+        $site = $ctx->resolve();
+        $baseUrl = rtrim($site->base_url ?: 'https://sabexistcount.com', '/');
+        $i18n = $this->loadI18n($site);
+        $t = $this->mergeSabTranslations($locale, $i18n);
+
+        return $this->calculatorViewPayload(
+            self::localizedPreviewPath($locale),
+            $locale,
+            $baseUrl,
+            $t,
+            null,
+            self::CSS_HREF_LARAVEL,
+            $site,
+            $ctx,
+            false,
+            false,
+        );
     }
 
     /**
@@ -3738,12 +4089,12 @@ class SabRenderService
         $ctx = new SabSiteContext($siteSlug);
         $site = $ctx->resolve();
         $game = $ctx->dataGame($site);
-        $defaultBase = $ctx->isCalculatorOnly($site) ? 'https://sabcalculator.com' : 'https://sabexistcount.com';
+        $isCalculatorOnly = $ctx->isCalculatorOnly($site);
+        $defaultBase = $isCalculatorOnly ? 'https://sabcalculator.com' : 'https://sabexistcount.com';
         $baseUrl = rtrim($site->base_url ?: $defaultBase, '/');
         $items = $preloadedItems ?? $this->loadItems($game);
         $urlPrefix = $ctx->previewUrlPrefix();
-        $brand = $ctx->brand($site);
-        $cssHref = $ctx->cssHrefForRender();
+        $cssHref = $isCalculatorOnly ? self::CSS_HREF_SAB_CALCULATOR : self::CSS_HREF_LARAVEL;
 
         return $this->brainrotsListViewPayload($urlPrefix, $baseUrl, $items, $cssHref, $site, $ctx);
     }
@@ -4030,9 +4381,6 @@ class SabRenderService
         $urlPrefix = self::publicUrlPrefix($locale);
 
         $relations = ['variants.currentValues.source', 'translations'];
-        if ($this->observationsTableExists()) {
-            $relations[] = 'variants.observations';
-        }
 
         $item = SeoItem::where('seo_game_id', $game->id)
             ->where('slug', $slug)
@@ -4048,8 +4396,8 @@ class SabRenderService
         $seoTitle = $translation?->seo_title ?: $this->itemDefaultSeoTitle($item, $displayName);
         $seoDescription = $translation?->seo_description ?: $this->itemDefaultSeoDescription($item, $displayName);
 
-        $currentValues = $this->groupCurrentValues($item);
-        $history       = $this->itemHistory($item);
+        $galleryImages = $this->enrichItemGalleryVariants($item);
+        $history       = [];
         $mutationPriceData = $this->itemMutationPricePayload($item);
         $priceHistory  = $mutationPriceData['mutations'][0]['priceHistory']
             ?? $this->brainrotPriceHistoryForItem($item);
@@ -4073,11 +4421,13 @@ class SabRenderService
             'displayName'    => $displayName,
             'description'    => $aboutFields['description'],
             'rotRocksDescriptionHtml' => $aboutFields['rotRocksDescriptionHtml'],
-            'currentValues'  => $currentValues,
+            'galleryImages'  => $galleryImages,
+            'currentValues'  => [],
             'history'        => $history,
             'priceHistory'   => $priceHistory,
             'priceHistoryUrl' => $priceHistoryUrl,
             'mutationPriceData' => $mutationPriceData,
+            'inlinePriceHistory' => $mutationPriceData,
             'calculatorBrainrot' => $calculatorBrainrot,
             'websiteJsonLd'  => $this->websiteJsonLd($baseUrl, $seoDescription),
             'jsonLd'         => $this->itemJsonLd($seoTitle, $seoDescription, $itemUrl, $homeUrl, $breadcrumbCurrent, $t),
@@ -4184,7 +4534,7 @@ class SabRenderService
             'urlPrefix'               => $urlPrefix,
             'baseUrl'                 => $baseUrl,
             'brand'                   => $ctx->brand($site),
-            'cssHref'                 => $ctx->cssHrefForRender(),
+            'cssHref'                 => $ctx->isCalculatorOnly($site) ? self::CSS_HREF_SAB_CALCULATOR : self::CSS_HREF_LARAVEL,
             'item'                    => $item,
             'displayName'             => $displayName,
             'description'             => $aboutFields['description'],
@@ -4309,8 +4659,8 @@ class SabRenderService
         abort_unless(in_array($slug, self::STATIC_PAGE_SLUGS, true), 404);
 
         $ctx = new SabSiteContext($siteSlug);
-        abort_unless($ctx->isCalculatorOnly(), 404);
         $site = $ctx->resolve();
+        abort_unless($ctx->isCalculatorOnly($site), 404);
         $baseUrl = rtrim($site->base_url ?: 'https://sabcalculator.com', '/');
         $article = $this->findPublishedStaticPage($site, $slug);
 
@@ -4318,7 +4668,7 @@ class SabRenderService
             $article,
             '/seo/'.$siteSlug.'/preview',
             $baseUrl,
-            $ctx->cssHrefForRender(),
+            self::CSS_HREF_SAB_CALCULATOR,
             $site,
             $ctx
         );
@@ -4460,9 +4810,10 @@ class SabRenderService
         SeoSite $site,
         SabSiteContext $ctx,
     ): string {
+        $cssHref = $ctx->isCalculatorOnly($site) ? self::CSS_HREF_SAB_CALCULATOR : self::CSS_HREF_LARAVEL;
         $html = view(
             'seo.sab.static-page-calculator',
-            $this->calculatorStaticPageViewPayload($article, '', $baseUrl, $ctx->cssHrefForRender(), $site, $ctx)
+            $this->calculatorStaticPageViewPayload($article, '', $baseUrl, $cssHref, $site, $ctx)
         )->render();
 
         $path = "{$dir}/{$article->slug}.html";
@@ -4527,8 +4878,8 @@ class SabRenderService
             $rarityTagCounts = is_array($home['rarityTagCounts'] ?? null) ? $home['rarityTagCounts'] : ['' => 0];
             $newHomeCount = (int) ($home['newCount'] ?? 0);
             $homeRows = array_values($catalogData['rows'] ?? []);
-            $ssrHomeRows = array_slice($homeRows, 0, 80);
             $homeDataUrl = (string) ($catalogData['url'] ?? '');
+            $ssrHomeRows = array_slice($homeRows, 0, $homeDataUrl !== '' ? 40 : 80);
         } else {
             $listedItems = self::listedItems($items);
 
@@ -4702,6 +5053,7 @@ class SabRenderService
             $ssrRows = array_slice($listRows, 0, self::EXIST_COUNTS_LIST_PER_PAGE);
             $listStatTotal = $filtered->count();
             $rarityTagCounts = $this->rarityTagCounts($filtered);
+            $existCountsDataUrl = '';
         }
 
         $monthLabel = $this->localizedMonthLabel(Carbon::now(), $locale);
@@ -4969,8 +5321,37 @@ class SabRenderService
         $t['value_list_h1'] = str_replace(array_keys($replacePairs), array_values($replacePairs), (string) $t['value_list_h1']);
 
         $pageUrl = $this->localePublicUrl($baseUrl, $locale, self::PAGE_VALUE_LIST);
-        $faqItems = $this->buildValueListFaqItems($t, $urlPrefix, $baseUrl, $locale);
-        $lastUpdate = $this->calculatorLastUpdatePayload($locale);
+        $precomputedTopItems = null;
+        $storedSyncedAt = null;
+        if ($catalogData !== null) {
+            $precomputedTopItems = [];
+            foreach ($listRows as $row) {
+                if (! is_array($row) || ! is_numeric($row['cvn'] ?? null)) {
+                    continue;
+                }
+                $slug = trim((string) ($row['s'] ?? ''));
+                $name = trim((string) ($row['n'] ?? ''));
+                if ($slug === '' || $name === '') {
+                    continue;
+                }
+                $precomputedTopItems[] = [
+                    'name' => $name,
+                    'slug' => $slug,
+                    'value' => (float) $row['cvn'],
+                    'productUrl' => rtrim($urlPrefix, '/') . '/products/' . self::productPublicSlug($slug),
+                ];
+                if (count($precomputedTopItems) >= 3) {
+                    break;
+                }
+            }
+            $storedSyncedAt = trim((string) (
+                ($catalogData['synced_at'] ?? '')
+                ?: (SabCalculatorCatalogService::readManifest()['synced_at'] ?? '')
+            ));
+        }
+
+        $faqItems = $this->buildValueListFaqItems($t, $urlPrefix, $baseUrl, $locale, $precomputedTopItems);
+        $lastUpdate = $this->calculatorLastUpdatePayload($locale, $storedSyncedAt);
         $calculatorMessages = $this->calculatorCopy($locale);
         $productUrlPrefix = $this->productUrlPrefix($urlPrefix);
         $valueListDataUrl = is_array($catalogData) && isset($catalogData['url'])
@@ -4981,15 +5362,17 @@ class SabRenderService
             $todayTopGainer = $this->enrichValueChangeRows(
                 is_array($today['gainer'] ?? null) ? [$today['gainer']] : [],
                 $urlPrefix,
+                collect(),
             )[0] ?? null;
             $todayTopLoser = $this->enrichValueChangeRows(
                 is_array($today['loser'] ?? null) ? [$today['loser']] : [],
                 $urlPrefix,
+                collect(),
             )[0] ?? null;
         } else {
             $valueChanges = app(SabValueChangesService::class);
-            $todayTopGainer = $this->enrichValueChangeRows($valueChanges->topGainers(1, 1), $urlPrefix)[0] ?? null;
-            $todayTopLoser = $this->enrichValueChangeRows($valueChanges->topLosers(1, 1), $urlPrefix)[0] ?? null;
+            $todayTopGainer = $this->enrichValueChangeRows($valueChanges->topGainers(1, 1), $urlPrefix, collect())[0] ?? null;
+            $todayTopLoser = $this->enrichValueChangeRows($valueChanges->topLosers(1, 1), $urlPrefix, collect())[0] ?? null;
         }
 
         return [
@@ -5008,7 +5391,7 @@ class SabRenderService
             'ssrValueListRows' => $ssrValueListRows,
             'listRows'       => $ssrValueListRows,
             'listPerPage'    => self::VALUE_LIST_PER_PAGE,
-            'listStatTotal'  => $catalogData !== null ? count($listRows) : $filtered->count(),
+            'listStatTotal'  => count($listRows),
             'valueListDataUrl' => $valueListDataUrl,
             'valueListFaqItems' => $faqItems,
             'lastUpdateLabel' => (string) ($calculatorMessages['last_update_label'] ?? 'Last update'),
@@ -5072,10 +5455,15 @@ class SabRenderService
             ->keyBy(fn (array $change): string => (string) ($change['itemSlug'] ?? ''));
 
         return $items
-            ->map(function (SeoItem $item) use ($changesBySlug, $urlPrefix): array {
+            ->map(function (SeoItem $item) use ($changesBySlug, $urlPrefix): ?array {
                 $currentValue = self::valueListValueForItem($item);
                 $change = $changesBySlug->get((string) $item->slug);
                 $previousValue = is_numeric($change['beforeValue'] ?? null) ? (float) $change['beforeValue'] : null;
+                $hasValidCurrentValue = $currentValue !== null && $currentValue > 0;
+                $hasValidPreviousValue = $previousValue !== null && $previousValue > 0;
+                if (! $hasValidCurrentValue && ! $hasValidPreviousValue) {
+                    return null;
+                }
                 $delta = ($previousValue !== null && $currentValue !== null)
                     ? round($currentValue - $previousValue, 4)
                     : null;
@@ -5169,6 +5557,7 @@ class SabRenderService
                     'search' => strtolower($searchBlob),
                 ];
             })
+            ->filter()
             ->values()
             ->all();
     }
@@ -5184,10 +5573,16 @@ class SabRenderService
 
     /**
      * @param  array<string, mixed>  $t
+     * @param  list<array{name: string, slug: string, value: float, productUrl: string}>|null  $topItems
      * @return list<array{question: string, answer: string}>
      */
-    private function buildValueListFaqItems(array $t, string $urlPrefix, string $baseUrl, string $locale): array
-    {
+    private function buildValueListFaqItems(
+        array $t,
+        string $urlPrefix,
+        string $baseUrl,
+        string $locale,
+        ?array $topItems = null,
+    ): array {
         $existCountUrl = $this->localePublicUrl($baseUrl, $locale, self::PAGE_EXIST_COUNTS_LIST);
         $calculatorUrl = $this->localePublicUrl($baseUrl, $locale, self::PAGE_TRADING_CALCULATOR);
         $existCountLabel = (string) ($t['value_list_faq_exist_count_link'] ?? 'Exist Count List');
@@ -5195,7 +5590,7 @@ class SabRenderService
         $existCountLink = '<a href="' . e($existCountUrl) . '" class="text-cyan-300 hover:text-cyan-200">' . e($existCountLabel) . '</a>';
         $calculatorLink = '<a href="' . e($calculatorUrl) . '" class="text-cyan-300 hover:text-cyan-200">' . e($calculatorLabel) . '</a>';
 
-        $topItems = $this->topValueItemsForFaq($urlPrefix, 3);
+        $topItems ??= $this->topValueItemsForFaq($urlPrefix, 3);
         $topItemsHtml = $this->formatOxfordList(collect($topItems)->map(function (array $item): string {
             $link = '<a href="' . e($item['productUrl']) . '" class="text-cyan-300 hover:text-cyan-200">'
                 . e($item['name']) . '</a>';
@@ -5361,22 +5756,60 @@ class SabRenderService
     private function buildValueChangesClientViews(string $urlPrefix): array
     {
         $service = app(SabValueChangesService::class);
-        $views = [];
-        $topMoversByDays = [];
+        $uiDayWindows = [7, 14, 30];
+        $rawMoversByDays = [];
+        $rawChanges = [];
+        $slugs = [];
 
-        foreach (SabValueChangesService::ALLOWED_DAY_WINDOWS as $days) {
+        foreach ($uiDayWindows as $days) {
             $days = $service->normalizeDays($days);
             $daysKey = (string) $days;
             [$topGainers, $topLosers] = $service->topMoverSummaries($days, 10);
-            $topMoversByDays[$daysKey] = [
-                'topGainers' => $this->enrichValueChangeRows($topGainers, $urlPrefix),
-                'topLosers' => $this->enrichValueChangeRows($topLosers, $urlPrefix),
+            $rawMoversByDays[$daysKey] = [
+                'topGainers' => $topGainers,
+                'topLosers' => $topLosers,
             ];
+            foreach ($topGainers as $row) {
+                if (! empty($row['itemSlug'])) {
+                    $slugs[(string) $row['itemSlug']] = true;
+                }
+            }
+            foreach ($topLosers as $row) {
+                if (! empty($row['itemSlug'])) {
+                    $slugs[(string) $row['itemSlug']] = true;
+                }
+            }
+
+            $rawChanges[$daysKey] = [];
+            foreach ([null, 'up', 'down'] as $direction) {
+                $directionKey = $direction === null ? 'all' : $direction;
+                $rawChanges[$daysKey][$directionKey] = [];
+
+                foreach (['recent', 'biggest'] as $sort) {
+                    $rows = $service->changes($days, $direction, $sort);
+                    $rawChanges[$daysKey][$directionKey][$sort] = $rows;
+                    foreach ($rows as $row) {
+                        if (! empty($row['itemSlug'])) {
+                            $slugs[(string) $row['itemSlug']] = true;
+                        }
+                    }
+                }
+            }
         }
 
-        foreach (SabValueChangesService::ALLOWED_DAY_WINDOWS as $days) {
+        $itemsBySlug = $slugs === []
+            ? collect()
+            : SeoItem::query()
+                ->whereIn('slug', array_keys($slugs))
+                ->get(['id', 'slug', 'local_image_url', 'image_url'])
+                ->keyBy('slug');
+
+        $views = [];
+        foreach ($uiDayWindows as $days) {
             $days = $service->normalizeDays($days);
             $daysKey = (string) $days;
+            $topGainers = $this->enrichValueChangeRows($rawMoversByDays[$daysKey]['topGainers'], $urlPrefix, $itemsBySlug);
+            $topLosers = $this->enrichValueChangeRows($rawMoversByDays[$daysKey]['topLosers'], $urlPrefix, $itemsBySlug);
             $views[$daysKey] = [];
 
             foreach ([null, 'up', 'down'] as $direction) {
@@ -5385,14 +5818,15 @@ class SabRenderService
 
                 foreach (['recent', 'biggest'] as $sort) {
                     $changes = $this->enrichValueChangeRows(
-                        $service->changes($days, $direction, $sort),
+                        $rawChanges[$daysKey][$directionKey][$sort],
                         $urlPrefix,
+                        $itemsBySlug,
                     );
 
                     $views[$daysKey][$directionKey][$sort] = [
                         'changes' => $changes,
-                        'topGainers' => $topMoversByDays[$daysKey]['topGainers'],
-                        'topLosers' => $topMoversByDays[$daysKey]['topLosers'],
+                        'topGainers' => $topGainers,
+                        'topLosers' => $topLosers,
                         'changeCount' => count($changes),
                         'days' => $days,
                     ];
@@ -5604,24 +6038,28 @@ class SabRenderService
      * @param  list<array<string, mixed>>  $rows
      * @return list<array<string, mixed>>
      */
-    private function enrichValueChangeRows(array $rows, string $urlPrefix): array
+    private function enrichValueChangeRows(array $rows, string $urlPrefix, ?Collection $itemsBySlug = null): array
     {
         if ($rows === []) {
             return [];
         }
 
-        $slugs = collect($rows)
-            ->pluck('itemSlug')
-            ->filter()
-            ->map(fn ($slug) => (string) $slug)
-            ->unique()
-            ->values()
-            ->all();
+        if ($itemsBySlug === null) {
+            $slugs = collect($rows)
+                ->pluck('itemSlug')
+                ->filter()
+                ->map(fn ($slug) => (string) $slug)
+                ->unique()
+                ->values()
+                ->all();
 
-        $itemsBySlug = SeoItem::query()
-            ->whereIn('slug', $slugs)
-            ->get()
-            ->keyBy('slug');
+            $itemsBySlug = $slugs === []
+                ? collect()
+                : SeoItem::query()
+                    ->whereIn('slug', $slugs)
+                    ->get(['id', 'slug', 'local_image_url', 'image_url'])
+                    ->keyBy('slug');
+        }
 
         return collect($rows)
             ->map(function (array $change) use ($urlPrefix, $itemsBySlug): array {
@@ -5659,13 +6097,15 @@ class SabRenderService
         ?SeoSite $site = null,
         ?SabSiteContext $ctx = null,
         bool $includeTodaySummary = true,
+        bool $includePageSeo = true,
     ): array
     {
         $ctx ??= new SabSiteContext($site?->slug ?? self::SITE_SLUG);
         $site ??= $ctx->resolve();
+        $isCalculatorOnly = $ctx->isCalculatorOnly($site);
         $calculatorMessages = array_replace_recursive($t, $this->calculatorCopy($locale));
         $defaultCopy = self::defaultCalculatorCopy();
-        $copy = $ctx->isCalculatorOnly($site)
+        $copy = $isCalculatorOnly
             ? $ctx->calculatorCopy($site)
             : [
                 'meta_title' => $calculatorMessages['calculator_meta_title'] ?? $defaultCopy['meta_title'],
@@ -5675,24 +6115,37 @@ class SabRenderService
             ];
         $seoTitle = $copy['meta_title'] ?: self::defaultCalculatorCopy()['meta_title'];
         $seoDescription = $copy['meta_description'] ?: self::defaultCalculatorCopy()['meta_description'];
-        $pageUrl = $ctx->isCalculatorOnly($site)
+        $pageUrl = $isCalculatorOnly
             ? rtrim($baseUrl, '/') . '/'
             : $this->localePublicUrl($baseUrl, $locale, self::PAGE_TRADING_CALCULATOR);
-        $isCalculatorOnly = $ctx->isCalculatorOnly($site);
-        $faqItems = $isCalculatorOnly ? [] : $this->calculatorFaqItems(false, $calculatorMessages);
+        $faqItems = ($isCalculatorOnly || ! $includePageSeo) ? [] : $this->calculatorFaqItems(false, $calculatorMessages);
         $brand = $ctx->brand($site);
-        $lastUpdate = $this->calculatorLastUpdatePayload($locale);
+        $lastUpdate = $includePageSeo
+            ? $this->calculatorLastUpdatePayload($locale)
+            : ['at' => null, 'label' => null];
         $productUrlPrefix = $this->productUrlPrefix($urlPrefix);
-        $codesVerified = Carbon::createFromFormat('!Y-m-d', (string) $this->codesData()['verified_at']);
-        $codesMonthLabel = $this->localizedMonthLabel($codesVerified, $locale);
+        $codesMonthLabel = $includePageSeo ? $this->localizedMonthLabel(Carbon::now(), $locale) : '';
         $faqHref = $isCalculatorOnly ? self::calculatorStaticPageHref($urlPrefix, 'faq') : null;
         $todayTopGainers = [];
         $todayTopLosers = [];
         if (! $isCalculatorOnly && $includeTodaySummary) {
             [$todayTopGainers, $todayTopLosers] = app(SabValueChangesService::class)
                 ->topMoverSummaries(1, 5);
-            $todayTopGainers = $this->enrichValueChangeRows($todayTopGainers, $productUrlPrefix);
-            $todayTopLosers = $this->enrichValueChangeRows($todayTopLosers, $productUrlPrefix);
+            $moverSlugs = collect(array_merge($todayTopGainers, $todayTopLosers))
+                ->pluck('itemSlug')
+                ->filter()
+                ->map(fn ($slug) => (string) $slug)
+                ->unique()
+                ->values()
+                ->all();
+            $moverItemsBySlug = $moverSlugs === []
+                ? collect()
+                : SeoItem::query()
+                    ->whereIn('slug', $moverSlugs)
+                    ->get(['id', 'slug', 'local_image_url', 'image_url'])
+                    ->keyBy('slug');
+            $todayTopGainers = $this->enrichValueChangeRows($todayTopGainers, $productUrlPrefix, $moverItemsBySlug);
+            $todayTopLosers = $this->enrichValueChangeRows($todayTopLosers, $productUrlPrefix, $moverItemsBySlug);
         }
 
         return [
@@ -5701,8 +6154,8 @@ class SabRenderService
             'productUrlPrefix' => $productUrlPrefix,
             'baseUrl' => $baseUrl,
             't' => $calculatorMessages,
-            'hreflangLinks' => $ctx->isCalculatorOnly($site) ? [] : $this->hreflangLinks(self::PAGE_TRADING_CALCULATOR, $baseUrl, self::MULTILINGUAL_PAGE_LOCALES),
-            'languageLinks' => $ctx->isCalculatorOnly($site) ? [] : $this->languageLinks($urlPrefix, $locale, self::PAGE_TRADING_CALCULATOR),
+            'hreflangLinks' => ($isCalculatorOnly || ! $includePageSeo) ? [] : $this->hreflangLinks(self::PAGE_TRADING_CALCULATOR, $baseUrl, self::MULTILINGUAL_PAGE_LOCALES),
+            'languageLinks' => ($isCalculatorOnly || ! $includePageSeo) ? [] : $this->languageLinks($urlPrefix, $locale, self::PAGE_TRADING_CALCULATOR),
             'canonical' => $pageUrl,
             'seoTitle' => $seoTitle,
             'seoDescription' => $seoDescription,
@@ -5718,10 +6171,9 @@ class SabRenderService
                 ? null
                 : rtrim($urlPrefix, '/')
                     . '/' . self::PAGE_CODES,
-            'codesNoticeLabel' => strtr(
-                (string) $calculatorMessages['codes_notice_template'],
-                ['{month}' => $codesMonthLabel]
-            ),
+            'codesNoticeLabel' => $includePageSeo
+                ? strtr((string) ($calculatorMessages['codes_notice_template'] ?? ''), ['{month}' => $codesMonthLabel])
+                : '',
             'lastUpdateLabel' => $calculatorMessages['last_update_label'],
             'valueTrendsLabel' => $calculatorMessages['value_trends_label'],
             'valuesTipLabel' => (string) ($calculatorMessages['calculator_values_tip']
@@ -5740,8 +6192,8 @@ class SabRenderService
                     ? collect()
                     : $this->popularTradeItemsFromDatabase($ctx, $site)),
             'calculatorFaqItems' => $faqItems,
-            'websiteJsonLd' => $this->websiteJsonLd($baseUrl, $seoDescription),
-            'jsonLd' => $this->calculatorPageJsonLd($seoTitle, $seoDescription, $pageUrl, $locale, $faqItems),
+            'websiteJsonLd' => $includePageSeo ? $this->websiteJsonLd($baseUrl, $seoDescription) : '',
+            'jsonLd' => $includePageSeo ? $this->calculatorPageJsonLd($seoTitle, $seoDescription, $pageUrl, $locale, $faqItems) : '',
             'cssHref' => $cssHref,
         ];
     }
@@ -5749,15 +6201,13 @@ class SabRenderService
     /**
      * @return array{at: ?string, label: ?string}
      */
-    private function calculatorLastUpdatePayload(string $locale): array
+    private function calculatorLastUpdatePayload(string $locale, ?string $syncedAt = null): array
     {
-        $path = SabCalculatorCatalogService::metaReadPath();
-        if (! is_readable($path)) {
-            return ['at' => null, 'label' => null];
+        $syncedAt = trim((string) $syncedAt);
+        if ($syncedAt === '') {
+            $meta = $this->loadCalculatorMeta();
+            $syncedAt = trim((string) ($meta['synced_at'] ?? ''));
         }
-
-        $meta = json_decode((string) file_get_contents($path), true);
-        $syncedAt = is_array($meta) ? trim((string) ($meta['synced_at'] ?? '')) : '';
         if ($syncedAt === '') {
             return ['at' => null, 'label' => null];
         }
@@ -5962,10 +6412,17 @@ class SabRenderService
             'garama-and-madundung',
         ];
         $game = $ctx->dataGame($site);
-        $items = SeoItem::query()
-            ->where('seo_game_id', $game->id)
-            ->whereIn('slug', $preferred)
-            ->get(['id', 'slug', 'name', 'display_name', 'is_publish_html']);
+        $cachedRows = Cache::remember(
+            'sab:popular-trade-items:v1:'.$game->id,
+            300,
+            static fn (): array => SeoItem::query()
+                ->where('seo_game_id', $game->id)
+                ->whereIn('slug', $preferred)
+                ->get(['id', 'slug', 'name', 'display_name', 'is_publish_html'])
+                ->map(static fn (SeoItem $item): array => $item->getAttributes())
+                ->all(),
+        );
+        $items = SeoItem::hydrate($cachedRows);
 
         return collect($preferred)
             ->map(fn (string $slug) => $items->firstWhere('slug', $slug))
@@ -5995,12 +6452,27 @@ class SabRenderService
         // Global traits and streak multipliers come from meta JSON (not per-item DB variants).
         $meta = $this->loadCalculatorMeta();
         $globalTraits = $meta['traits'] ?? [];
+        $globalMutations = $meta['mutations'] ?? [];
         $streakMultipliers = $meta['streakMultipliers']
             ?? data_get($site?->settings_json, 'sab_calculator.streak_multipliers', ['3' => 2, '6' => 3]);
         $newSince = now()->subDays(14);
 
         $brainrots = $this->sortItemsBySortOrderThenName($items)
-            ->map(function (SeoItem $item) use ($globalTraits, $newSince): array {
+            ->filter(function (SeoItem $item): bool {
+                if (self::isSuppressedProductSlug((string) $item->slug)) {
+                    return false;
+                }
+                if ($this->calculatorBaseIncomeForItem($item) > 0) {
+                    return true;
+                }
+                $rawCost = data_get($item->attributes_json, 'rot_rocks.base_cost');
+                $hasPositiveCost = $rawCost !== null && is_numeric($rawCost) && (float) $rawCost > 0;
+
+                return $hasPositiveCost
+                    && self::shouldRenderProductHtml($item)
+                    && self::shouldIndexProductSlug((string) $item->slug);
+            })
+            ->map(function (SeoItem $item) use ($newSince): array {
                 $rot = data_get($item->attributes_json, 'rot_rocks', []);
                 $baseVariant = $item->variants->firstWhere('variant_key', 'base')
                     ?? $item->variants->firstWhere('variant_type', 'base');
@@ -6028,18 +6500,24 @@ class SabRenderService
                     ->sortBy('name')
                     ->values();
 
+                $rawCost = data_get($rot, 'base_cost');
+                $baseCost = ($rawCost !== null && is_numeric($rawCost) && (float) $rawCost > 0)
+                    ? (float) $rawCost
+                    : null;
+
                 return [
                     'id' => (string) $item->id,
                     'slug' => $item->slug,
                     'name' => data_get($rot, 'name') ?: $item->name,
                     'image' => $this->calculatorImageForItem($item),
                     'baseIncome' => $this->calculatorBaseIncomeForItem($item),
+                    'baseCost' => $baseCost,
                     'rarity' => data_get($rot, 'rarity') ?: $item->rarity,
                     'isNew' => \Carbon\Carbon::parse(
                         data_get($item->attributes_json, 'rot_rocks.first_seen_at') ?? $item->created_at
                     )->gte($newSince),
                     'robuxValue' => $baseValue !== null ? (float) $baseValue : data_get($rot, 'robux_value'),
-                    'robuxCost' => data_get($rot, 'base_cost') !== null ? (float) data_get($rot, 'base_cost') : null,
+                    'robuxCost' => $baseCost,
                     'demand' => data_get($rot, 'demand'),
                     'trend' => data_get($rot, 'trend'),
                     'mutations' => $mutationRows->prepend([
@@ -6053,13 +6531,13 @@ class SabRenderService
                     ])->unique('name')->values()->all(),
                 ];
             })
-            ->filter(fn (array $item): bool => $item['baseIncome'] > 0)
             ->values()
             ->all();
 
         return [
             'brainrots' => $brainrots,
             'traits' => $globalTraits,
+            'mutations' => $globalMutations,
             'streakMultipliers' => $streakMultipliers,
         ];
     }
@@ -6113,30 +6591,38 @@ class SabRenderService
     {
         $saved = data_get($item->attributes_json, 'rot_rocks.calculator_image_url');
         if (is_string($saved) && trim($saved) !== '') {
-            return $saved;
+            return self::resolveOptimizedImage(trim($saved), 'card256');
         }
 
         $source = data_get($item->attributes_json, 'rot_rocks.source_image_url');
         $local = $this->calculatorImagePathFromSource((string) $source, 'brainrots', $item->slug);
         if ($local !== null) {
-            return $local;
+            return self::resolveOptimizedImage($local, 'card256');
         }
 
-        return $item->local_image_url ? '/' . ltrim((string) $item->local_image_url, '/') : ($item->image_url ?: null);
+        $fallback = $item->local_image_url
+            ? '/' . ltrim((string) $item->local_image_url, '/')
+            : ($item->image_url ?: null);
+
+        return self::resolveOptimizedImage($fallback, 'card256');
     }
 
     private function calculatorImageForVariant(SeoItemVariant $variant, string $type): ?string
     {
         $saved = data_get($variant->attributes_json, 'calculator_image_url');
-        if (is_string($saved) && trim($saved) !== '') {
-            return $saved;
+        $raw = (is_string($saved) && trim($saved) !== '')
+            ? trim($saved)
+            : $this->calculatorImagePathFromSource(
+                (string) data_get($variant->attributes_json, 'source_image_url'),
+                $type,
+                Str::slug($variant->variant_name ?: $variant->mutation_name ?: $variant->trait_name)
+            );
+
+        if ($raw !== null && $type === 'mutations') {
+            return self::resolveOptimizedImage($raw, 'mutation64');
         }
 
-        return $this->calculatorImagePathFromSource(
-            (string) data_get($variant->attributes_json, 'source_image_url'),
-            $type,
-            Str::slug($variant->variant_name ?: $variant->mutation_name ?: $variant->trait_name)
-        );
+        return $raw;
     }
 
     private function calculatorImagePathFromSource(string $sourceUrl, string $type, string $slug): ?string
@@ -6170,6 +6656,13 @@ class SabRenderService
                 $rarity = trim((string) ($item['rarity'] ?? ''));
                 $localImageUrl = trim((string) ($item['local_image_url'] ?? ''));
                 $remoteImageUrl = trim((string) ($item['remote_image_url'] ?? ''));
+                $fullSrc = $localImageUrl !== ''
+                    ? '/' . ltrim($localImageUrl, '/')
+                    : $remoteImageUrl;
+                $thumbSrc = $fullSrc !== ''
+                    ? (string) (self::resolveOptimizedImage($fullSrc, 'gallery240') ?? $fullSrc)
+                    : '';
+                $thumbDimensions = $thumbSrc !== '' ? self::resolveImageDimensions($thumbSrc) : null;
 
                 return [
                     'name'             => $name,
@@ -6177,6 +6670,12 @@ class SabRenderService
                     'rarity_key'       => $this->galleryRarityKey($rarity),
                     'local_image_url'  => $localImageUrl,
                     'remote_image_url' => $remoteImageUrl,
+                    'src'              => $fullSrc,
+                    'fullSrc'          => $fullSrc,
+                    'thumbSrc'         => $thumbSrc,
+                    'thumbDimensions'  => $thumbDimensions,
+                    'width'            => $thumbDimensions['width'] ?? null,
+                    'height'           => $thumbDimensions['height'] ?? null,
                     'source_page_url'  => trim((string) ($item['source_page_url'] ?? '')),
                     'download_error'   => trim((string) ($item['download_error'] ?? '')),
                 ];
@@ -6753,7 +7252,7 @@ class SabRenderService
         foreach (array_keys(self::gamesCatalog()) as $slug) {
             $html = view(
                 'seo.sab.game',
-                $this->gameViewPayload($urlPrefix, $locale, $baseUrl, $t, self::CSS_HREF_STATIC_HOME, $slug)
+                $this->gameViewPayload($urlPrefix, $locale, $baseUrl, $t, self::CSS_HREF_STATIC_HOME, $slug, $items)
             )->render();
             file_put_contents("{$dir}/" . self::gamePublicPath($slug) . '.html', $html);
         }
@@ -6789,7 +7288,7 @@ class SabRenderService
         $seoTitle = $translation?->seo_title ?: $this->itemDefaultSeoTitle($item, $displayName);
         $seoDescription = $translation?->seo_description ?: $this->itemDefaultSeoDescription($item, $displayName);
 
-        $currentValues = $this->groupCurrentValues($item);
+        $galleryImages = $this->enrichItemGalleryVariants($item);
         $history       = $this->itemHistory($item);
         $mutationPriceData = $this->itemMutationPricePayload($item);
         $priceHistory  = $mutationPriceData['mutations'][0]['priceHistory']
@@ -6814,10 +7313,12 @@ class SabRenderService
             'displayName'    => $displayName,
             'description'    => $aboutFields['description'],
             'rotRocksDescriptionHtml' => $aboutFields['rotRocksDescriptionHtml'],
-            'currentValues'  => $currentValues,
+            'galleryImages'  => $galleryImages,
+            'currentValues'  => [],
             'history'        => $history,
             'priceHistory'   => $priceHistory,
             'mutationPriceData' => $mutationPriceData,
+            'inlinePriceHistory' => $mutationPriceData,
             'calculatorBrainrot' => $calculatorBrainrot,
             'websiteJsonLd'  => $this->websiteJsonLd($baseUrl, $seoDescription),
             'jsonLd'         => $this->itemJsonLd($seoTitle, $seoDescription, $itemUrl, $homeUrl, $breadcrumbCurrent, $t),
@@ -6826,6 +7327,44 @@ class SabRenderService
         ])->render();
 
         file_put_contents("{$dir}/products/{$item->slug}.html", $html);
+    }
+
+    /**
+     * Enrich in-memory `attributes_json.gallery_variants` with `src`, `fullSrc`, and `thumbSrc` (`gallery240`).
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function enrichItemGalleryVariants(SeoItem $item): Collection
+    {
+        $attrs = is_array($item->attributes_json ?? null) ? $item->attributes_json : [];
+        $rawVariants = is_array($attrs['gallery_variants'] ?? null) ? $attrs['gallery_variants'] : [];
+        if ($rawVariants === []) {
+            return collect();
+        }
+
+        $enrichedAll = [];
+        $validImages = [];
+        foreach ($rawVariants as $entry) {
+            if (! is_array($entry)) {
+                $enrichedAll[] = $entry;
+                continue;
+            }
+            $localUrl = trim((string) ($entry['local_image_url'] ?? ''));
+            if ($localUrl !== '') {
+                $src = '/' . ltrim($localUrl, '/');
+                $thumbSrc = (string) (self::resolveOptimizedImage($src, 'gallery240') ?? $src);
+                $entry['src'] = $src;
+                $entry['fullSrc'] = $src;
+                $entry['thumbSrc'] = $thumbSrc;
+                $validImages[] = $entry;
+            }
+            $enrichedAll[] = $entry;
+        }
+
+        $attrs['gallery_variants'] = $enrichedAll;
+        $item->setAttribute('attributes_json', $attrs);
+
+        return collect($validImages)->values();
     }
 
     private function renderCalculatorItem(
@@ -6853,7 +7392,7 @@ class SabRenderService
             'urlPrefix'               => '',
             'baseUrl'                 => $baseUrl,
             'brand'                   => $ctx->brand($site),
-            'cssHref'                 => $ctx->cssHrefForRender(),
+            'cssHref'                 => $ctx->isCalculatorOnly($site) ? self::CSS_HREF_SAB_CALCULATOR : self::CSS_HREF_LARAVEL,
             'item'                    => $item,
             'displayName'             => $displayName,
             'description'             => $aboutFields['description'],
@@ -7274,12 +7813,82 @@ class SabRenderService
             return '/' . $thumbPath;
         }
 
+        $optThumbPath = 'uploads/images/sab-opt/thumbs/' . $item->slug . '-64.webp';
+        if (file_exists(public_path($optThumbPath))) {
+            return '/' . $optThumbPath;
+        }
+
         $local = ltrim((string) $item->local_image_url, '/');
         if ($local !== '' && file_exists(public_path($local))) {
-            return '/' . $local;
+            return self::resolveOptimizedImage('/' . $local, 'thumb64') ?? ('/' . $local);
         }
 
         return $item->image_url ?: null;
+    }
+
+    private static function resolveOptimizedImage(?string $url, string $preset = 'auto'): ?string
+    {
+        if ($url === null || trim($url) === '') {
+            return $url;
+        }
+
+        if (class_exists(SabOptimizedImageService::class)) {
+            return SabOptimizedImageService::resolve($url, $preset);
+        }
+
+        return $url;
+    }
+
+    /**
+     * @return array{width: int, height: int}|null
+     */
+    private static function resolveImageDimensions(?string $url): ?array
+    {
+        if ($url === null || trim($url) === '') {
+            return null;
+        }
+
+        if (class_exists(SabOptimizedImageService::class)) {
+            $dimensions = SabOptimizedImageService::dimensions($url);
+            if (is_array($dimensions)
+                && isset($dimensions['width'], $dimensions['height'])
+                && (int) $dimensions['width'] > 0
+                && (int) $dimensions['height'] > 0) {
+                return [
+                    'width' => (int) $dimensions['width'],
+                    'height' => (int) $dimensions['height'],
+                ];
+            }
+        }
+
+        if (preg_match('/^(?:https?:)?\/\//i', $url) || str_starts_with($url, 'data:')) {
+            return null;
+        }
+
+        $useMemo = ! app()->runningUnitTests();
+        if ($useMemo && array_key_exists($url, self::$imageDimensionsCache)) {
+            return self::$imageDimensionsCache[$url];
+        }
+
+        $localPath = public_path(ltrim($url, '/'));
+        if (! is_file($localPath)) {
+            if ($useMemo) {
+                self::$imageDimensionsCache[$url] = null;
+            }
+
+            return null;
+        }
+
+        $size = @getimagesize($localPath);
+        $resolved = (is_array($size) && (int) ($size[0] ?? 0) > 0 && (int) ($size[1] ?? 0) > 0)
+            ? ['width' => (int) $size[0], 'height' => (int) $size[1]]
+            : null;
+
+        if ($useMemo) {
+            self::$imageDimensionsCache[$url] = $resolved;
+        }
+
+        return $resolved;
     }
 
     public static function formatLargeNumber(float $n): string
@@ -7355,14 +7964,27 @@ class SabRenderService
      */
     private function loadCalculatorMeta(): array
     {
+        $default = ['traits' => [], 'mutations' => [], 'streakMultipliers' => ['3' => 2, '6' => 3]];
         $path = SabCalculatorCatalogService::metaReadPath();
         if (! is_file($path)) {
-            return ['traits' => [], 'mutations' => [], 'streakMultipliers' => ['3' => 2, '6' => 3]];
+            return $default;
         }
 
-        $data = json_decode(file_get_contents($path), true);
+        $useMemo = ! app()->runningUnitTests();
+        $cacheKey = $useMemo
+            ? $path.'|'.(int) @filemtime($path).'|'.(int) @filesize($path)
+            : '';
+        if ($useMemo && isset(self::$calculatorMetaCache[$cacheKey])) {
+            return self::$calculatorMetaCache[$cacheKey];
+        }
 
-        return is_array($data) ? $data : ['traits' => [], 'mutations' => [], 'streakMultipliers' => ['3' => 2, '6' => 3]];
+        $data = json_decode((string) file_get_contents($path), true);
+        $resolved = is_array($data) ? $data : $default;
+        if ($useMemo) {
+            self::$calculatorMetaCache = [$cacheKey => $resolved];
+        }
+
+        return $resolved;
     }
 
     /**
@@ -7606,6 +8228,33 @@ class SabRenderService
             ->get();
     }
 
+    /**
+     * @return Collection<int, SeoNewsArticle>
+     */
+    private function loadWikiPublishedNews(SeoSite $site): Collection
+    {
+        $fetchRows = static fn (): array => SeoNewsArticle::query()
+            ->where('seo_site_id', $site->id)
+            ->where('type', SeoNewsArticle::TYPE_NEWS)
+            ->where('status', 'published')
+            ->where('locale', self::DEFAULT_LOCALE)
+            ->where(fn ($query) => $query->whereNull('published_at')->orWhere('published_at', '<=', now()))
+            ->orderByDesc('sort_order')
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
+            ->get(['id', 'seo_site_id', 'type', 'slug', 'locale', 'title', 'status', 'published_at', 'sort_order'])
+            ->map(static fn (SeoNewsArticle $article): array => $article->getAttributes())
+            ->all();
+
+        if (app()->runningUnitTests()) {
+            return SeoNewsArticle::hydrate($fetchRows());
+        }
+
+        $rows = Cache::remember('sab:wiki:published_news:v1:'.$site->id, 300, $fetchRows);
+
+        return SeoNewsArticle::hydrate($rows);
+    }
+
     private function loadPublishedStaticPages(SeoSite $site): Collection
     {
         return SeoNewsArticle::query()
@@ -7621,35 +8270,46 @@ class SabRenderService
 
     private function loadI18n(?SeoSite $site = null): array
     {
-        $base = [self::DEFAULT_LOCALE => self::I18N_EN];
         $path = self::i18nStoragePath();
         if (! file_exists($path) && file_exists(self::legacyI18nStoragePath())) {
             $path = self::legacyI18nStoragePath();
         }
-        if (file_exists($path)) {
-            $stored = json_decode(file_get_contents($path), true);
-            if (is_array($stored)) {
-                $merged = array_merge($base, $stored);
-                $merged[self::DEFAULT_LOCALE] = $this->applySiteCopyOverrides(
-                    array_merge(self::I18N_EN, $merged[self::DEFAULT_LOCALE] ?? []),
-                    $site
-                );
-                foreach ($merged as $locale => $messages) {
-                    if ($locale === self::DEFAULT_LOCALE || ! is_array($messages)) {
-                        continue;
-                    }
-                    $merged[$locale] = $this->sanitizeI18nTree(
-                        array_merge(self::I18N_EN, $messages),
-                        $merged[self::DEFAULT_LOCALE]
-                    );
-                }
+        $mtime = file_exists($path) ? (int) filemtime($path) : 0;
+        $memoKey = $path.'|'.$mtime.'|'.($site?->id ?? 0).'|'.($site?->updated_at?->getTimestamp() ?? 0);
 
-                return $merged;
-            }
+        if (isset($this->i18nCache[$memoKey])) {
+            return $this->i18nCache[$memoKey];
         }
-        $base[self::DEFAULT_LOCALE] = $this->applySiteCopyOverrides($base[self::DEFAULT_LOCALE], $site);
 
-        return $base;
+        $loaded = Cache::remember('sab:i18n:v1:'.sha1($memoKey), 3600, function () use ($path, $site): array {
+            $base = [self::DEFAULT_LOCALE => self::I18N_EN];
+            if (file_exists($path)) {
+                $stored = json_decode((string) file_get_contents($path), true);
+                if (is_array($stored)) {
+                    $merged = array_merge($base, $stored);
+                    $merged[self::DEFAULT_LOCALE] = $this->applySiteCopyOverrides(
+                        array_merge(self::I18N_EN, $merged[self::DEFAULT_LOCALE] ?? []),
+                        $site
+                    );
+                    foreach ($merged as $locale => $messages) {
+                        if ($locale === self::DEFAULT_LOCALE || ! is_array($messages)) {
+                            continue;
+                        }
+                        $merged[$locale] = $this->sanitizeI18nTree(
+                            array_merge(self::I18N_EN, $messages),
+                            $merged[self::DEFAULT_LOCALE]
+                        );
+                    }
+
+                    return $merged;
+                }
+            }
+            $base[self::DEFAULT_LOCALE] = $this->applySiteCopyOverrides($base[self::DEFAULT_LOCALE], $site);
+
+            return $base;
+        });
+
+        return $this->i18nCache[$memoKey] = $loaded;
     }
 
     private function sanitizeI18nTree(mixed $value, mixed $fallback): mixed
@@ -7977,6 +8637,8 @@ class SabRenderService
     private function itemDefaultSeoDescription(SeoItem $item, string $displayName): string
     {
         $details = [];
+        $hasValue = $this->itemHasValueSignal($item);
+        $stats = self::itemVerifiedGameStats($item);
 
         if ($item->total_exists !== null || $this->itemHasEstimatedExistCount($item)) {
             $details[] = 'latest exist count';
@@ -7986,8 +8648,18 @@ class SabRenderService
             $details[] = 'rarity';
         }
 
-        if ($this->itemHasValueSignal($item)) {
+        if ($hasValue) {
             $details[] = 'value signal';
+        } else {
+            if ($stats['baseCostFormatted'] !== null) {
+                $details[] = 'base cost ' . $stats['baseCostFormatted'];
+            }
+            if ($stats['baseIncomeFormatted'] !== null) {
+                $details[] = 'base income ' . $stats['baseIncomeFormatted'];
+            }
+            if ($stats['obtainMethod'] !== null) {
+                $details[] = 'obtain method';
+            }
         }
 
         if (trim((string) ($item->local_image_url ?? $item->image_url ?? '')) !== '') {
@@ -8005,6 +8677,10 @@ class SabRenderService
         $details = array_values(array_unique($details));
         if ($details === []) {
             return "Check {$displayName} in Steal a Brainrot. Track available item details, update history, and future SAB exist count data on this page.";
+        }
+
+        if (! $hasValue) {
+            return "Check {$displayName} in Steal a Brainrot: " . implode(', ', $details) . '. Valuation pending market observation.';
         }
 
         return "Check {$displayName} in Steal a Brainrot: " . implode(', ', $details) . ', and whether it is worth trading or collecting.';
@@ -8082,8 +8758,15 @@ class SabRenderService
             ];
         }
 
+        $hasFandom = data_get($item->attributes_json, 'fandom') !== null;
+        $baseIncome = data_get($item->attributes_json, 'rot_rocks.base_income');
         $coins = self::parseItemCoinsValue($item);
-        if ($coins !== null) {
+        $coinsMatchesIncome = $coins !== null
+            && $baseIncome !== null
+            && is_numeric($baseIncome)
+            && (int) round((float) $baseIncome) === $coins;
+
+        if ($coins !== null && ! $hasFandom && ! $coinsMatchesIncome) {
             return [
                 'kind' => 'coins',
                 'amount' => (float) $coins,
@@ -8106,12 +8789,161 @@ class SabRenderService
             return (int) $clean;
         }
 
-        $income = data_get($item->attributes_json, 'rot_rocks.base_income');
-        if (is_numeric($income) && (float) $income > 0) {
-            return (int) $income;
+        return null;
+    }
+
+    public static function formatItemGameMoney(mixed $raw, bool $perSecond = false): ?string
+    {
+        if ($raw === null || $raw === '' || ! is_numeric($raw)) {
+            return null;
         }
 
-        return null;
+        $value = (float) $raw;
+        if ($value <= 0) {
+            return null;
+        }
+
+        $suffix = '';
+        $scaled = $value;
+        foreach ([
+            1_000_000_000_000_000_000 => 'Qi',
+            1_000_000_000_000_000 => 'Qa',
+            1_000_000_000_000 => 'T',
+            1_000_000_000 => 'B',
+            1_000_000 => 'M',
+            1_000 => 'K',
+        ] as $threshold => $label) {
+            if ($value >= $threshold) {
+                $scaled = $value / $threshold;
+                $suffix = $label;
+                break;
+            }
+        }
+
+        if ($suffix === '') {
+            $formatted = number_format((int) round($scaled));
+        } else {
+            $decimals = $scaled < 10 ? 3 : 2;
+            $formatted = rtrim(rtrim(number_format($scaled, $decimals, '.', ''), '0'), '.');
+        }
+
+        return '$' . $formatted . $suffix . ($perSecond ? '/s' : '');
+    }
+
+    public static function formatItemPaybackTime(float $baseCost, float $baseIncome): ?string
+    {
+        if ($baseCost <= 0 || $baseIncome <= 0) {
+            return null;
+        }
+
+        $exactSeconds = $baseCost / $baseIncome;
+        if ($exactSeconds < 60) {
+            $secLabel = $exactSeconds < 10
+                ? rtrim(rtrim(number_format($exactSeconds, 1, '.', ''), '0'), '.')
+                : (string) (int) round($exactSeconds);
+
+            return $secLabel . 's';
+        }
+
+        $totalSeconds = (int) round($exactSeconds);
+        if ($totalSeconds < 3600) {
+            $minutes = intdiv($totalSeconds, 60);
+            $seconds = $totalSeconds % 60;
+            $human = $seconds > 0 ? "{$minutes}m {$seconds}s" : "{$minutes}m";
+
+            return $human . ' (' . number_format($totalSeconds) . 's)';
+        }
+
+        $hours = intdiv($totalSeconds, 3600);
+        $minutes = intdiv($totalSeconds % 3600, 60);
+        $human = $minutes > 0 ? "{$hours}h {$minutes}m" : "{$hours}h";
+
+        return $human . ' (' . number_format($totalSeconds) . 's)';
+    }
+
+    /**
+     * @return array{
+     *     baseCost: float|null,
+     *     baseCostFormatted: string|null,
+     *     baseIncome: float|null,
+     *     baseIncomeFormatted: string|null,
+     *     paybackSeconds: int|null,
+     *     paybackFormatted: string|null,
+     *     obtainMethod: string|null,
+     *     fandomSourceUrl: string|null,
+     *     verifiedAtIso: string|null,
+     *     verifiedAtLabel: string|null
+     * }
+     */
+    public static function itemVerifiedGameStats(SeoItem $item): array
+    {
+        $rawCost = data_get($item->attributes_json, 'rot_rocks.base_cost');
+        $baseCost = ($rawCost !== null && $rawCost !== '' && is_numeric($rawCost) && (float) $rawCost > 0)
+            ? (float) $rawCost
+            : null;
+
+        $rawIncome = data_get($item->attributes_json, 'rot_rocks.base_income');
+        $baseIncome = ($rawIncome !== null && $rawIncome !== '' && is_numeric($rawIncome) && (float) $rawIncome > 0)
+            ? (float) $rawIncome
+            : null;
+
+        $baseCostFormatted = self::formatItemGameMoney($baseCost, false);
+        $baseIncomeFormatted = self::formatItemGameMoney($baseIncome, true);
+        $paybackSeconds = ($baseCost !== null && $baseIncome !== null)
+            ? (int) round($baseCost / $baseIncome)
+            : null;
+        $paybackFormatted = ($baseCost !== null && $baseIncome !== null)
+            ? self::formatItemPaybackTime($baseCost, $baseIncome)
+            : null;
+
+        $obtainMethod = self::wikiConfirmedObtainMethod($item);
+
+        $fandomUrlCandidates = [
+            trim((string) data_get($item->attributes_json, 'fandom.source_url', '')),
+            trim((string) ($item->wiki_page_url ?? '')),
+            trim((string) ($item->source_page_url ?? '')),
+        ];
+        $fandomSourceUrl = null;
+        foreach ($fandomUrlCandidates as $candidate) {
+            if ($candidate !== '' && preg_match('/^https?:\/\/[^\/]*fandom\.com\//i', $candidate) === 1) {
+                $fandomSourceUrl = $candidate;
+                break;
+            }
+        }
+
+        $verifiedDate = null;
+        foreach ([
+            $item->wiki_checked_at,
+            data_get($item->attributes_json, 'manual_update.checked_at'),
+            $item->stats_updated_at,
+            $fandomSourceUrl !== null ? $item->updated_at : null,
+        ] as $dateCandidate) {
+            if ($dateCandidate instanceof Carbon) {
+                $verifiedDate = $dateCandidate->copy();
+                break;
+            }
+            if ($dateCandidate !== null && trim((string) $dateCandidate) !== '') {
+                try {
+                    $verifiedDate = Carbon::parse((string) $dateCandidate);
+                    break;
+                } catch (\Throwable) {
+                    // Try next candidate.
+                }
+            }
+        }
+
+        return [
+            'baseCost' => $baseCost,
+            'baseCostFormatted' => $baseCostFormatted,
+            'baseIncome' => $baseIncome,
+            'baseIncomeFormatted' => $baseIncomeFormatted,
+            'paybackSeconds' => $paybackSeconds,
+            'paybackFormatted' => $paybackFormatted,
+            'obtainMethod' => $obtainMethod,
+            'fandomSourceUrl' => $fandomSourceUrl,
+            'verifiedAtIso' => $verifiedDate?->toDateString(),
+            'verifiedAtLabel' => $verifiedDate?->locale('en')->isoFormat('MMM D, YYYY'),
+        ];
     }
 
     public static function itemDemandDisplay(SeoItem $item, mixed $baseValueCv = null): string
@@ -8198,19 +9030,23 @@ class SabRenderService
                 '@type' => 'ItemList',
                 '@id' => $url.'#brainrots',
                 'name' => $itemListName,
-                'numberOfItems' => count($rows),
-                'itemListElement' => array_map(
-                    fn (array $row, int $index): array => [
-                        '@type' => 'ListItem',
-                        'position' => $index + 1,
-                        'name' => $row['name'],
-                        'url' => $row['url'] ?? ($hubList
-                            ? rtrim($siteBase, '/').'/'.$row['slug']
-                            : rtrim($siteBase, '/').'/products/'.$row['slug']),
-                    ],
-                    $listRows,
-                    array_keys($listRows),
-                ),
+                'numberOfItems' => count($listRows),
+                'itemListElement' => (function () use ($listRows, $hubList, $siteBase): array {
+                    $schemaRows = array_slice($listRows, 0, 50);
+
+                    return array_map(
+                        fn (array $row, int $index): array => [
+                            '@type' => 'ListItem',
+                            'position' => $index + 1,
+                            'name' => $row['name'],
+                            'url' => $row['url'] ?? ($hubList
+                                ? rtrim($siteBase, '/').'/'.$row['slug']
+                                : rtrim($siteBase, '/').'/products/'.$row['slug']),
+                        ],
+                        $schemaRows,
+                        array_keys($schemaRows),
+                    );
+                })(),
             ],
         ];
 
@@ -8537,34 +9373,83 @@ class SabRenderService
         return '<script type="application/ld+json">' . json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . '</script>';
     }
 
-    private function articleJsonLd(SeoNewsArticle $article, string $url, string $locale, string $description, ?string $imageUrl = null): string
-    {
-        $schema = [
-            '@context' => 'https://schema.org',
-            '@type' => 'Article',
+    private function articleJsonLd(
+        SeoNewsArticle $article,
+        string $url,
+        string $locale,
+        string $description,
+        ?string $imageUrl = null,
+        string $baseUrl = 'https://sabexistcount.com',
+        array $t = [],
+    ): string {
+        $siteOrigin = rtrim($baseUrl, '/') ?: 'https://sabexistcount.com';
+        $isRegularNews = ! (bool) $article->is_system_log;
+        $publishedIso = optional($article->published_at ?? $article->created_at)->toIso8601String();
+        $modifiedIso = optional($article->updated_at ?? $article->published_at ?? $article->created_at)->toIso8601String();
+
+        $articleNode = [
+            '@type' => $isRegularNews ? 'NewsArticle' : 'Article',
+            '@id' => $url . ($isRegularNews ? '#newsarticle' : '#article'),
             'headline' => $article->title,
             'description' => $description,
             'author' => [
                 '@type' => 'Organization',
-                'name' => 'SABExistCount.com',
+                'name' => 'SABExistCount Editorial Team',
+                'url' => $siteOrigin . '/about-us',
             ],
             'publisher' => [
                 '@type' => 'Organization',
                 'name' => 'SABExistCount.com',
-                'url' => 'https://sabexistcount.com/',
+                'url' => $siteOrigin . '/',
+                'logo' => [
+                    '@type' => 'ImageObject',
+                    'url' => $siteOrigin . '/uploads/images/sab/favicon-512.png',
+                    'width' => 512,
+                    'height' => 512,
+                ],
             ],
             'mainEntityOfPage' => [
                 '@type' => 'WebPage',
                 '@id' => $url,
             ],
             'url' => $url,
-            'datePublished' => optional($article->published_at ?? $article->created_at)->toIso8601String(),
-            'dateModified' => optional($article->updated_at)->toIso8601String(),
+            'datePublished' => $publishedIso,
+            'dateModified' => $modifiedIso,
             'inLanguage' => $locale,
         ];
         if ($imageUrl) {
-            $schema['image'] = [$imageUrl];
+            $articleNode['image'] = [$imageUrl];
         }
+
+        $breadcrumbNode = [
+            '@type' => 'BreadcrumbList',
+            '@id' => $url . '#breadcrumbs',
+            'itemListElement' => [
+                [
+                    '@type' => 'ListItem',
+                    'position' => 1,
+                    'name' => (string) ($t['breadcrumb_home'] ?? 'Home'),
+                    'item' => $this->localePublicUrl($siteOrigin, $locale, 'index.html'),
+                ],
+                [
+                    '@type' => 'ListItem',
+                    'position' => 2,
+                    'name' => (string) ($t['breadcrumb_news'] ?? 'News'),
+                    'item' => $this->localePublicUrl($siteOrigin, $locale, 'news/index.html'),
+                ],
+                [
+                    '@type' => 'ListItem',
+                    'position' => 3,
+                    'name' => (string) $article->title,
+                    'item' => $url,
+                ],
+            ],
+        ];
+
+        $schema = [
+            '@context' => 'https://schema.org',
+            '@graph' => [$articleNode, $breadcrumbNode],
+        ];
 
         return '<script type="application/ld+json">' . json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . '</script>';
     }
@@ -8616,8 +9501,17 @@ class SabRenderService
         $articleUrl = $this->localePublicUrl($baseUrl, $locale, "news/{$article->slug}.html");
         $seoTitle = $article->meta_title ?: "{$article->title} | SABExistCount.com";
         $seoDescription = $article->meta_description ?: ($article->excerpt ?: 'SAB Exist Count news and updates.');
-        $coverImageUrl = $this->assetPublicUrl($baseUrl, (string) $article->cover_image_url);
-        $coverImageSrc = $this->normalizeNewsImagePath((string) $article->cover_image_url);
+        $normalizedCoverSrc = $this->normalizeNewsImagePath((string) $article->cover_image_url);
+        $coverImageSrc = $normalizedCoverSrc !== ''
+            ? (string) (self::resolveOptimizedImage($normalizedCoverSrc, 'news1200') ?? $normalizedCoverSrc)
+            : '';
+        $coverImageUrl = $this->assetPublicUrl(
+            $baseUrl,
+            $coverImageSrc !== '' ? $coverImageSrc : (string) $article->cover_image_url,
+        );
+        $coverDimensions = $coverImageSrc !== '' ? self::resolveImageDimensions($coverImageSrc) : null;
+        $coverImageWidth = (int) ($coverDimensions['width'] ?? 1200);
+        $coverImageHeight = (int) ($coverDimensions['height'] ?? 675);
         $defaultOgImage = 'https://sabexistcount.com/uploads/images/sab/og-image.png';
         $htmlNewsLinks = ! str_starts_with($urlPrefix, '/seo/sab/preview');
         $bodyHtml = $this->normalizeNewsBodyLinks(
@@ -8625,6 +9519,7 @@ class SabRenderService
             $urlPrefix,
         );
         $decorated = $this->decorateNewsBodyWithHeadingIds($bodyHtml);
+        [$visibleBodyHtml, $deferredBodyHtml, $deferredBatchCount] = $this->splitNewsBodyBatches($decorated['html']);
 
         return [
             'locale' => $locale,
@@ -8638,13 +9533,51 @@ class SabRenderService
             'seoDescription' => $seoDescription,
             'coverImageUrl' => $coverImageUrl,
             'coverImageSrc' => $coverImageSrc,
-            'bodyHtml' => $decorated['html'],
+            'coverImageWidth' => $coverImageWidth,
+            'coverImageHeight' => $coverImageHeight,
+            'bodyHtml' => $visibleBodyHtml,
+            'deferredBodyHtml' => $deferredBodyHtml,
+            'deferredBatchCount' => $deferredBatchCount,
             'toc' => $decorated['toc'],
+            'ogType' => 'article',
+            'articlePublishedTime' => optional($article->published_at ?? $article->created_at)->toIso8601String(),
+            'articleModifiedTime' => optional($article->updated_at)->toIso8601String(),
             'ogImage' => $coverImageUrl ?: $defaultOgImage,
             'websiteJsonLd' => $this->websiteJsonLd($baseUrl, $seoDescription),
-            'jsonLd' => $this->articleJsonLd($article, $articleUrl, $locale, $seoDescription, $coverImageUrl ?: null),
+            'jsonLd' => $this->articleJsonLd($article, $articleUrl, $locale, $seoDescription, $coverImageUrl ?: null, $baseUrl, $t),
             'cssHref' => $cssHref,
             'htmlNewsLinks' => $htmlNewsLinks,
+        ];
+    }
+
+    /**
+     * Split oversize multi-batch news bodies (> 12 `<h2>` sections) after the 10th `<h2>` batch,
+     * preserving any enclosing `<section>` wrapper around the 11th `<h2>`.
+     *
+     * @return array{0: string, 1: string, 2: int}
+     */
+    private function splitNewsBodyBatches(string $html): array
+    {
+        if ($html === '' || preg_match_all('/<h2\b/i', $html, $h2Matches, PREG_OFFSET_CAPTURE) <= 12) {
+            return [$html, '', 0];
+        }
+
+        $totalH2 = count($h2Matches[0]);
+        $splitOffset = (int) $h2Matches[0][10][1];
+        $beforeSplit = substr($html, 0, $splitOffset);
+        if (preg_match(
+            '/(?:<!--\s*sab-update-log:[^>]*:start\s*-->\s*)?<section\b[^>]*>\s*\z/is',
+            $beforeSplit,
+            $wrapperMatch,
+            PREG_OFFSET_CAPTURE,
+        ) === 1) {
+            $splitOffset = (int) $wrapperMatch[0][1];
+        }
+
+        return [
+            rtrim(substr($html, 0, $splitOffset)),
+            ltrim(substr($html, $splitOffset)),
+            $totalH2 - 10,
         ];
     }
 
@@ -8706,6 +9639,16 @@ class SabRenderService
             $html
         ) ?? $html;
 
+        if (count($toc) > 20) {
+            $h2Only = array_values(array_filter(
+                $toc,
+                static fn (array $entry): bool => ($entry['level'] ?? 2) === 2,
+            ));
+            if ($h2Only !== []) {
+                $toc = $h2Only;
+            }
+        }
+
         return ['html' => $decorated, 'toc' => $toc];
     }
 
@@ -8749,8 +9692,32 @@ class SabRenderService
         }
 
         return preg_replace_callback(
-            '/(<img\b[^>]*\bsrc=["\'])([^"\']+)(["\'][^>]*>)/i',
-            fn (array $matches) => $matches[1] . $this->normalizeNewsImagePath($matches[2]) . $matches[3],
+            '/<img\b[^>]*>/i',
+            function (array $matches): string {
+                $tag = $matches[0];
+                $tag = preg_replace_callback(
+                    '/(\bsrc=["\'])([^"\']+)(["\'])/i',
+                    fn (array $srcMatches): string => $srcMatches[1]
+                        .$this->normalizeNewsImagePath($srcMatches[2])
+                        .$srcMatches[3],
+                    $tag,
+                ) ?? $tag;
+
+                if (preg_match('/\bloading\s*=/i', $tag) !== 1) {
+                    $extra = 'loading="lazy"';
+                    if (preg_match('/\bdecoding\s*=/i', $tag) !== 1) {
+                        $extra .= ' decoding="async"';
+                    }
+                    $tag = preg_replace(
+                        '/\s*(\/?>)$/',
+                        ' '.$extra.'$1',
+                        $tag,
+                        1,
+                    ) ?? $tag;
+                }
+
+                return $tag;
+            },
             $html
         ) ?? $html;
     }

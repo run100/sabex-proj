@@ -468,7 +468,7 @@ final class SabWikiPageDefinitions
                     ],
                     [
                         'question' => 'Is there a Rebirth 20 in Steal a Brainrot?',
-                        'answer' => 'No Rebirth 20 is confirmed in the current Update 64 snapshot. Update 64 added Secret Brainrots and Bee content, but Rebirth 19 remains the latest listed level.',
+                        'answer' => 'No Rebirth 20 is confirmed through Update 80 (December 2026). Later fall and Christmas updates added new Secret Brainrots, fusions, and Lucky Blocks, while Rebirth 19 remains the maximum listed level.',
                     ],
                     [
                         'question' => 'What do you need for Rebirth 19?',
@@ -476,7 +476,7 @@ final class SabWikiPageDefinitions
                     ],
                     [
                         'question' => 'What do you get from Rebirth 19?',
-                        'answer' => 'Rebirth 19 gives x19 income, $250T starting cash, +1 base slot, +10 seconds of base lock time, and the Grief Shield.',
+                        'answer' => 'Rebirth 19 gives x19 income, $250T starting cash, +1 base slot, +10 seconds of base lock time, and the Grief Shield (also listed on the Wiki as Grief Guard).',
                     ],
                     [
                         'question' => 'When do you unlock the second floor?',
@@ -492,7 +492,7 @@ final class SabWikiPageDefinitions
                     ],
                     [
                         'question' => 'Do you lose your Brainrots when you Rebirth?',
-                        'answer' => 'Yes. Parked Brainrots and cash reset with the run. A Brainrot still walking to your base can bounce back to the Red Carpet, and a copy mid-steal can disappear. Check the confirmation screen before you press it.',
+                        'answer' => 'Since Update 66, Rebirth only consumes the specific required Brainrot(s) for your current Rebirth level and resets your cash to the new starting amount, while unrelated Brainrots already parked in your base are kept. However, a Brainrot still walking in from the Red Carpet can bounce back, and a copy mid-steal can disappear, so finish deliveries and check the confirmation screen before you press Rebirth.',
                     ],
                     [
                         'question' => 'When is the best time to Rebirth?',
@@ -500,7 +500,7 @@ final class SabWikiPageDefinitions
                     ],
                     [
                         'question' => 'Should you move rare Brainrots to an alt before Rebirth?',
-                        'answer' => 'If a parked copy is hard to replace, some players move it to a second account before the reset and steal it back after. Check Exist Count and SAB Values first. A low-supply or high-value copy may be worth keeping off the reset.',
+                        'answer' => 'After Update 66 changed Rebirth to deduct only the required material Brainrot(s) for that level, you no longer need to move unrelated parked Brainrots off your base. However, if your only copy of the required Brainrot has rare mutations, high-multiplier traits, or a low Exist Count, move that valuable copy to an alt and park a plain copy to be consumed. Check Exist Count and SAB Values first.',
                     ],
                 ],
             ],
