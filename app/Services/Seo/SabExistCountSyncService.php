@@ -176,8 +176,8 @@ class SabExistCountSyncService
     public function fetchFromFandom(int $timeout = 25, ?callable $onProgress = null): array
     {
         $this->notify($onProgress, 'Fetching Fandom Exist_Counts page...');
-        $pageData = $this->fetchMediaWikiPages(['Exist_Counts'], $timeout);
-        $pageEntry = $pageData['Exist_Counts'] ?? null;
+        $pageData = $this->fetchMediaWikiPages(['Exist Counts'], $timeout);
+        $pageEntry = $pageData['Exist Counts'] ?? $pageData['Exist_Counts'] ?? reset($pageData) ?: null;
         $pageRows = is_array($pageEntry) ? self::parseExistCountsWikitext((string) $pageEntry['content']) : [];
         $pageUpdatedAt = is_array($pageEntry) ? ($pageEntry['timestamp'] ?? null) : null;
 
