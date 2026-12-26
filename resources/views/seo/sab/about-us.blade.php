@@ -5,7 +5,6 @@
 
     {{-- Intro block --}}
     <div class="flex flex-col gap-y-4 md:gap-y-5">
-      <h1 class="text-3xl md:text-4xl font-black text-slate-100 tracking-tight">About Us</h1>
       <p class="text-slate-400 text-base leading-relaxed">
         SAB Exist Count is an independent information website created to help players quickly check and understand
         Exist Count data for Steal a Brainrot items.

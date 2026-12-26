@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ $locale }}">
+<html lang="{{ \App\Services\Seo\SabRenderService::localeHreflang($locale ?? 'en') }}">
 <head>
 @include('seo.sab.partials._head-calculator')
 </head>

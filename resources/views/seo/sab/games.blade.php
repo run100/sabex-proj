@@ -26,8 +26,8 @@
   </nav>
 
   <header class="sab-games-hero">
-    <h1>Brainrot Games</h1>
-    <p>Play Steal a Brainrot and Rob Brainrot in your browser, then check exist counts, codes, and rarity on SAB Exist Count. No download.</p>
+    <h1>{{ $gamesH1 ?? 'Brainrot Games' }}</h1>
+    <p>{{ $gamesLead ?? 'Play Steal a Brainrot and Rob Brainrot in your browser, then check exist counts, codes, and rarity on SAB Exist Count. No download.' }}</p>
   </header>
 
   <div class="sab-games-search">

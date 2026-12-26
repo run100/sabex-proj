@@ -547,7 +547,7 @@ class SabRenderService
         'meta_keywords'       => '',
 
         'exist_counts_list_meta_title'       => 'Steal a Brainrot Exist Count List ({month}) | SAB Brainrots',
-        'exist_counts_list_meta_description' => 'Updated Steal a Brainrot exist count list (updated {month}) for all SAB brainrots. Search counts by name or rarity, compare supply signals, and open item pages for variants and history.',
+        'exist_counts_list_meta_description' => 'Updated Steal a Brainrot exist count list ({month}) for all SAB brainrots. Search by name or rarity, compare supply signals, and check item variants.',
         'exist_counts_list_h1'               => 'Steal a Brainrot Exist Count List (Updated {month})',
         'exist_counts_list_h1_prefix'        => 'Steal a Brainrot',
         'exist_counts_list_h1_cyan'          => 'Exist Count List (Updated {month})',
@@ -682,8 +682,8 @@ class SabRenderService
         'language_current'    => 'EN',
 
         'calculator_offer_title' => 'Your Offer',
-        'calculator_meta_title' => 'SAB Calculator - Steal a Brainrot',
-        'calculator_meta_description' => 'Free SAB trading values calculator for Steal a Brainrot. Compare brainrot trade value side-by-side, check W/F/L results, and calculate income with mutations and traits.',
+        'calculator_meta_title' => 'Steal a Brainrot Trading Calculator – SAB Values & W/F/L',
+        'calculator_meta_description' => 'Free Steal a Brainrot trading calculator. Compare SAB trade values side by side, check W/F/L results, and calculate income with mutations and traits.',
         'calculator_h1' => 'Steal a Brainrot Trading Calculator',
         'calculator_intro' => 'Check SAB trading values and compare Brainrot trade value with mutations, traits, income and W/F/L before you accept.',
         'calculator_receive_title' => 'You Receive',
@@ -806,8 +806,8 @@ class SabRenderService
     public static function defaultCalculatorCopy(): array
     {
         return [
-            'meta_title' => 'SAB Calculator - Steal a Brainrot',
-            'meta_description' => 'Free SAB trading values calculator for Steal a Brainrot. Compare brainrot trade value side-by-side, check WFL results, and calculate income with mutations and traits.',
+            'meta_title' => 'Steal a Brainrot Trading Calculator – SAB Values & W/F/L',
+            'meta_description' => 'Free Steal a Brainrot trading calculator. Compare SAB trade values side by side, check W/F/L results, and calculate income with mutations and traits.',
             'h1' => 'Steal a Brainrot Trading Calculator',
             'intro' => 'Check SAB trading values and compare brainrot trade value with mutations, traits, income and WFL before you accept.',
         ];
@@ -3385,6 +3385,7 @@ class SabRenderService
         abort_unless(is_array($game), 404);
 
         $copy = $this->gamePageCopy($slug, $urlPrefix);
+        $gameSeoCopy = self::gamePageSeoCopy($slug, $locale, $game);
         $canonical = $this->localePublicUrl($baseUrl, $locale, self::gamePublicPath($slug));
         $gamesIndexUrl = $this->localePublicUrl($baseUrl, $locale, self::gamesIndexPublicPath());
         $rawCoverSrc = (string) $game['coverSrc'];
@@ -3417,15 +3418,15 @@ class SabRenderService
             'hreflangLinks' => $this->hreflangLinks($pageSlug, $baseUrl, self::MULTILINGUAL_PAGE_LOCALES),
             'languageLinks' => $this->languageLinks($urlPrefix, $locale, $pageSlug),
             'canonical' => $canonical,
-            'seoTitle' => $game['title'],
-            'seoDescription' => $game['description'],
+            'seoTitle' => $gameSeoCopy['title'],
+            'seoDescription' => $gameSeoCopy['description'],
             'ogImage' => $this->assetPublicUrl($baseUrl, $rawCoverSrc),
             'ogImageAlt' => (string) $game['name'] . ' cover',
             'cssHref' => $cssHref,
-            'websiteJsonLd' => $this->websiteJsonLd($baseUrl, (string) $game['description']),
+            'websiteJsonLd' => $this->websiteJsonLd($baseUrl, $gameSeoCopy['description']),
             'jsonLd' => $this->gamePageJsonLd(
-                (string) $game['title'],
-                (string) $game['description'],
+                $gameSeoCopy['title'],
+                $gameSeoCopy['description'],
                 $canonical,
                 $baseUrl,
                 $copy['faqItems'],
@@ -3437,7 +3438,7 @@ class SabRenderService
             'gameEmbedUrl' => $game['embedUrl'],
             'gameSlug' => $slug,
             'gameName' => $game['name'],
-            'gameH1' => $game['h1'],
+            'gameH1' => $gameSeoCopy['h1'],
             'gameCoverSrc' => $coverSrc,
             'gameEyebrow' => $copy['eyebrow'],
             'gameHeroLead' => $copy['heroLead'],
@@ -3467,8 +3468,9 @@ class SabRenderService
         string $cssHref,
         ?SeoGame $seoGame = null,
     ): array {
-        $title = 'Brainrot Games – Play Free Online | SABExistCount';
-        $description = 'Play the best brainrot games online free: Steal a Brainrot and Rob Brainrot. Check exist counts, codes and rarity for every character. No download, instant play.';
+        $hubCopy = self::gamesHubSeoCopy($locale);
+        $title = $hubCopy['title'];
+        $description = $hubCopy['description'];
         $canonical = $this->localePublicUrl($baseUrl, $locale, self::gamesIndexPublicPath());
         if ($items !== null) {
             $featuredCharacters = $this->featuredBrainrotsForGamesHub($items, $urlPrefix);
@@ -3523,6 +3525,8 @@ class SabRenderService
             'canonical' => $canonical,
             'seoTitle' => $title,
             'seoDescription' => $description,
+            'gamesH1' => $hubCopy['h1'],
+            'gamesLead' => $hubCopy['lead'],
             'cssHref' => $cssHref,
             'websiteJsonLd' => $this->websiteJsonLd($baseUrl, $description),
             'jsonLd' => $this->gamesHubJsonLd($title, $description, $canonical, $baseUrl, $cards, $faqItems),
@@ -3534,6 +3538,160 @@ class SabRenderService
             'codesHref' => $codesHref,
             'valueChangesHref' => $valueChangesHref,
             'faqItems' => $faqItems,
+        ];
+    }
+
+    /**
+     * Localized TDH copy for `/games` across all supported locales.
+     *
+     * @return array{title: string, description: string, h1: string, lead: string}
+     */
+    private static function gamesHubSeoCopy(string $locale): array
+    {
+        $map = [
+            'en' => [
+                'title' => 'Brainrot Games – Play Free Online | SABExistCount',
+                'description' => 'Play the best brainrot games online free: Steal a Brainrot and Rob Brainrot. Check exist counts, codes and rarity for every character. No download required.',
+                'h1' => 'Brainrot Games',
+                'lead' => 'Play Steal a Brainrot and Rob Brainrot in your browser, then check exist counts, codes, and rarity on SAB Exist Count. No download.',
+            ],
+            'pt' => [
+                'title' => 'Jogos Brainrot – Jogue Grátis Online | SABExistCount',
+                'description' => 'Jogue os melhores jogos brainrot grátis no navegador: Steal a Brainrot e Rob Brainrot. Confira exist counts, códigos e raridade sem download.',
+                'h1' => 'Jogos Brainrot',
+                'lead' => 'Jogue Steal a Brainrot e Rob Brainrot no navegador e confira exist counts, códigos e raridade no SAB Exist Count. Sem download.',
+            ],
+            'es' => [
+                'title' => 'Juegos Brainrot – Juega Gratis Online | SABExistCount',
+                'description' => 'Juega los mejores juegos brainrot gratis en tu navegador: Steal a Brainrot y Rob Brainrot. Revisa exist counts, códigos y rareza sin descargar nada.',
+                'h1' => 'Juegos Brainrot',
+                'lead' => 'Juega Steal a Brainrot y Rob Brainrot en tu navegador y consulta exist counts, códigos y rareza en SAB Exist Count. Sin descargas.',
+            ],
+            'de' => [
+                'title' => 'Brainrot-Spiele – Kostenlos Online | SABExistCount',
+                'description' => 'Spiele kostenlose Brainrot-Spiele im Browser: Steal a Brainrot und Rob Brainrot. Prüfe Exist Counts, Codes und Seltenheit ohne Download.',
+                'h1' => 'Brainrot-Spiele',
+                'lead' => 'Spiele Steal a Brainrot und Rob Brainrot im Browser und prüfe Exist Counts, Codes und Seltenheit auf SAB Exist Count. Ohne Download.',
+            ],
+            'ru' => [
+                'title' => 'Игры Brainrot — играть онлайн бесплатно | SABExistCount',
+                'description' => 'Играйте в бесплатные игры Brainrot в браузере: Steal a Brainrot и Rob Brainrot. Проверяйте Exist Count, коды и редкость без скачивания.',
+                'h1' => 'Игры Brainrot',
+                'lead' => 'Играйте в Steal a Brainrot и Rob Brainrot в браузере и проверяйте Exist Count, коды и редкость на SAB Exist Count.',
+            ],
+            'fr' => [
+                'title' => 'Jeux Brainrot – Jouer Gratuitement | SABExistCount',
+                'description' => 'Jouez aux meilleurs jeux brainrot gratuits en ligne : Steal a Brainrot et Rob Brainrot. Consultez exist counts, codes et rareté sans téléchargement.',
+                'h1' => 'Jeux Brainrot',
+                'lead' => 'Jouez à Steal a Brainrot et Rob Brainrot dans votre navigateur, puis vérifiez exist counts, codes et rareté sur SAB Exist Count.',
+            ],
+            'tr' => [
+                'title' => 'Brainrot Oyunları – Ücretsiz Oyna | SABExistCount',
+                'description' => 'En iyi brainrot oyunlarını tarayıcıda ücretsiz oyna: Steal a Brainrot ve Rob Brainrot. İndirmeden exist count, kod ve nadirlik bilgilerine bak.',
+                'h1' => 'Brainrot Oyunları',
+                'lead' => 'Steal a Brainrot ve Rob Brainrot oyunlarını tarayıcıda oyna, ardından SAB Exist Count üzerinde exist count, kod ve nadirliği kontrol et.',
+            ],
+            'pl' => [
+                'title' => 'Gry Brainrot – Graj Za Darmo Online | SABExistCount',
+                'description' => 'Graj w darmowe gry brainrot w przeglądarce: Steal a Brainrot i Rob Brainrot. Sprawdzaj exist count, kody i rzadkość bez pobierania plików.',
+                'h1' => 'Gry Brainrot',
+                'lead' => 'Graj w Steal a Brainrot i Rob Brainrot w przeglądarce, a następnie sprawdzaj exist count, kody i rzadkość na SAB Exist Count.',
+            ],
+        ];
+
+        return $map[self::normalizeLocale($locale)] ?? $map['en'];
+    }
+
+    /**
+     * Localized TDH copy for `/games/{slug}` across all supported locales.
+     *
+     * @param  array<string, mixed>  $game
+     * @return array{title: string, description: string, h1: string}
+     */
+    private static function gamePageSeoCopy(string $slug, string $locale, array $game): array
+    {
+        $locale = self::normalizeLocale($locale);
+        $map = [
+            self::PAGE_GAME => [
+                'pt' => [
+                    'title' => 'Steal a Brainrot Simulator – Jogue Grátis | SABExistCount',
+                    'description' => 'Jogue Steal a Brainrot Simulator grátis no navegador. Aprenda a comprar, roubar e lucrar, e consulte exist counts, valores e códigos no SAB Exist Count.',
+                    'h1' => 'Steal a Brainrot Simulator',
+                ],
+                'es' => [
+                    'title' => 'Steal a Brainrot Simulator – Juega Gratis | SABExistCount',
+                    'description' => 'Juega Steal a Brainrot Simulator gratis en tu navegador. Aprende a comprar, robar y ganar, y revisa exist counts, valores y códigos en SAB Exist Count.',
+                    'h1' => 'Steal a Brainrot Simulator',
+                ],
+                'de' => [
+                    'title' => 'Steal a Brainrot Simulator – Kostenlos | SABExistCount',
+                    'description' => 'Spiele Steal a Brainrot Simulator gratis im Browser. Lerne kaufen, stehlen und verdienen und prüfe Exist Counts, Werte und Codes auf SAB Exist Count.',
+                    'h1' => 'Steal a Brainrot Simulator',
+                ],
+                'ru' => [
+                    'title' => 'Steal a Brainrot Simulator — бесплатно | SABExistCount',
+                    'description' => 'Играйте в Steal a Brainrot Simulator онлайн бесплатно. Освойте покупку, кражу и доход, а затем проверьте Exist Count, цены и коды на SAB Exist Count.',
+                    'h1' => 'Steal a Brainrot Simulator',
+                ],
+                'fr' => [
+                    'title' => 'Steal a Brainrot Simulator – Jeu Gratuit | SABExistCount',
+                    'description' => 'Jouez à Steal a Brainrot Simulator gratuitement dans le navigateur. Découvrez le gameplay et consultez exist counts, valeurs et codes sur SAB Exist Count.',
+                    'h1' => 'Steal a Brainrot Simulator',
+                ],
+                'tr' => [
+                    'title' => 'Steal a Brainrot Simulator – Ücretsiz | SABExistCount',
+                    'description' => 'Steal a Brainrot Simulator oyununu tarayıcıda ücretsiz oyna. Satın alma ve çalma döngüsünü öğren, exist count, değer ve kodları SAB Exist Count ile gör.',
+                    'h1' => 'Steal a Brainrot Simulator',
+                ],
+                'pl' => [
+                    'title' => 'Steal a Brainrot Simulator – Za Darmo | SABExistCount',
+                    'description' => 'Graj w Steal a Brainrot Simulator za darmo w przeglądarce. Poznaj zasady kupowania i kradzieży, potem sprawdź exist count, wartości i kody.',
+                    'h1' => 'Steal a Brainrot Simulator',
+                ],
+            ],
+            self::PAGE_GAME_ROB => [
+                'pt' => [
+                    'title' => 'Rob Brainrot 2 – Jogue Online Grátis | SABExistCount',
+                    'description' => 'Jogue Rob Brainrot 2 grátis no navegador. Roube brainrots da esteira, melhore sua base e confira exist counts, códigos e raridade sem download.',
+                    'h1' => 'Rob Brainrot 2',
+                ],
+                'es' => [
+                    'title' => 'Rob Brainrot 2 – Juega Online Gratis | SABExistCount',
+                    'description' => 'Juega Rob Brainrot 2 gratis en tu navegador. Roba brainrots de la cinta, mejora tu base y revisa exist counts, códigos y rareza sin descargar nada.',
+                    'h1' => 'Rob Brainrot 2',
+                ],
+                'de' => [
+                    'title' => 'Rob Brainrot 2 – Kostenlos Online | SABExistCount',
+                    'description' => 'Spiele Rob Brainrot 2 kostenlos im Browser. Schnappe dir Brainrots vom Band, baue deine Basis aus und prüfe Exist Counts, Codes und Seltenheit.',
+                    'h1' => 'Rob Brainrot 2',
+                ],
+                'ru' => [
+                    'title' => 'Rob Brainrot 2 — играть бесплатно | SABExistCount',
+                    'description' => 'Играйте в Rob Brainrot 2 онлайн бесплатно. Собирайте брейнротов с конвейера, развивайте базу и проверяйте Exist Count, коды и редкость без загрузки.',
+                    'h1' => 'Rob Brainrot 2',
+                ],
+                'fr' => [
+                    'title' => 'Rob Brainrot 2 – Jouer Gratuitement | SABExistCount',
+                    'description' => 'Jouez à Rob Brainrot 2 gratuitement en ligne. Récupérez des brainrots sur le tapis, améliorez votre base et vérifiez exist counts, codes et rareté.',
+                    'h1' => 'Rob Brainrot 2',
+                ],
+                'tr' => [
+                    'title' => 'Rob Brainrot 2 – Ücretsiz Online Oyna | SABExistCount',
+                    'description' => 'Rob Brainrot 2 oyununu tarayıcıda ücretsiz oyna. Banddan brainrot topla, üssünü geliştir ve indirmeden exist count, kod ve nadirlik bilgilerini gör.',
+                    'h1' => 'Rob Brainrot 2',
+                ],
+                'pl' => [
+                    'title' => 'Rob Brainrot 2 – Graj Za Darmo Online | SABExistCount',
+                    'description' => 'Graj w Rob Brainrot 2 za darmo w przeglądarce. Zbieraj brainroty z taśmy, rozbudowuj bazę i sprawdzaj exist count, kody oraz rzadkość bez pobierania.',
+                    'h1' => 'Rob Brainrot 2',
+                ],
+            ],
+        ];
+
+        return $map[$slug][$locale] ?? [
+            'title' => (string) $game['title'],
+            'description' => (string) $game['description'],
+            'h1' => (string) $game['h1'],
         ];
     }
 
@@ -4406,6 +4564,10 @@ class SabRenderService
         $itemUrl = $this->localePublicUrl($baseUrl, $locale, 'products/' . self::productPublicSlug($item->slug) . '.html');
         $homeUrl = $this->localePublicUrl($baseUrl, $locale, 'index.html');
         $breadcrumbCurrent = "{$displayName} {$t['item_page_exist_count_label']}";
+        $itemOgSrc = (string) (self::listingImageSrc($item) ?? '');
+        $itemOgImage = $itemOgSrc !== ''
+            ? $this->assetPublicUrl($baseUrl, $itemOgSrc)
+            : 'https://sabexistcount.com/static/img/og-image.png';
 
         return [
             'locale'         => $locale,
@@ -4417,6 +4579,8 @@ class SabRenderService
             'robots'         => self::productRobotsForSlug((string) $item->slug),
             'seoTitle'       => $seoTitle,
             'seoDescription' => $seoDescription,
+            'ogImage'        => $itemOgImage,
+            'ogImageAlt'     => "{$displayName} — Steal a Brainrot",
             'item'           => $item,
             'displayName'    => $displayName,
             'description'    => $aboutFields['description'],
@@ -4471,6 +4635,10 @@ class SabRenderService
         $itemUrl = $this->localePublicUrl($baseUrl, $locale, 'products/' . self::productPublicSlug($item->slug) . '.html');
         $homeUrl = $this->localePublicUrl($baseUrl, $locale, 'index.html');
         $breadcrumbCurrent = "{$displayName} {$t['item_page_exist_count_label']}";
+        $itemOgSrc = (string) (self::listingImageSrc($item) ?? '');
+        $itemOgImage = $itemOgSrc !== ''
+            ? $this->assetPublicUrl($baseUrl, $itemOgSrc)
+            : 'https://sabexistcount.com/static/img/og-image.png';
 
         return [
             'locale'             => $locale,
@@ -4482,6 +4650,8 @@ class SabRenderService
             'robots'             => self::productRobotsForSlug((string) $item->slug),
             'seoTitle'           => $seoTitle,
             'seoDescription'     => $seoDescription,
+            'ogImage'            => $itemOgImage,
+            'ogImageAlt'         => "{$displayName} — Steal a Brainrot",
             'item'               => $item,
             'displayName'        => $displayName,
             'description'        => $description,
@@ -4828,6 +4998,8 @@ class SabRenderService
     private function staticPageBodyForDisplay(SeoNewsArticle $article): array
     {
         $bodyHtml = ltrim((string) $article->body_html);
+        $heading = (string) $article->title;
+
         if (preg_match('/\A([^<\r\n][^\r\n<]{2,120})(?:\r?\n|\s)*(?=<)/u', $bodyHtml, $matches) === 1) {
             $heading = trim(html_entity_decode($matches[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
             $bodyHtml = ltrim(substr($bodyHtml, strlen($matches[0])));
@@ -4835,7 +5007,24 @@ class SabRenderService
             return [$heading, $bodyHtml];
         }
 
-        return [(string) $article->title, $bodyHtml];
+        // Strip a leading duplicate <h1> already rendered by _legal_page_open and demote any others to <h2>.
+        $first = true;
+        $bodyHtml = (string) preg_replace_callback(
+            '/<h1(\b[^>]*)>(.*?)<\/h1>/is',
+            static function (array $m) use (&$first): string {
+                if ($first) {
+                    $first = false;
+
+                    return '';
+                }
+
+                return '<h2'.$m[1].'>'.$m[2].'</h2>';
+            },
+            $bodyHtml,
+        );
+        $bodyHtml = (string) preg_replace('/<header\b[^>]*>\s*<\/header>/is', '', $bodyHtml);
+
+        return [$heading, ltrim($bodyHtml)];
     }
 
     /**
@@ -5715,7 +5904,7 @@ class SabRenderService
         $latestAt = $service->latestObservedAt($days);
         $updatedAgoLabel = $latestAt?->diffForHumans() ?? 'not yet published';
         $seoTitle = $t['value_changes_meta_title'] ?? 'Steal a Brainrot Value Changes — Daily Price Updates & Trends';
-        $seoDescription = $t['value_changes_meta_description'] ?? 'Track every Steal a Brainrot value change in real time. See which brainrots are rising, which are falling, and the biggest price swings — updated daily with historical trends.';
+        $seoDescription = $t['value_changes_meta_description'] ?? 'Track Steal a Brainrot value changes daily. See which brainrots are rising or falling, biggest price swings, and recent ROBUX value history.';
         $pageUrl = $this->localePublicUrl($baseUrl, $locale, self::PAGE_VALUE_CHANGES);
         $faqTopGainers = $clientViews['views']['7']['all']['recent']['topGainers'] ?? $topGainers;
         $faqItems = $this->buildValueChangesFaqItems($clientViews['views']['7']['all']['recent']['changes'] ?? $changes, $faqTopGainers, $updatedAgoLabel, $urlPrefix);
@@ -7298,6 +7487,10 @@ class SabRenderService
         $itemUrl = $this->localePublicUrl($baseUrl, $locale, 'products/' . self::productPublicSlug($item->slug) . '.html');
         $homeUrl = $this->localePublicUrl($baseUrl, $locale, 'index.html');
         $breadcrumbCurrent = "{$displayName} {$t['item_page_exist_count_label']}";
+        $itemOgSrc = (string) (self::listingImageSrc($item) ?? '');
+        $itemOgImage = $itemOgSrc !== ''
+            ? $this->assetPublicUrl($baseUrl, $itemOgSrc)
+            : 'https://sabexistcount.com/static/img/og-image.png';
 
         $html = view('seo.sab.item', [
             'locale'         => $locale,
@@ -7309,6 +7502,8 @@ class SabRenderService
             'robots'         => self::productRobotsForSlug((string) $item->slug),
             'seoTitle'       => $seoTitle,
             'seoDescription' => $seoDescription,
+            'ogImage'        => $itemOgImage,
+            'ogImageAlt'     => "{$displayName} — Steal a Brainrot",
             'item'           => $item,
             'displayName'    => $displayName,
             'description'    => $aboutFields['description'],
@@ -8620,18 +8815,22 @@ class SabRenderService
         $hasRarity = self::canonicalRarityKey($item->rarity ?? null) !== '';
 
         if ($hasValue && $hasRarity) {
-            return "{$displayName} Exist Count, Value & Rarity 2026 | Steal a Brainrot";
+            $title = "{$displayName} Exist Count, Value & Rarity 2026 | Steal a Brainrot";
+        } elseif ($hasRarity) {
+            $title = "{$displayName} Exist Count & Rarity 2026 | Steal a Brainrot";
+        } elseif ($hasValue) {
+            $title = "{$displayName} Exist Count & Value 2026 | Steal a Brainrot";
+        } else {
+            $title = "{$displayName} Exist Count 2026 | Steal a Brainrot";
         }
 
-        if ($hasRarity) {
-            return "{$displayName} Exist Count & Rarity 2026 | Steal a Brainrot";
+        if (mb_strlen($title) <= 68) {
+            return $title;
         }
 
-        if ($hasValue) {
-            return "{$displayName} Exist Count & Value 2026 | Steal a Brainrot";
-        }
+        $shortTitle = preg_replace('/\| Steal a Brainrot$/', '| SAB', $title);
 
-        return "{$displayName} Exist Count 2026 | Steal a Brainrot";
+        return is_string($shortTitle) ? $shortTitle : $title;
     }
 
     private function itemDefaultSeoDescription(SeoItem $item, string $displayName): string
@@ -9499,7 +9698,7 @@ class SabRenderService
     private function newsViewPayload(SeoNewsArticle $article, string $urlPrefix, string $locale, string $baseUrl, array $t, string $cssHref): array
     {
         $articleUrl = $this->localePublicUrl($baseUrl, $locale, "news/{$article->slug}.html");
-        $seoTitle = $article->meta_title ?: "{$article->title} | SABExistCount.com";
+        $seoTitle = $this->resolveNewsSeoTitle($article);
         $seoDescription = $article->meta_description ?: ($article->excerpt ?: 'SAB Exist Count news and updates.');
         $normalizedCoverSrc = $this->normalizeNewsImagePath((string) $article->cover_image_url);
         $coverImageSrc = $normalizedCoverSrc !== ''
@@ -9512,7 +9711,7 @@ class SabRenderService
         $coverDimensions = $coverImageSrc !== '' ? self::resolveImageDimensions($coverImageSrc) : null;
         $coverImageWidth = (int) ($coverDimensions['width'] ?? 1200);
         $coverImageHeight = (int) ($coverDimensions['height'] ?? 675);
-        $defaultOgImage = 'https://sabexistcount.com/uploads/images/sab/og-image.png';
+        $defaultOgImage = 'https://sabexistcount.com/static/img/og-image.png';
         $htmlNewsLinks = ! str_starts_with($urlPrefix, '/seo/sab/preview');
         $bodyHtml = $this->normalizeNewsBodyLinks(
             $this->normalizeNewsBodyImagePaths((string) $article->body_html),
@@ -9548,6 +9747,40 @@ class SabRenderService
             'cssHref' => $cssHref,
             'htmlNewsLinks' => $htmlNewsLinks,
         ];
+    }
+
+    private function resolveNewsSeoTitle(SeoNewsArticle $article): string
+    {
+        $metaTitle = trim((string) $article->meta_title);
+        if ($metaTitle !== '') {
+            return $metaTitle;
+        }
+
+        $base = trim((string) preg_replace(
+            '/\s*[\|\-–—]\s*SAB\s*Exist\s*Count(?:\.com)?\s*$/iu',
+            '',
+            trim((string) $article->title),
+        ));
+
+        if ($base === '') {
+            return 'Steal a Brainrot News | SABExistCount';
+        }
+
+        if (mb_strlen($base) <= 50) {
+            return "{$base} | SABExistCount";
+        }
+
+        if (mb_strlen($base) <= 68) {
+            return $base;
+        }
+
+        $truncated = mb_substr($base, 0, 65);
+        $lastSpace = mb_strrpos($truncated, ' ');
+        if ($lastSpace !== false && $lastSpace >= 40) {
+            $truncated = mb_substr($truncated, 0, $lastSpace);
+        }
+
+        return rtrim($truncated, " \t\n\r\0\x0B,;:-–—|").'…';
     }
 
     /**

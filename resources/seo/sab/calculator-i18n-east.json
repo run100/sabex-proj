@@ -1,7 +1,7 @@
 {
   "ru": {
     "calculator_meta_title": "Калькулятор обменов SAB — Steal a Brainrot",
-    "calculator_meta_description": "Бесплатный калькулятор обменов SAB для Steal a Brainrot. Сравнивайте ценность Brainrot с обеих сторон, проверяйте результат W/F/L и рассчитывайте доход с учетом мутаций и особенностей.",
+    "calculator_meta_description": "Бесплатный калькулятор обменов Steal a Brainrot. Сравнивайте ценность Brainrot, проверяйте W/F/L и считайте доход с мутациями и особенностями.",
     "calculator_h1": "Калькулятор обменов Steal a Brainrot",
     "calculator_intro": "Проверьте торговую ценность SAB и сравните Brainrot с учетом мутаций, особенностей, дохода и результата W/F/L, прежде чем принимать обмен.",
     "calculator_offer_title": "Вы отдаете",
@@ -77,12 +77,30 @@
     "calculator_popular_body": "Популярные и редкие Brainrots стоит проверять особенно внимательно: даже небольшие различия в мутациях, особенностях, доходе или количестве копий могут повлиять на их торговую ценность SAB.",
     "calculator_faq_h2": "Частые вопросы о калькуляторе SAB",
     "calculator_faq_items": [
-      ["Что такое калькулятор торговой ценности SAB?", "Это бесплатный калькулятор обменов Steal a Brainrot, который перед подтверждением сделки сравнивает торговую ценность SAB с обеих сторон, включая доход, мутации, особенности и результат W/F/L."],
-      ["Как проверить торговую ценность Brainrot перед обменом?", "Добавьте Brainrots с обеих сторон обмена, выберите правильные мутации и особенности, затем сравните общую ценность, доход и результат W/F/L."],
-      ["Что означает W/F/L при обменах SAB?", "W/F/L означает Win, Fair или Lose и помогает понять, ценнее ли получаемые Brainrots, примерно равны или уступают тем Brainrots, которых вы отдаете."],
-      ["Меняют ли мутации и особенности торговую ценность?", "Да. Мутации и особенности могут менять доход и оценочную торговую ценность, поэтому два Brainrot с одинаковым названием могут иметь разные результаты."],
-      ["Являются ли торговые значения SAB официальными?", "Нет. Это ориентиры, основанные на обменах между игроками, а не официальные цены. Перед обменом дополнительно проверяйте спрос, количество копий, мутации и особенности."],
-      ["Калькулятор обменов Steal a Brainrot бесплатный?", "Да. Калькулятор SABExistCount бесплатен и помогает сравнить торговую ценность SAB перед подтверждением обмена."]
+      [
+        "Что такое калькулятор торговой ценности SAB?",
+        "Это бесплатный калькулятор обменов Steal a Brainrot, который перед подтверждением сделки сравнивает торговую ценность SAB с обеих сторон, включая доход, мутации, особенности и результат W/F/L."
+      ],
+      [
+        "Как проверить торговую ценность Brainrot перед обменом?",
+        "Добавьте Brainrots с обеих сторон обмена, выберите правильные мутации и особенности, затем сравните общую ценность, доход и результат W/F/L."
+      ],
+      [
+        "Что означает W/F/L при обменах SAB?",
+        "W/F/L означает Win, Fair или Lose и помогает понять, ценнее ли получаемые Brainrots, примерно равны или уступают тем Brainrots, которых вы отдаете."
+      ],
+      [
+        "Меняют ли мутации и особенности торговую ценность?",
+        "Да. Мутации и особенности могут менять доход и оценочную торговую ценность, поэтому два Brainrot с одинаковым названием могут иметь разные результаты."
+      ],
+      [
+        "Являются ли торговые значения SAB официальными?",
+        "Нет. Это ориентиры, основанные на обменах между игроками, а не официальные цены. Перед обменом дополнительно проверяйте спрос, количество копий, мутации и особенности."
+      ],
+      [
+        "Калькулятор обменов Steal a Brainrot бесплатный?",
+        "Да. Калькулятор SABExistCount бесплатен и помогает сравнить торговую ценность SAB перед подтверждением обмена."
+      ]
     ],
     "calculator_bonus_stack_note": "Бонусы складываются.",
     "calculator_configure_item_label": "Настроить предмет",
@@ -118,7 +136,7 @@
   },
   "fr": {
     "calculator_meta_title": "Calculateur d'échanges SAB — Steal a Brainrot",
-    "calculator_meta_description": "Calculateur gratuit d'échanges SAB pour Steal a Brainrot. Comparez la valeur des Brainrots des deux côtés, vérifiez le résultat W/F/L et calculez le revenu selon les mutations et les traits.",
+    "calculator_meta_description": "Calculateur d’échanges Steal a Brainrot gratuit. Comparez la valeur des Brainrots, vérifiez le W/F/L et calculez le revenu avec mutations.",
     "calculator_h1": "Calculateur d'échanges Steal a Brainrot",
     "calculator_intro": "Consultez les valeurs d'échange SAB et comparez les Brainrots selon leurs mutations, leurs traits, leur revenu et le résultat W/F/L avant d'accepter.",
     "calculator_offer_title": "Votre offre",
@@ -194,12 +212,30 @@
     "calculator_popular_body": "Les Brainrots populaires et rares méritent une vérification attentive, car de petites différences de mutation, de traits, de revenu ou de nombre d'exemplaires peuvent modifier leur valeur d'échange SAB.",
     "calculator_faq_h2": "FAQ du calculateur SAB",
     "calculator_faq_items": [
-      ["Qu'est-ce qu'un calculateur de valeurs d'échange SAB ?", "C'est un calculateur gratuit Steal a Brainrot qui compare les valeurs d'échange SAB des deux côtés, notamment le revenu, les mutations, les traits et le résultat W/F/L, avant que vous acceptiez."],
-      ["Comment vérifier la valeur d'un Brainrot avant un échange ?", "Ajoutez les Brainrots des deux côtés, choisissez les bonnes mutations et les bons traits, puis comparez la valeur totale, le revenu et le résultat W/F/L."],
-      ["Que signifie W/F/L dans les échanges SAB ?", "W/F/L signifie Win, Fair ou Lose. Il permet de savoir si les Brainrots reçus valent plus, à peu près autant ou moins que les Brainrots proposés."],
-      ["Les mutations et les traits modifient-ils la valeur d'échange ?", "Oui. Les mutations et les traits peuvent modifier le revenu et la valeur d'échange estimée. Deux Brainrots portant le même nom peuvent donc donner des résultats différents."],
-      ["Les valeurs d'échange SAB sont-elles officielles ?", "Non. Ce sont des estimations fondées sur les échanges entre joueurs, et non des prix officiels. Vérifiez aussi la demande, le nombre d'exemplaires, les mutations et les traits avant un échange."],
-      ["Ce calculateur d'échanges Steal a Brainrot est-il gratuit ?", "Oui. Le calculateur SABExistCount est gratuit et aide les joueurs à comparer les valeurs d'échange SAB avant d'accepter une transaction."]
+      [
+        "Qu'est-ce qu'un calculateur de valeurs d'échange SAB ?",
+        "C'est un calculateur gratuit Steal a Brainrot qui compare les valeurs d'échange SAB des deux côtés, notamment le revenu, les mutations, les traits et le résultat W/F/L, avant que vous acceptiez."
+      ],
+      [
+        "Comment vérifier la valeur d'un Brainrot avant un échange ?",
+        "Ajoutez les Brainrots des deux côtés, choisissez les bonnes mutations et les bons traits, puis comparez la valeur totale, le revenu et le résultat W/F/L."
+      ],
+      [
+        "Que signifie W/F/L dans les échanges SAB ?",
+        "W/F/L signifie Win, Fair ou Lose. Il permet de savoir si les Brainrots reçus valent plus, à peu près autant ou moins que les Brainrots proposés."
+      ],
+      [
+        "Les mutations et les traits modifient-ils la valeur d'échange ?",
+        "Oui. Les mutations et les traits peuvent modifier le revenu et la valeur d'échange estimée. Deux Brainrots portant le même nom peuvent donc donner des résultats différents."
+      ],
+      [
+        "Les valeurs d'échange SAB sont-elles officielles ?",
+        "Non. Ce sont des estimations fondées sur les échanges entre joueurs, et non des prix officiels. Vérifiez aussi la demande, le nombre d'exemplaires, les mutations et les traits avant un échange."
+      ],
+      [
+        "Ce calculateur d'échanges Steal a Brainrot est-il gratuit ?",
+        "Oui. Le calculateur SABExistCount est gratuit et aide les joueurs à comparer les valeurs d'échange SAB avant d'accepter une transaction."
+      ]
     ],
     "calculator_bonus_stack_note": "Les bonus s'additionnent.",
     "calculator_configure_item_label": "Configurer l'objet",
@@ -235,7 +271,7 @@
   },
   "tr": {
     "calculator_meta_title": "SAB Takas Hesaplayıcısı — Steal a Brainrot",
-    "calculator_meta_description": "Steal a Brainrot için ücretsiz SAB takas değeri hesaplayıcısı. Brainrot değerlerini iki taraflı karşılaştırın, W/F/L sonucunu kontrol edin ve mutasyonlar ile özelliklere göre geliri hesaplayın.",
+    "calculator_meta_description": "Ücretsiz Steal a Brainrot takas hesaplayıcısı. Brainrot değerlerini karşılaştırın, W/F/L sonucunu görün ve mutasyon gelirini hesaplayın.",
     "calculator_h1": "Steal a Brainrot Takas Hesaplayıcısı",
     "calculator_intro": "Takası kabul etmeden önce SAB takas değerlerini kontrol edin; Brainrot değerlerini mutasyon, özellik, gelir ve W/F/L sonucuna göre karşılaştırın.",
     "calculator_offer_title": "Teklifiniz",
@@ -311,12 +347,30 @@
     "calculator_popular_body": "Popüler ve nadir Brainrots dikkatle kontrol edilmelidir; mutasyon, özellik, gelir veya mevcut kopya sayısındaki küçük farklar SAB takas değerlerini etkileyebilir.",
     "calculator_faq_h2": "SAB Hesaplayıcısı SSS",
     "calculator_faq_items": [
-      ["SAB takas değeri hesaplayıcısı nedir?", "Takası kabul etmeden önce gelir, mutasyonlar, özellikler ve W/F/L sonucu dahil olmak üzere iki tarafın SAB takas değerlerini karşılaştıran ücretsiz bir Steal a Brainrot hesaplayıcısıdır."],
-      ["Takas öncesinde Brainrot değerini nasıl kontrol ederim?", "Takasın iki tarafındaki Brainrots öğelerini ekleyin, doğru mutasyonları ve özellikleri seçin; ardından toplam değeri, geliri ve W/F/L sonucunu karşılaştırın."],
-      ["SAB takaslarında W/F/L ne anlama gelir?", "W/F/L; Win, Fair veya Lose anlamına gelir. Aldığınız Brainrots öğelerinin sunduklarınızdan daha değerli, yakın değerde veya daha düşük değerde olup olmadığını anlamanıza yardımcı olur."],
-      ["Mutasyonlar ve özellikler takas değerini değiştirir mi?", "Evet. Mutasyonlar ve özellikler geliri ve tahmini takas değerini değiştirebilir; bu nedenle aynı ada sahip iki Brainrot farklı sonuç verebilir."],
-      ["SAB takas değerleri resmi mi?", "Hayır. SAB takas değerleri oyuncular arası referanslardır, resmi fiyatlar değildir. Takas öncesinde talebi, mevcut kopya sayısını, mutasyonları ve özellikleri yeniden kontrol edin."],
-      ["Bu Steal a Brainrot takas hesaplayıcısı ücretsiz mi?", "Evet. SABExistCount takas hesaplayıcısı ücretsizdir ve takası kabul etmeden önce SAB takas değerlerini karşılaştırmanıza yardımcı olur."]
+      [
+        "SAB takas değeri hesaplayıcısı nedir?",
+        "Takası kabul etmeden önce gelir, mutasyonlar, özellikler ve W/F/L sonucu dahil olmak üzere iki tarafın SAB takas değerlerini karşılaştıran ücretsiz bir Steal a Brainrot hesaplayıcısıdır."
+      ],
+      [
+        "Takas öncesinde Brainrot değerini nasıl kontrol ederim?",
+        "Takasın iki tarafındaki Brainrots öğelerini ekleyin, doğru mutasyonları ve özellikleri seçin; ardından toplam değeri, geliri ve W/F/L sonucunu karşılaştırın."
+      ],
+      [
+        "SAB takaslarında W/F/L ne anlama gelir?",
+        "W/F/L; Win, Fair veya Lose anlamına gelir. Aldığınız Brainrots öğelerinin sunduklarınızdan daha değerli, yakın değerde veya daha düşük değerde olup olmadığını anlamanıza yardımcı olur."
+      ],
+      [
+        "Mutasyonlar ve özellikler takas değerini değiştirir mi?",
+        "Evet. Mutasyonlar ve özellikler geliri ve tahmini takas değerini değiştirebilir; bu nedenle aynı ada sahip iki Brainrot farklı sonuç verebilir."
+      ],
+      [
+        "SAB takas değerleri resmi mi?",
+        "Hayır. SAB takas değerleri oyuncular arası referanslardır, resmi fiyatlar değildir. Takas öncesinde talebi, mevcut kopya sayısını, mutasyonları ve özellikleri yeniden kontrol edin."
+      ],
+      [
+        "Bu Steal a Brainrot takas hesaplayıcısı ücretsiz mi?",
+        "Evet. SABExistCount takas hesaplayıcısı ücretsizdir ve takası kabul etmeden önce SAB takas değerlerini karşılaştırmanıza yardımcı olur."
+      ]
     ],
     "calculator_bonus_stack_note": "Bonuslar toplanarak uygulanır.",
     "calculator_configure_item_label": "Öğeyi yapılandır",
@@ -352,7 +406,7 @@
   },
   "pl": {
     "calculator_meta_title": "Kalkulator wymian SAB — Steal a Brainrot",
-    "calculator_meta_description": "Darmowy kalkulator wymian SAB do Steal a Brainrot. Porównuj wartość Brainrots po obu stronach, sprawdzaj wynik W/F/L i obliczaj dochód z uwzględnieniem mutacji oraz cech.",
+    "calculator_meta_description": "Darmowy kalkulator wymian Steal a Brainrot. Porównuj wartości Brainrots, sprawdzaj wynik W/F/L i obliczaj dochód z mutacjami oraz cechami.",
     "calculator_h1": "Kalkulator wymian Steal a Brainrot",
     "calculator_intro": "Przed zaakceptowaniem wymiany sprawdź wartości SAB i porównaj Brainrots z uwzględnieniem mutacji, cech, dochodu oraz wyniku W/F/L.",
     "calculator_offer_title": "Twoja oferta",
@@ -428,12 +482,30 @@
     "calculator_popular_body": "Popularne i rzadkie Brainrots warto dokładnie sprawdzać, ponieważ niewielkie różnice w mutacjach, cechach, dochodzie lub liczbie kopii mogą wpływać na ich wartość wymiany SAB.",
     "calculator_faq_h2": "Najczęstsze pytania o kalkulator SAB",
     "calculator_faq_items": [
-      ["Czym jest kalkulator wartości wymian SAB?", "To bezpłatny kalkulator Steal a Brainrot, który przed zaakceptowaniem wymiany porównuje wartości SAB po obu stronach, w tym dochód, mutacje, cechy i wynik W/F/L."],
-      ["Jak sprawdzić wartość Brainrot przed wymianą?", "Dodaj Brainrots po obu stronach wymiany, wybierz właściwe mutacje i cechy, a następnie porównaj łączną wartość, dochód i wynik W/F/L."],
-      ["Co oznacza W/F/L w wymianach SAB?", "W/F/L oznacza Win, Fair lub Lose. Pomaga ocenić, czy otrzymywane Brainrots są warte więcej, mniej więcej tyle samo, czy mniej niż oferowane Brainrots."],
-      ["Czy mutacje i cechy zmieniają wartość wymiany?", "Tak. Mutacje i cechy mogą zmieniać dochód i szacunkową wartość wymiany, dlatego dwa Brainrot o tej samej nazwie mogą dawać różne wyniki."],
-      ["Czy wartości wymian SAB są oficjalne?", "Nie. Wartości SAB są punktami odniesienia opartymi na wymianach między graczami, a nie oficjalnymi cenami. Przed wymianą ponownie sprawdź popyt, liczbę kopii, mutacje i cechy."],
-      ["Czy kalkulator wymian Steal a Brainrot jest bezpłatny?", "Tak. Kalkulator SABExistCount jest bezpłatny i pomaga porównać wartości wymian SAB przed zaakceptowaniem transakcji."]
+      [
+        "Czym jest kalkulator wartości wymian SAB?",
+        "To bezpłatny kalkulator Steal a Brainrot, który przed zaakceptowaniem wymiany porównuje wartości SAB po obu stronach, w tym dochód, mutacje, cechy i wynik W/F/L."
+      ],
+      [
+        "Jak sprawdzić wartość Brainrot przed wymianą?",
+        "Dodaj Brainrots po obu stronach wymiany, wybierz właściwe mutacje i cechy, a następnie porównaj łączną wartość, dochód i wynik W/F/L."
+      ],
+      [
+        "Co oznacza W/F/L w wymianach SAB?",
+        "W/F/L oznacza Win, Fair lub Lose. Pomaga ocenić, czy otrzymywane Brainrots są warte więcej, mniej więcej tyle samo, czy mniej niż oferowane Brainrots."
+      ],
+      [
+        "Czy mutacje i cechy zmieniają wartość wymiany?",
+        "Tak. Mutacje i cechy mogą zmieniać dochód i szacunkową wartość wymiany, dlatego dwa Brainrot o tej samej nazwie mogą dawać różne wyniki."
+      ],
+      [
+        "Czy wartości wymian SAB są oficjalne?",
+        "Nie. Wartości SAB są punktami odniesienia opartymi na wymianach między graczami, a nie oficjalnymi cenami. Przed wymianą ponownie sprawdź popyt, liczbę kopii, mutacje i cechy."
+      ],
+      [
+        "Czy kalkulator wymian Steal a Brainrot jest bezpłatny?",
+        "Tak. Kalkulator SABExistCount jest bezpłatny i pomaga porównać wartości wymian SAB przed zaakceptowaniem transakcji."
+      ]
     ],
     "calculator_bonus_stack_note": "Bonusy sumują się.",
     "calculator_configure_item_label": "Skonfiguruj przedmiot",

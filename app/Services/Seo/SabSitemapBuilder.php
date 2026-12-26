@@ -323,13 +323,17 @@ class SabSitemapBuilder
         if (! TradeSchema::ready()) {
             return 0;
         }
-        $count = TradeUser::query()
+        $eligible = 0;
+        TradeUser::query()
             ->where('account_status', TradeUser::STATUS_ACTIVE)
             ->where('profile_visibility', TradeUser::VISIBILITY_PUBLIC)
             ->where('moderation_status', '!=', TradeUser::MODERATION_RESTRICTED)
-            ->count();
+            ->orderBy('id')
+            ->chunkById(2000, function (Collection $users) use (&$eligible): void {
+                $eligible += TradeIndexEligibility::filterEligible($users)->count();
+            });
 
-        return $count > 0 ? (int) ceil($count / self::SHARD_SIZE) : 0;
+        return $eligible > 0 ? (int) ceil($eligible / self::SHARD_SIZE) : 0;
     }
 
     private function indexableListingsQuery()

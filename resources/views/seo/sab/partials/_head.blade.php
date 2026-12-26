@@ -33,8 +33,8 @@
 <meta property="og:description" content="{{ $seoDescription }}" />
 <meta property="og:url" content="{{ $canonical }}" />
 <meta property="og:site_name" content="SAB Exist Count" />
-<meta property="og:image" content="{{ $ogImage ?? 'https://sabexistcount.com/uploads/images/sab/og-image.png' }}" />
-<meta property="og:image:secure_url" content="{{ $ogImage ?? 'https://sabexistcount.com/uploads/images/sab/og-image.png' }}" />
+<meta property="og:image" content="{{ $ogImage ?? 'https://sabexistcount.com/static/img/og-image.png' }}" />
+<meta property="og:image:secure_url" content="{{ $ogImage ?? 'https://sabexistcount.com/static/img/og-image.png' }}" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content="{{ $ogImageAlt ?? 'SAB Exist Count tracker showing known Steal a Brainrot counts and rarity signals.' }}" />
@@ -42,7 +42,7 @@
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="{{ $seoTitle }}" />
 <meta name="twitter:description" content="{{ $seoDescription }}" />
-<meta name="twitter:image" content="{{ $ogImage ?? 'https://sabexistcount.com/uploads/images/sab/twitter-image.png' }}" />
+<meta name="twitter:image" content="{{ $ogImage ?? 'https://sabexistcount.com/static/img/twitter-image.png' }}" />
 <meta name="twitter:image:alt" content="{{ $ogImageAlt ?? 'SAB Exist Count tracker showing known Steal a Brainrot counts and rarity signals.' }}" />
 
 <script>

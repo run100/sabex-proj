@@ -6,7 +6,6 @@
     {{-- Intro block --}}
     <div class="flex flex-col gap-y-4 md:gap-y-5">
       <header class="flex flex-col gap-y-2 md:gap-y-3">
-        <h1 class="text-3xl md:text-4xl font-black text-slate-100 tracking-tight">Terms of Service</h1>
         <p class="text-slate-500 text-sm">Last updated: May 10, 2026</p>
       </header>
       <p class="text-slate-400 text-base leading-relaxed">

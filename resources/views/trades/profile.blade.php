@@ -32,7 +32,7 @@
 <h2 class="mb-3 text-lg font-bold">Active listings</h2>
 <div class="mb-8 grid gap-4">
   @forelse($activeListings as $listing)
-    @include('trades.partials.card', ['listing' => $listing])
+    @include('trades.partials.card', ['listing' => $listing, 'cardHeadingTag' => 'h3'])
   @empty
     <p class="text-slate-500">No open listings.</p>
   @endforelse
@@ -40,7 +40,7 @@
 <h2 class="mb-3 text-lg font-bold">Completed trades</h2>
 <div class="grid gap-4">
   @forelse($completedListings as $listing)
-    @include('trades.partials.card', ['listing' => $listing])
+    @include('trades.partials.card', ['listing' => $listing, 'cardHeadingTag' => 'h3'])
   @empty
     <p class="text-slate-500">No verified completed trades.</p>
   @endforelse

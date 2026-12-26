@@ -86,10 +86,10 @@
       @endphp
       <section class="trades-card-board__panel trades-card-board__panel--{{ $side['icon'] }}">
         <header class="trades-card-board__panel-head">
-          <h3>
+          <{{ $cardHeadingTag ?? 'h2' }}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#trades-icon-{{ $side['icon'] }}"/></svg>
             {{ \App\Support\TradeSeo::cardSideTitle($side['label'], $side['items']) }}
-          </h3>
+          </{{ $cardHeadingTag ?? 'h2' }}>
         </header>
         <div class="trades-card-board__stats">
           <span class="trades-card-board__stat trades-card-board__stat--value">

@@ -684,6 +684,7 @@ body.trades-app .trades-card-board__panel-head {
   margin: 0 0 0.5rem;
 }
 
+body.trades-app .trades-card-board__panel-head h2,
 body.trades-app .trades-card-board__panel-head h3 {
   display: inline-flex;
   flex-wrap: wrap;

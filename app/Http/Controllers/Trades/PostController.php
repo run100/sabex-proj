@@ -20,7 +20,7 @@ class PostController extends Controller
             'canonical' => TradeCanonical::absolute(TradePaths::create()),
             'robots' => 'index,follow',
             'seoTitle' => 'Post a Steal a Brainrot Trade Ad | SABExistCount',
-            'seoDescription' => 'Post a Steal a Brainrot trade ad on SABExistCount. Add I Have and I Want items with mutations and traits, compare SAB values, income, exist counts, and W/F/L, then publish. Finish the swap in Roblox.',
+            'seoDescription' => 'Post a free Steal a Brainrot trade ad on SABExistCount. Add items, mutations, and traits, check W/F/L fairness, and complete the swap in Roblox.',
             'seoKeywords' => 'Steal a Brainrot, trade ad, post trade, mutations, traits, SAB values, W/F/L',
             'maxItemsPerSide' => (int) config('sab-trades.max_items_per_side', 9),
             'jsonLd' => TradeSeo::breadcrumbJsonLd('Create Trade Ad', TradeCanonical::absolute(TradePaths::create())),

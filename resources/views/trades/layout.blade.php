@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ $locale ?? 'en' }}" class="dark">
+<html lang="{{ \App\Services\Seo\SabRenderService::localeHreflang($locale ?? 'en') }}" class="dark">
 <head>
 @include('seo.sab.partials._head')
 <meta name="csrf-token" content="{{ csrf_token() }}">

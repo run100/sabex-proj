@@ -90,7 +90,7 @@
 
 <div class="trades-listing-grid">
   @foreach($listings ?? [] as $listing)
-    @include('trades.partials.card', ['listing' => $listing, 'cardIndex' => $loop->index])
+    @include('trades.partials.card', ['listing' => $listing, 'cardIndex' => $loop->index, 'cardHeadingTag' => 'h3'])
   @endforeach
 </div>
 
