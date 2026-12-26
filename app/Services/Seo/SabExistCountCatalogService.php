@@ -109,7 +109,7 @@ class SabExistCountCatalogService
             $payload,
             JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
         );
-        $encodedGz = gzencode($encoded, 9);
+        $encodedGz = \App\Support\GzipPayload::encode($encoded, 9);
         if (! is_string($encodedGz)) {
             throw new \RuntimeException('Unable to compress exist count catalog.');
         }

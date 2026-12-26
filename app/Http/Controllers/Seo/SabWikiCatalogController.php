@@ -91,7 +91,7 @@ class SabWikiCatalogController extends Controller
             return;
         }
 
-        $compressed = gzencode($raw, 9);
+        $compressed = \App\Support\GzipPayload::encode($raw, 9);
         if (! is_string($compressed)) {
             return;
         }

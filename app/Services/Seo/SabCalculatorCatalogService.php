@@ -682,7 +682,7 @@ class SabCalculatorCatalogService
 
     private function encodeGzip(string $json): string
     {
-        $compressed = gzencode($json, 9);
+        $compressed = \App\Support\GzipPayload::encode($json, 9);
         if (! is_string($compressed)) {
             throw new \RuntimeException('Unable to compress calculator catalog JSON.');
         }
