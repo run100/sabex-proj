@@ -1,5 +1,11 @@
 @extends('seo.sab.layout')
 
+@once
+@push('head')
+<link rel="stylesheet" href="/static/css/sab-lists.css?v={{ filemtime(public_path('static/css/sab-lists.css')) }}" />
+@endpush
+@endonce
+
 @section('content')
 @php
   $changes = collect($changes ?? [])->values();
@@ -8,200 +14,8 @@
   $activeDays = (int) ($days ?? 7);
   $activeDirection = $direction ?? null;
   $activeSort = $sort ?? 'recent';
+  $vcHeroAssigned = false;
 @endphp
-
-<style>
-  .sab-vc-panel {
-    border: 1px solid rgba(255,255,255,.1);
-    border-radius: .875rem;
-    background: rgba(15,23,42,.55);
-    overflow: hidden;
-  }
-  .sab-vc-panel h2 {
-    margin: 0;
-    padding: .85rem 1rem;
-    border-bottom: 1px solid rgba(255,255,255,.08);
-    font-size: .95rem;
-    font-weight: 800;
-    color: #e2e8f0;
-  }
-  .sab-vc-top-row {
-    display: flex;
-    align-items: center;
-    gap: .75rem;
-    padding: .65rem 1rem;
-    border-bottom: 1px solid rgba(255,255,255,.06);
-    text-decoration: none;
-    color: inherit;
-    transition: background .15s ease;
-  }
-  .sab-vc-top-row:last-child { border-bottom: 0; }
-  .sab-vc-top-row:hover { background: rgba(255,255,255,.03); }
-  .sab-vc-top-thumb {
-    width: 48px;
-    height: 48px;
-    border-radius: .5rem;
-    object-fit: cover;
-    background: rgba(30,41,59,.8);
-    flex-shrink: 0;
-  }
-  .sab-vc-top-meta {
-    flex: 1;
-    min-width: 0;
-  }
-  .sab-vc-top-name {
-    font-size: .875rem;
-    font-weight: 700;
-    color: #f1f5f9;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .sab-vc-top-values {
-    font-size: .75rem;
-    color: #94a3b8;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  }
-  .sab-vc-pill {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 4.5rem;
-    padding: .25rem .55rem;
-    border-radius: 9999px;
-    font-size: .72rem;
-    font-weight: 800;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    flex-shrink: 0;
-  }
-  .sab-vc-pill.is-up {
-    background: rgba(34,197,94,.15);
-    color: #4ade80;
-    border: 1px solid rgba(74,222,128,.25);
-  }
-  .sab-vc-pill.is-down {
-    background: rgba(244,63,94,.12);
-    color: #fb7185;
-    border: 1px solid rgba(251,113,133,.25);
-  }
-  .sab-vc-seg {
-    display: inline-flex;
-    border: 1px solid rgba(148,163,184,.28);
-    border-radius: .5rem;
-    background: rgba(15,23,42,.72);
-    overflow: hidden;
-  }
-  .sab-vc-seg button {
-    display: inline-flex;
-    align-items: center;
-    padding: .42rem .75rem;
-    color: #94a3b8;
-    font-size: .78rem;
-    font-weight: 700;
-    text-decoration: none;
-    border: 0;
-    border-right: 1px solid rgba(148,163,184,.2);
-    background: transparent;
-    cursor: pointer;
-  }
-  .sab-vc-seg button:last-child { border-right: 0; }
-  .sab-vc-seg button.is-active {
-    background: rgba(8,145,178,.22);
-    color: #67e8f9;
-  }
-  .sab-vc-search {
-    width: 100%;
-    max-width: 28rem;
-    border: 1px solid rgba(148,163,184,.28);
-    border-radius: .5rem;
-    background: rgba(15,23,42,.72);
-    padding: .55rem .85rem;
-    color: #e2e8f0;
-    font-size: .875rem;
-  }
-  .sab-vc-search::placeholder { color: #64748b; }
-  .sab-vc-search:focus {
-    outline: none;
-    border-color: rgba(34,211,238,.55);
-    box-shadow: 0 0 0 2px rgba(34,211,238,.12);
-  }
-  .sab-vc-card {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    padding: .85rem 1rem;
-    border: 1px solid rgba(255,255,255,.08);
-    border-radius: .875rem;
-    background: rgba(15,23,42,.55);
-    text-decoration: none;
-    color: inherit;
-    transition: border-color .15s ease, background .15s ease;
-  }
-  .sab-vc-card:hover {
-    border-color: rgba(34,211,238,.35);
-    background: rgba(15,23,42,.72);
-  }
-  .sab-vc-card-thumb {
-    width: 64px;
-    height: 64px;
-    border-radius: .625rem;
-    object-fit: cover;
-    background: rgba(30,41,59,.8);
-    flex-shrink: 0;
-  }
-  .sab-vc-card-body {
-    flex: 1;
-    min-width: 0;
-  }
-  .sab-vc-card-name {
-    font-size: .95rem;
-    font-weight: 700;
-    color: #f1f5f9;
-    margin-bottom: .2rem;
-  }
-  .sab-vc-card-line {
-    font-size: .78rem;
-    color: #94a3b8;
-    line-height: 1.45;
-  }
-  .sab-vc-card-line .was {
-    text-decoration: line-through;
-    color: #64748b;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  }
-  .sab-vc-card-line .now {
-    color: #e2e8f0;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-weight: 600;
-  }
-  .sab-vc-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 5.5rem;
-    padding: .45rem .75rem;
-    border-radius: .625rem;
-    font-size: .95rem;
-    font-weight: 800;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    flex-shrink: 0;
-  }
-  .sab-vc-badge.is-up {
-    background: rgba(34,197,94,.14);
-    color: #4ade80;
-    border: 1px solid rgba(74,222,128,.28);
-  }
-  .sab-vc-badge.is-down {
-    background: rgba(244,63,94,.12);
-    color: #fb7185;
-    border: 1px solid rgba(251,113,133,.28);
-  }
-  .sab-vc-badge.is-flat {
-    background: rgba(148,163,184,.12);
-    color: #cbd5e1;
-    border: 1px solid rgba(148,163,184,.22);
-  }
-</style>
 
 <header class="-mx-4 px-4 py-5 border-b border-white/10">
   <h1 class="text-xl md:text-2xl font-bold tracking-tight text-slate-100">
@@ -224,7 +38,7 @@
       @endphp
       <a href="{{ $change['productUrl'] ?? '#' }}" class="sab-vc-top-row">
         @if(!empty($change['imageSrc']))
-          <img src="{{ $change['imageSrc'] }}" alt="" class="sab-vc-top-thumb" loading="lazy" width="48" height="48">
+          <img src="{{ $change['imageSrc'] }}" alt="" class="sab-vc-top-thumb" width="48" height="48"@if(!$vcHeroAssigned) fetchpriority="high"@php $vcHeroAssigned = true; @endphp@endif decoding="async">
         @else
           <span class="sab-vc-top-thumb" aria-hidden="true"></span>
         @endif
@@ -250,7 +64,7 @@
       @endphp
       <a href="{{ $change['productUrl'] ?? '#' }}" class="sab-vc-top-row">
         @if(!empty($change['imageSrc']))
-          <img src="{{ $change['imageSrc'] }}" alt="" class="sab-vc-top-thumb" loading="lazy" width="48" height="48">
+          <img src="{{ $change['imageSrc'] }}" alt="" class="sab-vc-top-thumb" width="48" height="48"@if(!$vcHeroAssigned) fetchpriority="high"@php $vcHeroAssigned = true; @endphp@endif decoding="async">
         @else
           <span class="sab-vc-top-thumb" aria-hidden="true"></span>
         @endif
@@ -318,7 +132,7 @@
       data-search="{{ $searchBlob }}"
     >
       @if(!empty($change['imageSrc']))
-        <img src="{{ $change['imageSrc'] }}" alt="" class="sab-vc-card-thumb" loading="lazy" width="64" height="64">
+        <img src="{{ $change['imageSrc'] }}" alt="" class="sab-vc-card-thumb"@if(!$vcHeroAssigned) fetchpriority="high"@php $vcHeroAssigned = true; @endphp@else loading="lazy"@endif decoding="async" width="64" height="64">
       @else
         <span class="sab-vc-card-thumb" aria-hidden="true"></span>
       @endif
@@ -407,16 +221,17 @@
 
     const resolveView = () => payload.views?.[state.days]?.[directionKey()]?.[state.sort] ?? null;
 
-    const renderTopRows = (rows, emptyText) => {
+    const renderTopRows = (rows, emptyText, isFirstPanel = false) => {
       const items = (rows || []).slice(0, 5);
       if (!items.length) {
         return `<p class="text-slate-500 text-sm py-4 px-4">${esc(emptyText)}</p>`;
       }
-      return items.map((change) => {
+      return items.map((change, idx) => {
         const delta = Number(change.delta ?? 0);
         const pillClass = delta >= 0 ? 'is-up' : 'is-down';
+        const prioAttr = (isFirstPanel && idx === 0) ? ' fetchpriority="high"' : '';
         const thumb = change.imageSrc
-          ? `<img src="${esc(change.imageSrc)}" alt="" class="sab-vc-top-thumb" loading="lazy" width="48" height="48">`
+          ? `<img src="${esc(change.imageSrc)}" alt="" class="sab-vc-top-thumb"${prioAttr} decoding="async" width="48" height="48">`
           : '<span class="sab-vc-top-thumb" aria-hidden="true"></span>';
         return `<a href="${esc(change.productUrl || '#')}" class="sab-vc-top-row">${thumb}<span class="sab-vc-top-meta"><span class="sab-vc-top-name">${esc(change.itemName || '—')}</span><span class="sab-vc-top-values">${esc(change.before || '—')} → ${esc(change.after || '—')}</span></span><span class="sab-vc-pill ${pillClass}">${esc(change.deltaPctLabel || '—')}</span></a>`;
       }).join('');
@@ -427,7 +242,7 @@
       const badgeClass = delta > 0 ? 'is-up' : (delta < 0 ? 'is-down' : 'is-flat');
       const searchBlob = normalize(`${change.itemName || ''} ${change.itemSlug || ''}`);
       const thumb = change.imageSrc
-        ? `<img src="${esc(change.imageSrc)}" alt="" class="sab-vc-card-thumb" loading="lazy" width="64" height="64">`
+        ? `<img src="${esc(change.imageSrc)}" alt="" class="sab-vc-card-thumb" loading="lazy" decoding="async" width="64" height="64">`
         : '<span class="sab-vc-card-thumb" aria-hidden="true"></span>';
       return `<a href="${esc(change.productUrl || '#')}" class="sab-vc-card" data-change-card data-search="${esc(searchBlob)}">${thumb}<span class="sab-vc-card-body"><span class="sab-vc-card-name">${esc(change.itemName || '—')}</span><span class="sab-vc-card-line">Value: <span class="was">${esc(change.before || '—')}</span> → <span class="now">${esc(change.after || '—')}</span></span><span class="sab-vc-card-line">Demand: ${esc(change.demandLabel || '—')} · ${esc(change.observedAgo || '—')}</span></span><span class="sab-vc-badge ${badgeClass}">${esc(change.deltaPctLabel || '—')}</span></a>`;
     };
@@ -486,7 +301,7 @@
       if (!view) return;
 
       if (topGainersEl) {
-        topGainersEl.innerHTML = renderTopRows(view.topGainers, 'No gainers in this window yet.');
+        topGainersEl.innerHTML = renderTopRows(view.topGainers, 'No gainers in this window yet.', true);
       }
       if (topLosersEl) {
         topLosersEl.innerHTML = renderTopRows(view.topLosers, 'No losers in this window yet.');

@@ -23,13 +23,15 @@ class ProfileController extends Controller
         abort_unless(TradeProfileAccess::canAccessProfile($profile), 404);
 
         $active = TradeListing::query()
-            ->with(['owner', 'items.traits'])
+            ->with(['items.traits'])
             ->where('owner_user_id', $profile->id)
             ->where('status', TradeListing::STATUS_OPEN)
-            ->whereHas('owner', fn ($q) => TradeProfileAccess::constrainPublicIdentity($q))
             ->orderByDesc('id')
             ->limit(20)
             ->get();
+        foreach ($active as $listing) {
+            $listing->setRelation('owner', $profile);
+        }
         $completed = TradeListing::query()
             ->with(['owner', 'counterparty', 'items.traits'])
             ->where('status', TradeListing::STATUS_COMPLETED)
@@ -46,7 +48,8 @@ class ProfileController extends Controller
             ->get();
 
         $name = $profile->display_name ?: $profile->username;
-        $indexable = TradeIndexEligibility::isEligible($profile);
+        $userStats = $stats->forUser($profile);
+        $indexable = TradeIndexEligibility::isEligibleFromStats($profile, $userStats, $active->count());
 
         return view('trades.profile', $this->page([
             'seoTitle' => $name.' Steal a Brainrot Trades & Trade History | SABExistCount',
@@ -55,7 +58,7 @@ class ProfileController extends Controller
             'jsonLd' => TradeSeo::breadcrumbJsonLd($name, TradeCanonical::absolute($profile->profilePath())),
             'robots' => $indexable ? 'index,follow' : 'noindex,follow',
             'profile' => $profile,
-            'stats' => $stats->forUser($profile),
+            'stats' => $userStats,
             'activeListings' => $active,
             'completedListings' => $completed,
         ]));

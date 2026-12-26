@@ -31,6 +31,23 @@
       </div>
     </div>
 
+    @php
+      $wikiCatalogData = array_key_exists('wikiCatalogData', get_defined_vars())
+        ? $wikiCatalogData
+        : \App\Services\Seo\SabWikiCatalogService::read();
+      $wikiCatalogAvailable = $wikiCatalogData !== null;
+      $wikiInitialLimit = count($wikiGroups ?? []) > 1 ? 6 : 50;
+      $wikiInitialShown = 0;
+      foreach (($wikiGroups ?? []) as $wikiGroupMeta) {
+        $wikiGroupRowCount = isset($wikiGroupMeta['rows'])
+          ? (is_array($wikiGroupMeta['rows']) ? count($wikiGroupMeta['rows']) : $wikiGroupMeta['rows']->count())
+          : (int) ($wikiGroupMeta['count'] ?? 0);
+        $wikiInitialShown += $wikiCatalogAvailable ? min($wikiGroupRowCount, $wikiInitialLimit) : $wikiGroupRowCount;
+      }
+      $wikiResultLabel = ($wikiCatalogAvailable && $wikiInitialShown < (int) $wikiPageTotal)
+        ? 'Showing '.number_format($wikiInitialShown).' of '.number_format((int) $wikiPageTotal).' Brainrots'
+        : number_format((int) $wikiPageTotal).' '.(((int) $wikiPageTotal) === 1 ? 'Brainrot' : 'Brainrots').' shown';
+    @endphp
     <div class="sab-wiki-controls" data-wiki-controls>
       <label>
         <span class="sr-only">Search Brainrots</span>
@@ -46,10 +63,10 @@
           <option value="exist-asc">Exist Count: lowest first</option>
         </select>
       </label>
-      <div class="sab-wiki-result" aria-live="polite" data-wiki-result>{{ number_format($wikiPageTotal) }} Brainrots shown</div>
+      <div class="sab-wiki-result" aria-live="polite" data-wiki-result>{{ $wikiResultLabel }}</div>
     </div>
 
-    @include('seo.sab.partials._wiki-table')
+    @include('seo.sab.partials._wiki-table', ['wikiCatalogData' => $wikiCatalogData])
   </section>
 
   <section class="sab-wiki-panel" id="faq">

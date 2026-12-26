@@ -274,15 +274,16 @@ class SeoCacheAndNavTest extends TestCase
         $this->assertStringContainsString('>Login</a>', $headerFn[0]);
         $this->assertStringNotContainsString('Last seen', $headerFn[0]);
         $headerView = (string) file_get_contents(resource_path('views/seo/sab/partials/_header.blade.php'));
-        $this->assertStringContainsString('.sab-account-nav__menu', $headerView);
-        $this->assertStringContainsString('.sab-nav-auth__loading', $headerView);
+        $chromeCss = (string) file_get_contents(public_path('static/css/sab-chrome.css'));
+        $this->assertStringContainsString('.sab-account-nav__menu', $chromeCss);
+        $this->assertStringContainsString('.sab-nav-auth__loading', $chromeCss);
         $this->assertStringContainsString('data-nav-auth-loading', $headerView);
-        $this->assertStringContainsString('sab-nav-auth-spin', $headerView);
-        $this->assertStringContainsString('.sab-nav-auth__quick-link', $headerView);
-        $this->assertStringContainsString('.sab-nav-auth__quick-link--calculator svg', $headerView);
-        $this->assertStringContainsString('.sab-nav-auth__link.is-active', $headerView);
-        $this->assertStringContainsString('color: #67e8f9;', $headerView);
-        $this->assertStringContainsString('#fb7185', $headerView);
+        $this->assertStringContainsString('sab-nav-auth-spin', $chromeCss);
+        $this->assertStringContainsString('.sab-nav-auth__quick-link', $chromeCss);
+        $this->assertStringContainsString('.sab-nav-auth__quick-link--calculator svg', $chromeCss);
+        $this->assertStringContainsString('.sab-nav-auth__link.is-active', $chromeCss);
+        $this->assertStringContainsString('color: #67e8f9;', $chromeCss);
+        $this->assertStringContainsString('#fb7185', $chromeCss);
         $this->assertSame(1, preg_match('/function renderDrawer[\s\S]+function renderBar/', $navJs, $drawerFn));
         $this->assertStringNotContainsString("'Account'", $drawerFn[0]);
     }
@@ -386,10 +387,10 @@ class SeoCacheAndNavTest extends TestCase
         $this->assertStringNotContainsString('Create a Trade', $html);
         $this->assertStringNotContainsString('View Trades', $html);
         $this->assertStringNotContainsString('sab-calc-trade-pills', $html);
-        $this->assertStringContainsString('pa-NUDSkavkE3bg6gznQg0cC.js', $html);
+        $this->assertStringNotContainsString('pa-NUDSkavkE3bg6gznQg0cC.js', $html);
     }
 
-    public function test_public_layouts_include_plausible(): void
+    public function test_public_layouts_omit_plausible(): void
     {
         $script = 'pa-NUDSkavkE3bg6gznQg0cC.js';
         $shared = [
@@ -424,11 +425,10 @@ class SeoCacheAndNavTest extends TestCase
             'cssHref' => '/static/css/sabcalculator.css',
         ])->render();
 
-        $this->assertStringContainsString($script, $main);
-        $this->assertStringContainsString('https://plausible.io', $main);
-        $this->assertStringContainsString($script, $calculator);
-        $this->assertSame(1, substr_count($main, $script));
-        $this->assertSame(1, substr_count($calculator, $script));
+        $this->assertStringNotContainsString($script, $main);
+        $this->assertStringNotContainsString('https://plausible.io', $main);
+        $this->assertStringNotContainsString($script, $calculator);
+        $this->assertStringNotContainsString('https://plausible.io', $calculator);
     }
 
     private function assertPublicSeoCdn($response): void

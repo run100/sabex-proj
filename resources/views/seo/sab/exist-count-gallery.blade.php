@@ -1,62 +1,12 @@
 @extends('seo.sab.layout')
 
-@section('content')
-<style>
-  .gallery-filter.is-active {
-    border-color: rgb(34, 211, 238);
-    background: rgba(8, 145, 178, 0.18);
-    color: rgb(165, 243, 252);
-  }
-  .gallery-filter-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    margin-top: 1.25rem;
-    margin-bottom: 1.25rem;
-  }
-  .gallery-filter {
-    line-height: 1.35;
-    white-space: normal;
-  }
-  .gallery-filter span {
-    display: inline-block;
-    margin-left: 0.35rem;
-  }
-  .gallery-lightbox {
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
-    background: rgba(2, 6, 23, 0.94);
-    padding: 1rem;
-  }
-  .gallery-lightbox[hidden] {
-    display: none;
-  }
-  .gallery-lightbox-inner {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    max-width: 72rem;
-    margin: 0 auto;
-  }
-  .gallery-lightbox-media {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 0.5rem;
-    background: rgb(15, 23, 42);
-  }
-  .gallery-lightbox-media img {
-    max-width: 100%;
-    max-height: 100%;
-    object-fit: contain;
-    padding: 0.75rem;
-  }
-</style>
+@once
+@push('head')
+<link rel="stylesheet" href="/static/css/sab-lists.css?v={{ filemtime(public_path('static/css/sab-lists.css')) }}" />
+@endpush
+@endonce
 
+@section('content')
 <header class="-mx-4 px-4 py-5 border-b border-white/10">
   <h1 class="text-xl md:text-2xl font-bold tracking-tight text-slate-100">
     {{ $t['exist_count_gallery_h1'] }}
@@ -82,29 +32,46 @@
     </div>
 
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6" data-gallery-grid>
+      @php $galleryHeroAssigned = false; @endphp
       @foreach($galleryItems as $item)
         @php
-          $imgSrc = $item['local_image_url'] ? ('/' . ltrim($item['local_image_url'], '/')) : '';
-          $remoteSrc = $item['remote_image_url'] ?? '';
+          $localSrc = !empty($item['local_image_url']) ? ('/' . ltrim((string) $item['local_image_url'], '/')) : '';
+          $remoteSrc = (string) ($item['remote_image_url'] ?? '');
+          $baseSrc = (string) ($item['src'] ?? ($localSrc !== '' ? $localSrc : $remoteSrc));
+          $fullSrc = (string) ($item['fullSrc'] ?? ($baseSrc !== '' ? $baseSrc : $remoteSrc));
+          $thumbSrc = (string) ($item['thumbSrc'] ?? '');
+          if ($thumbSrc === '' && $baseSrc !== '') {
+            $thumbSrc = class_exists(\App\Services\Seo\SabOptimizedImageService::class)
+              ? (string) (\App\Services\Seo\SabOptimizedImageService::resolve($baseSrc, 'gallery240') ?? $baseSrc)
+              : $baseSrc;
+          }
+          $imgW = (int) ($item['width'] ?? ($item['thumbDimensions']['width'] ?? 0));
+          $imgH = (int) ($item['height'] ?? ($item['thumbDimensions']['height'] ?? 0));
+          if (($imgW <= 0 || $imgH <= 0) && $thumbSrc !== '' && class_exists(\App\Services\Seo\SabOptimizedImageService::class)) {
+            $dims = \App\Services\Seo\SabOptimizedImageService::dimensions($thumbSrc);
+            if (is_array($dims)) {
+              $imgW = (int) ($dims['width'] ?? 0);
+              $imgH = (int) ($dims['height'] ?? 0);
+            }
+          }
+          if ($imgW <= 0 || $imgH <= 0) {
+            $imgW = 240;
+            $imgH = 462;
+          }
+          $isHeroImg = $thumbSrc !== '' && ($loop->first || !$galleryHeroAssigned);
+          if ($isHeroImg) {
+            $galleryHeroAssigned = true;
+          }
         @endphp
         <article class="gallery-card rounded-lg border border-white/10 bg-slate-900/80 p-2" data-rarity="{{ $item['rarity_key'] }}">
-          @if($imgSrc)
+          @if($thumbSrc !== '')
             <button type="button"
                     class="block aspect-square w-full overflow-hidden rounded-md border border-white/10 bg-slate-800"
                     data-gallery-open
                     data-name="{{ $item['name'] }}"
                     data-rarity="{{ $item['rarity'] }}"
-                    data-src="{{ $imgSrc }}">
-              <img src="{{ $imgSrc }}" alt="{{ $item['name'] }}" class="h-full w-full object-contain" loading="lazy" />
-            </button>
-          @elseif($remoteSrc)
-            <button type="button"
-                    class="block aspect-square w-full overflow-hidden rounded-md border border-white/10 bg-slate-800"
-                    data-gallery-open
-                    data-name="{{ $item['name'] }}"
-                    data-rarity="{{ $item['rarity'] }}"
-                    data-src="{{ $remoteSrc }}">
-              <img src="{{ $remoteSrc }}" alt="{{ $item['name'] }}" class="h-full w-full object-contain" loading="lazy" />
+                    data-src="{{ $fullSrc }}">
+              <img src="{{ $thumbSrc }}" alt="{{ $item['name'] }}" width="{{ $imgW }}" height="{{ $imgH }}" class="h-full w-full object-contain"@if($isHeroImg) fetchpriority="high"@elseif($loop->index >= 12) loading="lazy"@endif decoding="async" />
             </button>
           @else
             <div class="flex aspect-square w-full items-center justify-center rounded-md border border-white/10 bg-slate-800 px-2 text-center text-xs text-slate-500">
@@ -159,7 +126,7 @@
       </button>
     </div>
     <div class="gallery-lightbox-media">
-      <img src="" alt="" data-gallery-lightbox-image />
+      <img alt="" width="975" height="1878" decoding="async" hidden data-gallery-lightbox-image />
     </div>
   </div>
 </div>
@@ -193,7 +160,13 @@
         var src = button.getAttribute('data-src') || '';
         var name = button.getAttribute('data-name') || '';
         var rarity = button.getAttribute('data-rarity') || '';
-        lightboxImage.setAttribute('src', src);
+        if (src) {
+          lightboxImage.setAttribute('src', src);
+          lightboxImage.hidden = false;
+        } else {
+          lightboxImage.removeAttribute('src');
+          lightboxImage.hidden = true;
+        }
         lightboxImage.setAttribute('alt', name);
         if (lightboxTitle) lightboxTitle.textContent = name;
         if (lightboxRarity) lightboxRarity.textContent = rarity;
@@ -205,7 +178,9 @@
     function closeLightbox() {
       if (!lightbox || !lightboxImage) return;
       lightbox.hidden = true;
-      lightboxImage.setAttribute('src', '');
+      lightboxImage.hidden = true;
+      lightboxImage.removeAttribute('src');
+      lightboxImage.setAttribute('alt', '');
       document.body.style.overflow = '';
     }
 

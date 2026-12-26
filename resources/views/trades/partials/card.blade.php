@@ -1,4 +1,8 @@
 @php
+  $resolvedCardIndex = isset($cardIndex) && is_numeric($cardIndex)
+    ? (int) $cardIndex
+    : (isset($loop) && is_object($loop) && isset($loop->index) ? (int) $loop->index : null);
+  $eagerCardImages = $resolvedCardIndex !== null && $resolvedCardIndex < 2;
   $listing = $listing ?? null;
   $status = (string) ($listing?->status ?? '');
   $statusTone = match ($status) {
@@ -19,6 +23,12 @@
     'expired' => 'Expired',
     'hidden' => 'Hidden',
     default => 'Waiting for trade',
+  };
+  $statusSymbol = match ($statusTone) {
+    'pending', 'confirm' => 'trades-icon-status-pending',
+    'completed' => 'trades-icon-status-completed',
+    'danger', 'expired' => 'trades-icon-status-danger',
+    default => 'trades-icon-offer',
   };
   $wfl = \App\Support\TradePresenter::wflLabel($listing?->result_snapshot);
   $offering = $listing?->items?->where('side', 'offering')->sortBy('slot_no')->values() ?? collect();
@@ -41,22 +51,14 @@
 <article class="trades-card-board">
   <div class="trades-card-board__head">
     <div class="trades-card-board__who">
-      @include('trades.partials.avatar', ['url' => $listing?->owner?->avatar_url, 'size' => 28])
+      @include('trades.partials.avatar', ['url' => $listing?->owner?->avatar_url, 'size' => 28, 'cardIndex' => $resolvedCardIndex])
       @if(\App\Support\TradeProfileAccess::canAccessProfile($listing?->owner))
         <a href="{{ $listing->owner->profilePath() }}" class="trades-card-board__name">{{ $listing->owner->display_name ?: $listing->owner->username }}</a>
       @else
         <span class="trades-card-board__name">{{ $listing?->owner?->display_name ?: $listing?->owner?->username ?: 'Trader' }}</span>
       @endif
       <span class="trades-card-board__status trades-card-board__status--{{ $statusTone }}">
-        @if($statusTone === 'pending' || $statusTone === 'confirm')
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l2.5 1.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
-        @elseif($statusTone === 'completed')
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="m8 12.5 2.5 2.5L16 9"/></svg>
-        @elseif($statusTone === 'danger' || $statusTone === 'expired')
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M15 9 9 15M9 9l6 6"/></svg>
-        @else
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 8h11l-3-3M17 16H6l3 3"/></svg>
-        @endif
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#{{ $statusSymbol }}"/></svg>
         {{ $statusLabel }}
       </span>
       @if($wfl !== '')
@@ -75,7 +77,7 @@
     @foreach($sides as $index => $side)
       @if($index === 1)
         <div class="trades-card-board__arrow" aria-hidden="true">
-          <img src="/static/img/trades-transfer.png" alt="" aria-hidden="true">
+          <img src="/static/img/trades-transfer.png" alt="" width="24" height="24"@if(! $eagerCardImages) loading="lazy"@endif decoding="async" aria-hidden="true">
         </div>
       @endif
       @php
@@ -85,22 +87,18 @@
       <section class="trades-card-board__panel trades-card-board__panel--{{ $side['icon'] }}">
         <header class="trades-card-board__panel-head">
           <h3>
-            @if($side['icon'] === 'offer')
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 8h11l-3-3M17 16H6l3 3"/></svg>
-            @else
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 20s-7-4.4-7-10a4.2 4.2 0 0 1 7-3 4.2 4.2 0 0 1 7 3c0 5.6-7 10-7 10Z"/></svg>
-            @endif
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#trades-icon-{{ $side['icon'] }}"/></svg>
             {{ \App\Support\TradeSeo::cardSideTitle($side['label'], $side['items']) }}
           </h3>
         </header>
         <div class="trades-card-board__stats">
           <span class="trades-card-board__stat trades-card-board__stat--value">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4M7 8 4 12l3 4M17 8l3 4-3 4"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#trades-icon-value"/></svg>
             <em>Value</em>
             <strong>{{ \App\Support\TradePresenter::compactValue($side['value']) }}</strong>
           </span>
           <span class="trades-card-board__stat trades-card-board__stat--demand trades-card-board__stat--{{ $demandTone }}">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 17 10 11l4 4 6-8"/><path stroke-linecap="round" d="M14 7h6v6"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#trades-icon-demand"/></svg>
             <em>Demand</em>
             <strong>{{ $demandLabel }}</strong>
           </span>
@@ -115,14 +113,18 @@
                   ->map(fn ($name) => trim((string) $name))
                   ->filter()
                   ->values();
+              $rawImgUrl = (string) ($item->image_url_snapshot ?? '');
+              $imgUrl = $rawImgUrl !== '' && class_exists(\App\Services\Seo\SabOptimizedImageService::class)
+                  ? (\App\Services\Seo\SabOptimizedImageService::resolve($rawImgUrl, 'card256') ?? $rawImgUrl)
+                  : $rawImgUrl;
             @endphp
             <button type="button" class="trades-item-slot trades-item-slot--filled" data-item-tip>
               <span class="trades-item-slot__art">
                 @if($mutation !== '')
                   <span class="trades-item-slot__mut">{{ mb_substr($mutation, 0, 1) }}</span>
                 @endif
-                @if($item->image_url_snapshot)
-                  <img src="{{ $item->image_url_snapshot }}" alt="{{ $itemName }}">
+                @if($imgUrl !== '')
+                  <img src="{{ $imgUrl }}" alt="{{ $itemName }}" width="64" height="64"@if(! $eagerCardImages) loading="lazy"@endif decoding="async">
                 @else
                   <span class="trades-item-slot__name">{{ $itemName }}</span>
                 @endif
@@ -139,7 +141,7 @@
               </span>
               <span class="trades-item-tip" hidden>
                 <strong>{{ $itemName }}</strong>
-                @if($mutation !== '')
+                @if($mutation !== '' && $mutation !== 'Default')
                   <span>Mutation: <em>{{ $mutation }}</em></span>
                 @endif
                 @if($traitNames->isNotEmpty())

@@ -265,6 +265,7 @@ class SabRotCalculatorSyncService
         $counts['catalog_chunks'] = $catalog['chunks'];
         $counts['catalog_value_list_rows'] = $catalog['value_list_rows'];
         $counts['catalog_bytes'] = $catalog['bytes'];
+        SabValueChangesService::forgetCache($game->id);
 
         return $counts;
     }
@@ -447,6 +448,8 @@ class SabRotCalculatorSyncService
                 $this->reportBackfillProgress('Processing '.$processed.'/'.$total);
             }
         }
+
+        SabValueChangesService::forgetCache();
 
         return [
             'written' => $written,
@@ -715,6 +718,11 @@ class SabRotCalculatorSyncService
         }
     }
 
+    public function storeCalculatorImage(string $type, string $slug, ?string $url): ?string
+    {
+        return $this->ensureCalculatorImage($type, $slug, $url);
+    }
+
     private function ensureCalculatorImage(string $type, string $slug, mixed $url): ?string
     {
         $existing = $this->existingCalculatorImage($type, $slug, $url);
@@ -775,6 +783,8 @@ class SabRotCalculatorSyncService
 
             return null;
         }
+
+        SabOptimizedImageService::optimizeSyncedCalculatorImage($absolute, $type, $slug);
 
         $this->imagesDownloaded++;
 

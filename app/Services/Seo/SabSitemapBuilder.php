@@ -12,44 +12,109 @@ use App\Support\TradePaths;
 use App\Support\TradeProfileAccess;
 use App\Support\TradeSchema;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 class SabSitemapBuilder
 {
     public const SHARD_SIZE = 50000;
 
+    private const CACHE_KEY_PREFIX = 'sab:sitemap:v1:';
+
+    private const CACHE_KEYS_INDEX = 'sab:sitemap:v1:keys';
+
     public function __construct(
         private readonly SabRenderService $render,
     ) {}
 
+    public static function forgetCache(): void
+    {
+        $keys = Cache::get(self::CACHE_KEYS_INDEX, []);
+        if (is_array($keys)) {
+            foreach ($keys as $key) {
+                if (is_string($key) && $key !== '') {
+                    Cache::forget($key);
+                }
+            }
+        }
+        Cache::forget(self::CACHE_KEYS_INDEX);
+    }
+
     public function indexXml(): string
     {
         $origin = rtrim($this->render->publicWwwOrigin(), '/');
-        $locs = [$origin.'/sitemaps/main.xml'];
-        $tradingShards = $this->tradingShardCount();
-        for ($i = 1; $i <= $tradingShards; $i++) {
-            $locs[] = $origin.'/sitemaps/trading-'.$i.'.xml';
-        }
-        $profileShards = $this->profileShardCount();
-        for ($i = 1; $i <= $profileShards; $i++) {
-            $locs[] = $origin.'/sitemaps/profiles-'.$i.'.xml';
-        }
 
-        return $this->indexDocument($locs);
+        return $this->rememberXml(
+            self::CACHE_KEY_PREFIX.sha1($origin.':index'),
+            function () use ($origin): string {
+                $locs = [$origin.'/sitemaps/main.xml'];
+                $tradingShards = $this->tradingShardCount();
+                for ($i = 1; $i <= $tradingShards; $i++) {
+                    $locs[] = $origin.'/sitemaps/trading-'.$i.'.xml';
+                }
+                $profileShards = $this->profileShardCount();
+                for ($i = 1; $i <= $profileShards; $i++) {
+                    $locs[] = $origin.'/sitemaps/profiles-'.$i.'.xml';
+                }
+
+                return $this->indexDocument($locs);
+            },
+        );
     }
 
     public function shardXml(string $name): string
     {
-        if ($name === 'main') {
-            return $this->urlset($this->mainUrls());
-        }
-        if (preg_match('/^trading-([1-9][0-9]*)$/', $name, $m)) {
-            return $this->urlset($this->tradingUrls((int) $m[1]));
-        }
-        if (preg_match('/^profiles-([1-9][0-9]*)$/', $name, $m)) {
-            return $this->urlset($this->profileUrls((int) $m[1]));
+        if ($name !== 'main'
+            && ! preg_match('/^trading-([1-9][0-9]*)$/', $name)
+            && ! preg_match('/^profiles-([1-9][0-9]*)$/', $name)) {
+            abort(404);
         }
 
-        abort(404);
+        $origin = rtrim($this->render->publicWwwOrigin(), '/');
+
+        return $this->rememberXml(
+            self::CACHE_KEY_PREFIX.sha1($origin.':shard:'.$name),
+            function () use ($name): string {
+                if ($name === 'main') {
+                    return $this->urlset($this->mainUrls());
+                }
+                if (preg_match('/^trading-([1-9][0-9]*)$/', $name, $m)) {
+                    return $this->urlset($this->tradingUrls((int) $m[1]));
+                }
+                if (preg_match('/^profiles-([1-9][0-9]*)$/', $name, $m)) {
+                    return $this->urlset($this->profileUrls((int) $m[1]));
+                }
+
+                abort(404);
+            },
+        );
+    }
+
+    /**
+     * @param  callable(): string  $builder
+     */
+    private function rememberXml(string $cacheKey, callable $builder): string
+    {
+        $ttl = (int) config('sab.sitemap_cache_ttl', 600);
+        if ($ttl <= 0) {
+            return $builder();
+        }
+
+        $cached = Cache::get($cacheKey);
+        if (is_string($cached)) {
+            return $cached;
+        }
+
+        $xml = $builder();
+        Cache::put($cacheKey, $xml, $ttl);
+
+        $keys = Cache::get(self::CACHE_KEYS_INDEX, []);
+        $keys = is_array($keys) ? $keys : [];
+        if (! in_array($cacheKey, $keys, true)) {
+            $keys[] = $cacheKey;
+            Cache::put(self::CACHE_KEYS_INDEX, $keys, max($ttl, 86400));
+        }
+
+        return $xml;
     }
 
     /**
@@ -234,8 +299,7 @@ class SabSitemapBuilder
             ->limit(self::SHARD_SIZE)
             ->get();
 
-        return $users
-            ->filter(fn (TradeUser $user) => TradeIndexEligibility::isEligible($user))
+        return TradeIndexEligibility::filterEligible($users)
             ->map(fn (TradeUser $user): array => [
                 'loc' => $origin.$user->profilePath(),
                 'priority' => '0.5',

@@ -21,6 +21,11 @@ class SabExistCountCatalogService
 
     private const STORAGE_PATH = 'app/seo/sab-exist-count-list.json';
 
+    private static ?string $readCacheKey = null;
+
+    /** @var array{generated_at: string, url: string, rows: list<array<string, mixed>>, home: array<string, mixed>}|null */
+    private static ?array $readCacheValue = null;
+
     public static function path(): string
     {
         if (app()->environment('testing')) {
@@ -42,7 +47,19 @@ class SabExistCountCatalogService
     {
         $path = self::path();
         if (! is_file($path) || ! is_readable($path)) {
+            self::$readCacheKey = null;
+            self::$readCacheValue = null;
+
             return null;
+        }
+
+        $useStaticCache = ! app()->runningUnitTests();
+        $cacheKey = null;
+        if ($useStaticCache) {
+            $cacheKey = $path.'|'.@filemtime($path).'|'.@filesize($path);
+            if (self::$readCacheKey === $cacheKey && self::$readCacheValue !== null) {
+                return self::$readCacheValue;
+            }
         }
 
         $data = json_decode((string) File::get($path), true);
@@ -50,15 +67,25 @@ class SabExistCountCatalogService
             || ! is_string($data['generated_at'] ?? null)
             || ! is_array($data['rows'] ?? null)
             || ! is_array($data['home'] ?? null)) {
+            self::$readCacheKey = null;
+            self::$readCacheValue = null;
+
             return null;
         }
 
-        return [
+        $result = [
             'generated_at' => $data['generated_at'],
             'url' => self::publicUrl(),
             'rows' => array_values($data['rows']),
             'home' => $data['home'],
         ];
+
+        if ($useStaticCache && $cacheKey !== null) {
+            self::$readCacheKey = $cacheKey;
+            self::$readCacheValue = $result;
+        }
+
+        return $result;
     }
 
     /**
@@ -78,25 +105,43 @@ class SabExistCountCatalogService
             'rows' => $data['rows'],
             'home' => $data['home'],
         ];
+        $encoded = json_encode(
+            $payload,
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
+        );
+        $encodedGz = gzencode($encoded, 9);
+        if (! is_string($encodedGz)) {
+            throw new \RuntimeException('Unable to compress exist count catalog.');
+        }
+
         $path = self::path();
+        $gzPath = $path.'.gz';
         File::ensureDirectoryExists(dirname($path));
         $temporaryPath = $path.'.tmp-'.Str::uuid();
+        $temporaryGzPath = $gzPath.'.tmp-'.Str::uuid();
 
         try {
-            File::put($temporaryPath, json_encode(
-                $payload,
-                JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
-            ));
+            File::put($temporaryPath, $encoded);
+            File::put($temporaryGzPath, $encodedGz);
             if (! @rename($temporaryPath, $path)) {
                 throw new \RuntimeException('Unable to publish exist count catalog.');
+            }
+            if (! @rename($temporaryGzPath, $gzPath)) {
+                throw new \RuntimeException('Unable to publish compressed exist count catalog.');
             }
         } catch (\Throwable $e) {
             if (is_file($temporaryPath)) {
                 File::delete($temporaryPath);
             }
+            if (is_file($temporaryGzPath)) {
+                File::delete($temporaryGzPath);
+            }
 
             throw $e;
         }
+
+        self::$readCacheKey = null;
+        self::$readCacheValue = null;
 
         $this->progress($onProgress, 'Exist count catalog published: rows='.count($data['rows']));
 

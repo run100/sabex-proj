@@ -9,7 +9,6 @@ use App\Services\Trades\TradeListingService;
 use App\Services\Trades\TradeNotificationService;
 use App\Support\TradeCanonical;
 use App\Support\TradePaths;
-use App\Support\TradePresenter;
 use App\Support\TradeSeo;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -30,10 +29,16 @@ class TradeShowController extends Controller
         if (! $request->session()->has($sessionKey)) {
             $listings->recordView($listing);
             $request->session()->put($sessionKey, true);
-            $listing->refresh();
         }
 
         $user = auth('trades')->user();
+        if (
+            $user
+            && $listing->isPendingLike()
+            && in_array((int) $user->id, [(int) $listing->owner_user_id, (int) $listing->counterparty_user_id], true)
+        ) {
+            $listing->loadMissing('confirmations');
+        }
         $joinRequests = [];
         $messagePeer = $user ? $notifications->peer($user, $listing) : null;
         $joinQuota = $user
@@ -60,7 +65,6 @@ class TradeShowController extends Controller
             'h1Looking' => $seo['h1Looking'],
             'offeringMore' => $seo['offeringMore'],
             'lookingMore' => $seo['lookingMore'],
-            'card' => TradePresenter::listing($listing, true),
             'joinRequests' => $joinRequests,
             'messagePeer' => $messagePeer,
             'joinQuota' => $joinQuota,

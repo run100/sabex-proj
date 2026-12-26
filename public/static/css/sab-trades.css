@@ -22,8 +22,6 @@ body.trades-app {
   --trades-cyan: var(--sab-blue);
   --trades-cyan-hover: var(--sab-blue-hover);
   --trades-item-art: 128px;
-  --el-color-primary: var(--sab-blue);
-  --el-color-success: #047857;
   background:
     radial-gradient(circle at top, rgba(59, 130, 246, 0.08), transparent 35%),
     var(--sab-bg);
@@ -3342,5 +3340,82 @@ body.trades-app [data-sonner-toast][data-x-position='right'][data-removed='true'
     left: auto;
     right: 0;
     width: min(var(--width, 356px), 100vw);
+  }
+}
+
+.trades-toast-stack {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  width: min(356px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.trades-toast-item {
+  pointer-events: auto;
+  cursor: pointer;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.96);
+  box-shadow: 0 10px 28px rgba(2, 6, 23, 0.55);
+  color: #f1f5f9;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 12px 14px;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.trades-toast-item--success {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(6, 78, 59, 0.92);
+  color: #ecfdf5;
+}
+
+.trades-toast-item--error {
+  border-color: rgba(244, 63, 94, 0.5);
+  background: rgba(136, 19, 55, 0.92);
+  color: #fff1f2;
+}
+
+.trades-toast-item.is-leaving {
+  opacity: 0;
+  transform: translateX(24px);
+}
+
+.trades-create svg,
+.trades-publish-bar svg,
+.trades-auth-modal svg {
+  width: 18px !important;
+  height: 18px !important;
+  max-width: 18px !important;
+  max-height: 18px !important;
+  flex: 0 0 18px !important;
+}
+
+.trades-create-slot.is-add svg {
+  width: 24px !important;
+  height: 24px !important;
+  max-width: 24px !important;
+  max-height: 24px !important;
+  flex: 0 0 24px !important;
+}
+
+.trades-publish-btn {
+  overflow: hidden !important;
+  max-height: 52px !important;
+}
+
+@media (min-width: 768px) {
+  .trades-publish-btn {
+    width: auto !important;
+    max-width: 20rem !important;
   }
 }

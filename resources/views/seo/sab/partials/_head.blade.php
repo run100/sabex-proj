@@ -1,17 +1,10 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-<link rel="preconnect" href="https://www.googletagmanager.com" crossorigin />
 <link rel="dns-prefetch" href="https://www.googletagmanager.com" />
-<link rel="preconnect" href="https://www.clarity.ms" crossorigin />
 <link rel="dns-prefetch" href="https://www.clarity.ms" />
 <link rel="preconnect" href="https://pagead2.googlesyndication.com" crossorigin />
 <link rel="dns-prefetch" href="https://pagead2.googlesyndication.com" />
-<link rel="preconnect" href="https://pagead2.googlesyndication.com" crossorigin />
-<link rel="dns-prefetch" href="https://pagead2.googlesyndication.com" />
-<link rel="preconnect" href="https://plausible.io" crossorigin />
-<link rel="dns-prefetch" href="https://plausible.io" />
-<link rel="preload" href="{{ $cssHref ?? \App\Services\Seo\SabRenderService::CSS_HREF_LARAVEL }}" as="style" />
 
 <title>{{ $seoTitle }}</title>
 <meta name="description" content="{{ $seoDescription }}" />
@@ -29,7 +22,13 @@
 <link rel="icon" type="image/png" href="/uploads/images/sab/favicon-512.png" sizes="512x512" />
 <link rel="apple-touch-icon" href="/uploads/images/sab/apple-touch-icon.png" />
 
-<meta property="og:type" content="website" />
+<meta property="og:type" content="{{ $ogType ?? 'website' }}" />
+@if(!empty($articlePublishedTime))
+<meta property="article:published_time" content="{{ $articlePublishedTime }}" />
+@endif
+@if(!empty($articleModifiedTime))
+<meta property="article:modified_time" content="{{ $articleModifiedTime }}" />
+@endif
 <meta property="og:title" content="{{ $seoTitle }}" />
 <meta property="og:description" content="{{ $seoDescription }}" />
 <meta property="og:url" content="{{ $canonical }}" />
@@ -64,7 +63,6 @@
     }
   })();
 </script>
-@include('seo.sab.partials._plausible')
 
 {{-- Microsoft Clarity --}}
 <script type="text/javascript">
@@ -104,10 +102,17 @@
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4457622474147266"
         crossorigin="anonymous"></script>
 
-<link rel="stylesheet" href="/static/css/sab-tokens.css" />
-<link rel="stylesheet" href="{{ $cssHref ?? \App\Services\Seo\SabRenderService::CSS_HREF_LARAVEL }}" />
+<link rel="stylesheet" href="/static/css/sab-tokens.css?v={{ filemtime(public_path('static/css/sab-tokens.css')) }}" />
+@php
+  $mainCssHref = $cssHref ?? \App\Services\Seo\SabRenderService::CSS_HREF_LARAVEL;
+  $mainCssPath = public_path(ltrim($mainCssHref, '/'));
+  $mainCssVer = is_file($mainCssPath) ? '?v='.filemtime($mainCssPath) : '';
+@endphp
+<link rel="stylesheet" href="{{ $mainCssHref }}{{ $mainCssVer }}" />
+<link rel="stylesheet" href="/static/css/sab-chrome.css?v={{ filemtime(public_path('static/css/sab-chrome.css')) }}" />
 
 {!! $websiteJsonLd ?? '' !!}
 @isset($jsonLd)
 {!! $jsonLd !!}
 @endisset
+@stack('head')

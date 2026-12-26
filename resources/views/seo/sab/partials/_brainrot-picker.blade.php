@@ -7,7 +7,7 @@
       <div class="sab-calc-modal-body">
         <div class="sab-calc-selected-panel mb-3" data-selected-panel>
           <div class="flex items-center gap-3">
-            <img src="" alt="" class="sab-calc-selected-img" data-selected-image>
+            <img alt="" width="48" height="48" decoding="async" hidden class="sab-calc-selected-img" data-selected-image>
             <div class="min-w-0 flex-1">
               <p class="truncate text-sm font-bold text-white" data-selected-name></p>
               <p class="text-xs" style="color:#94a3b8">

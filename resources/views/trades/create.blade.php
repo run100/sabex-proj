@@ -5,34 +5,6 @@
   $calcUi = $calculatorUi ?? [];
 @endphp
 @include('seo.sab.partials._calculator-styles')
-<style>
-  .trades-create svg,
-  .trades-publish-bar svg,
-  .trades-auth-modal svg {
-    width: 18px !important;
-    height: 18px !important;
-    max-width: 18px !important;
-    max-height: 18px !important;
-    flex: 0 0 18px !important;
-  }
-  .trades-create-slot.is-add svg {
-    width: 24px !important;
-    height: 24px !important;
-    max-width: 24px !important;
-    max-height: 24px !important;
-    flex: 0 0 24px !important;
-  }
-  .trades-publish-btn {
-    overflow: hidden !important;
-    max-height: 52px !important;
-  }
-  @media (min-width: 768px) {
-    .trades-publish-btn {
-      width: auto !important;
-      max-width: 20rem !important;
-    }
-  }
-</style>
 
 <nav class="trades-show__back" aria-label="Breadcrumb">
   <a href="/">Home</a>

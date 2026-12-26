@@ -90,7 +90,7 @@
 
 <div class="trades-listing-grid">
   @foreach($listings ?? [] as $listing)
-    @include('trades.partials.card', ['listing' => $listing])
+    @include('trades.partials.card', ['listing' => $listing, 'cardIndex' => $loop->index])
   @endforeach
 </div>
 
@@ -116,5 +116,5 @@
 @endsection
 
 @section('scripts')
-<script src="/static/js/trades-filter.js" defer></script>
+<script src="/static/js/trades-filter.js?v={{ filemtime(public_path('static/js/trades-filter.js')) }}" defer></script>
 @endsection

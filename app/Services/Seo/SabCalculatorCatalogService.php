@@ -7,6 +7,7 @@ use App\Models\SeoItem;
 use App\Models\SeoSite;
 use App\Models\SeoValueSource;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class SabCalculatorCatalogService
@@ -17,7 +18,19 @@ class SabCalculatorCatalogService
 
     private const CHUNK_SIZE = 64;
 
+    private const KEEP_RELEASES = 5;
+
     private const STORAGE_ROOT = 'app/calc/sab';
+
+    private static ?string $manifestCacheKey = null;
+
+    /** @var array<string, mixed>|null */
+    private static ?array $manifestCacheValue = null;
+
+    private static ?string $valueListCacheKey = null;
+
+    /** @var array{version: string, url: string, rows: list<array<string, mixed>>, today: array<string, mixed>}|null */
+    private static ?array $valueListCacheValue = null;
 
     /**
      * @return array{
@@ -172,6 +185,7 @@ class SabCalculatorCatalogService
             'synced_at' => $syncedAt,
             'items' => $index,
             'traits' => $meta['traits'],
+            'mutations' => $meta['mutations'],
             'streakMultipliers' => $meta['streakMultipliers'],
             'chunks' => $chunkIds,
             'value_list_hash' => sha1($this->encode($valueList)),
@@ -184,6 +198,7 @@ class SabCalculatorCatalogService
             'synced_at' => $syncedAt,
             'items' => $index,
             'traits' => $meta['traits'],
+            'mutations' => $meta['mutations'],
             'streakMultipliers' => $meta['streakMultipliers'],
         ];
         $encodedBootstrap = $this->encode($bootstrap);
@@ -211,12 +226,18 @@ class SabCalculatorCatalogService
         $releaseRoot = $releasesRoot.'/'.$version;
         File::ensureDirectoryExists($temporaryRoot.'/chunks');
 
+        $temporaryManifest = null;
+        $temporaryManifestGz = null;
+
         try {
             File::put($temporaryRoot.'/bootstrap.json', $encodedBootstrap);
+            File::put($temporaryRoot.'/bootstrap.json.gz', $this->encodeGzip($encodedBootstrap));
             foreach ($encodedChunks as $chunkId => $encodedChunk) {
                 File::put($temporaryRoot.'/chunks/'.$chunkId.'.json', $encodedChunk);
+                File::put($temporaryRoot.'/chunks/'.$chunkId.'.json.gz', $this->encodeGzip($encodedChunk));
             }
             File::put($temporaryRoot.'/value-list.json', $encodedValueList);
+            File::put($temporaryRoot.'/value-list.json.gz', $this->encodeGzip($encodedValueList));
 
             if (! @rename($temporaryRoot, $releaseRoot)) {
                 throw new \RuntimeException('Unable to publish calculator catalog release: '.$version);
@@ -240,20 +261,43 @@ class SabCalculatorCatalogService
                     'value_list_rows' => count($valueList['rows']),
                 ],
             ];
+            $encodedManifest = $this->encode($manifest);
+            $encodedManifestGz = $this->encodeGzip($encodedManifest);
             $manifestPath = self::manifestPath();
+            $manifestGzPath = $manifestPath.'.gz';
             File::ensureDirectoryExists(dirname($manifestPath));
             $temporaryManifest = $manifestPath.'.tmp-'.Str::uuid();
-            File::put($temporaryManifest, $this->encode($manifest));
+            $temporaryManifestGz = $manifestGzPath.'.tmp-'.Str::uuid();
+            File::put($temporaryManifest, $encodedManifest);
+            File::put($temporaryManifestGz, $encodedManifestGz);
             if (! @rename($temporaryManifest, $manifestPath)) {
                 throw new \RuntimeException('Unable to publish calculator catalog manifest.');
+            }
+            if (! @rename($temporaryManifestGz, $manifestGzPath)) {
+                throw new \RuntimeException('Unable to publish compressed calculator catalog manifest.');
             }
         } catch (\Throwable $e) {
             if (File::isDirectory($temporaryRoot)) {
                 File::deleteDirectory($temporaryRoot);
             }
+            if (is_string($temporaryManifest) && is_file($temporaryManifest)) {
+                File::delete($temporaryManifest);
+            }
+            if (is_string($temporaryManifestGz) && is_file($temporaryManifestGz)) {
+                File::delete($temporaryManifestGz);
+            }
 
             throw $e;
         }
+
+        self::$manifestCacheKey = null;
+        self::$manifestCacheValue = null;
+        self::$valueListCacheKey = null;
+        self::$valueListCacheValue = null;
+
+        $keepReleases = max(1, (int) config('sab.calculator_catalog_keep_releases', self::KEEP_RELEASES));
+        $this->pruneOldReleases($releasesRoot, $version, $keepReleases);
+        SabValueChangesService::forgetCache($game->id);
 
         $bytes = filesize($manifestPath) ?: 0;
         $bytes += filesize($releaseRoot.'/bootstrap.json') ?: 0;
@@ -292,6 +336,11 @@ class SabCalculatorCatalogService
                 $change = $changesBySlug->get($slug);
                 $currentValue = is_numeric($sourceRow['currentValue'] ?? null) ? (float) $sourceRow['currentValue'] : null;
                 $previousValue = is_numeric($change['beforeValue'] ?? null) ? (float) $change['beforeValue'] : null;
+                $hasValidCurrentValue = $currentValue !== null && $currentValue > 0;
+                $hasValidPreviousValue = $previousValue !== null && $previousValue > 0;
+                if (! $hasValidCurrentValue && ! $hasValidPreviousValue) {
+                    continue;
+                }
                 $delta = ($currentValue !== null && $previousValue !== null)
                     ? round($currentValue - $previousValue, 4)
                     : null;
@@ -439,12 +488,35 @@ class SabCalculatorCatalogService
     {
         $path = self::manifestPath();
         if (! is_file($path)) {
+            self::$manifestCacheKey = null;
+            self::$manifestCacheValue = null;
+
             return null;
         }
 
-        $data = json_decode((string) File::get($path), true);
+        $useStaticCache = ! app()->runningUnitTests();
+        $cacheKey = null;
+        if ($useStaticCache) {
+            $cacheKey = $path.'|'.@filemtime($path).'|'.@filesize($path);
+            if (self::$manifestCacheKey === $cacheKey && self::$manifestCacheValue !== null) {
+                return self::$manifestCacheValue;
+            }
+        }
 
-        return is_array($data) ? $data : null;
+        $data = json_decode((string) File::get($path), true);
+        if (! is_array($data)) {
+            self::$manifestCacheKey = null;
+            self::$manifestCacheValue = null;
+
+            return null;
+        }
+
+        if ($useStaticCache && $cacheKey !== null) {
+            self::$manifestCacheKey = $cacheKey;
+            self::$manifestCacheValue = $data;
+        }
+
+        return $data;
     }
 
     public static function currentValueListPath(): ?string
@@ -468,27 +540,56 @@ class SabCalculatorCatalogService
         $manifest = self::readManifest();
         $version = trim((string) ($manifest['version'] ?? ''));
         if ($version === '') {
+            self::$valueListCacheKey = null;
+            self::$valueListCacheValue = null;
+
             return null;
         }
 
         $path = self::releasePath($version).'/value-list.json';
         if (! is_file($path)) {
+            self::$valueListCacheKey = null;
+            self::$valueListCacheValue = null;
+
             return null;
+        }
+
+        $url = (string) ($manifest['value_list'] ?? self::PUBLIC_BASE_PATH.'/releases/'.$version.'/value-list.json');
+        $useStaticCache = ! app()->runningUnitTests();
+        $cacheKey = null;
+        if ($useStaticCache) {
+            $cacheKey = $path.'|'.@filemtime($path).'|'.@filesize($path);
+            if (self::$valueListCacheKey === $cacheKey && self::$valueListCacheValue !== null) {
+                return [
+                    ...self::$valueListCacheValue,
+                    'url' => $url,
+                ];
+            }
         }
 
         $data = json_decode((string) File::get($path), true);
         if (! is_array($data)
             || (string) ($data['version'] ?? '') !== $version
             || ! is_array($data['rows'] ?? null)) {
+            self::$valueListCacheKey = null;
+            self::$valueListCacheValue = null;
+
             return null;
         }
 
-        return [
+        $result = [
             'version' => $version,
-            'url' => (string) ($manifest['value_list'] ?? self::PUBLIC_BASE_PATH.'/releases/'.$version.'/value-list.json'),
+            'url' => $url,
             'rows' => array_values($data['rows']),
             'today' => is_array($data['today'] ?? null) ? $data['today'] : [],
         ];
+
+        if ($useStaticCache && $cacheKey !== null) {
+            self::$valueListCacheKey = $cacheKey;
+            self::$valueListCacheValue = $result;
+        }
+
+        return $result;
     }
 
     public static function releaseBootstrapPath(string $version): string
@@ -511,7 +612,7 @@ class SabCalculatorCatalogService
     }
 
     /**
-     * @return array{traits: list<array<string, mixed>>, streakMultipliers: array<string, mixed>}
+     * @return array{traits: list<array<string, mixed>>, mutations: list<array<string, mixed>>, streakMultipliers: array<string, mixed>}
      */
     private function readMeta(): array
     {
@@ -525,10 +626,50 @@ class SabCalculatorCatalogService
 
         return [
             'traits' => is_array($data['traits'] ?? null) ? array_values($data['traits']) : [],
+            'mutations' => is_array($data['mutations'] ?? null) ? array_values($data['mutations']) : [],
             'streakMultipliers' => is_array($data['streakMultipliers'] ?? null)
                 ? $data['streakMultipliers']
                 : ['3' => 2, '6' => 3],
         ];
+    }
+
+    private function pruneOldReleases(string $releasesRoot, string $currentVersion, int $keep): void
+    {
+        if (! File::isDirectory($releasesRoot)) {
+            return;
+        }
+
+        $directories = [];
+        foreach (File::directories($releasesRoot) as $dir) {
+            $name = basename($dir);
+            if ($name === '' || str_starts_with($name, '.tmp-')) {
+                continue;
+            }
+            $directories[$name] = $dir;
+        }
+
+        krsort($directories, SORT_STRING);
+        $kept = 0;
+        foreach ($directories as $name => $dir) {
+            if ($name === $currentVersion) {
+                $kept++;
+
+                continue;
+            }
+            if ($kept < $keep) {
+                $kept++;
+
+                continue;
+            }
+            try {
+                File::deleteDirectory($dir);
+            } catch (\Throwable $e) {
+                Log::warning('Failed to prune old calculator catalog release.', [
+                    'release' => $name,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
     }
 
     private function encode(array $payload): string
@@ -537,6 +678,16 @@ class SabCalculatorCatalogService
             $payload,
             JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
         );
+    }
+
+    private function encodeGzip(string $json): string
+    {
+        $compressed = gzencode($json, 9);
+        if (! is_string($compressed)) {
+            throw new \RuntimeException('Unable to compress calculator catalog JSON.');
+        }
+
+        return $compressed;
     }
 
     private function progress(?callable $onProgress, string $message): void

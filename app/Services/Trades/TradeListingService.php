@@ -16,7 +16,6 @@ use App\Support\TradeTextPolicy;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class TradeListingService
 {
@@ -221,7 +220,7 @@ class TradeListingService
     public function findPublic(string $publicId): TradeListing
     {
         $listing = TradeListing::query()
-            ->with(['owner', 'counterparty', 'items.traits', 'items.seoItem', 'events.actor', 'joinRequests.requester', 'confirmations'])
+            ->with(['owner', 'counterparty', 'items.traits', 'items.seoItem', 'events.actor'])
             ->where('public_id', $publicId)
             ->first();
         if ($listing === null || $listing->status === TradeListing::STATUS_HIDDEN) {
@@ -340,8 +339,11 @@ class TradeListingService
      */
     private function filteredQuery(array $filters, array $statuses, bool $requireCounterparty = false): Builder
     {
+        $relations = $statuses === [TradeListing::STATUS_OPEN]
+            ? ['owner', 'items.traits']
+            : ['owner', 'counterparty', 'items.traits'];
         $query = $this->basePublicQuery($statuses, $requireCounterparty)
-            ->with(['owner', 'counterparty', 'items.traits']);
+            ->with($relations);
 
         if (! empty($filters['want_brainrot_id'])) {
             $id = (int) $filters['want_brainrot_id'];
@@ -381,7 +383,7 @@ class TradeListingService
             ->whereHas('owner', fn (Builder $q) => TradeProfileAccess::constrainPublicIdentity($q));
         if ($requireCounterparty) {
             $query->whereHas('counterparty', fn (Builder $q) => TradeProfileAccess::constrainPublicIdentity($q));
-        } else {
+        } elseif ($statuses !== [TradeListing::STATUS_OPEN]) {
             $query->where(function (Builder $outer): void {
                 $outer->whereNull('counterparty_user_id')
                     ->orWhereHas('counterparty', fn (Builder $q) => TradeProfileAccess::constrainPublicIdentity($q));
@@ -393,7 +395,7 @@ class TradeListingService
 
     private function applyPinSort(Builder $query): Builder
     {
-        if (! Schema::hasColumn('seo_trade_listings', 'is_top')) {
+        if (! TradeSchema::hasPinColumns()) {
             return $query;
         }
 

@@ -1,0 +1,648 @@
+/* Shared header & wiki drawer styles */
+  .sab-site-header {
+    position: sticky;
+    top: 0;
+    z-index: 80;
+    width: 100%;
+    min-width: 0;
+    overflow: visible;
+    min-height: 68px;
+    border-bottom: 1px solid var(--sab-border, #22324a);
+    background: rgba(5, 11, 24, .92);
+    backdrop-filter: blur(14px);
+  }
+  .sab-site-header__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    width: 100%;
+    min-width: 0;
+    min-height: 68px;
+    overflow: visible;
+  }
+  .sab-site-header__logo {
+    color: #f8fafc;
+    font-size: 1.25rem;
+    font-weight: 900;
+    letter-spacing: -0.025em;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .sab-brand-accent {
+    color: #67e8f9;
+  }
+  .sab-site-header__brand {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: .5rem;
+    flex-shrink: 0;
+  }
+  .sab-header-end {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+  .sab-nav-auth {
+    display: inline-flex;
+    align-items: center;
+    gap: .55rem;
+    flex-shrink: 0;
+  }
+  .sab-nav-auth__loading {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 4.4rem;
+    min-height: 2.15rem;
+    color: #67e8f9;
+  }
+  .sab-nav-auth__loading svg {
+    width: 1.75rem;
+    height: 1.75rem;
+    animation: sab-nav-auth-spin .8s linear infinite;
+  }
+  @keyframes sab-nav-auth-spin {
+    to { transform: rotate(360deg); }
+  }
+  .sab-nav-auth__signin {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.15rem;
+    padding: .4rem 1.05rem;
+    border: 0;
+    border-radius: 12px;
+    background: var(--sab-blue, #3b82f6);
+    color: #fff;
+    font-size: .875rem;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .sab-nav-auth__signin:hover {
+    background: var(--sab-blue-hover, #2563eb);
+    color: #fff;
+  }
+  .sab-nav-auth__out {
+    color: #67e8f9;
+    font-size: .875rem;
+    font-weight: 700;
+    text-decoration: none;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .sab-nav-auth__link {
+    position: relative;
+    display: inline-flex;
+    width: 1.75rem;
+    height: 1.75rem;
+    align-items: center;
+    justify-content: center;
+    color: #cbd5e1;
+    text-decoration: none;
+  }
+  .sab-nav-auth__link svg {
+    width: 1.15rem;
+    height: 1.15rem;
+  }
+  .sab-nav-auth__link:hover,
+  .sab-nav-auth__out:hover {
+    color: #a5f3fc;
+  }
+  .sab-nav-auth__link.is-active {
+    color: #67e8f9;
+  }
+  .sab-nav-auth__quick-link {
+    display: none;
+    flex-shrink: 0;
+  }
+  .sab-nav-auth__quick-link--calculator svg {
+    width: 1.35rem;
+    height: 1.35rem;
+  }
+  .sab-nav-auth__chip {
+    display: inline-flex;
+    align-items: center;
+    color: #f8fafc;
+    text-decoration: none;
+  }
+  .sab-nav-auth__avatar {
+    display: block;
+    width: 1.75rem;
+    height: 1.75rem;
+    flex-shrink: 0;
+    overflow: hidden;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+  .sab-nav-auth__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sab-nav-auth__badge {
+    position: absolute;
+    top: -.2rem;
+    right: -.35rem;
+    display: inline-flex;
+    min-width: 1rem;
+    align-items: center;
+    justify-content: center;
+    padding: .05rem .28rem;
+    border-radius: 999px;
+    background: var(--sab-blue, #3b82f6);
+    color: #fff;
+    font-size: .62rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .sab-account-nav {
+    position: relative;
+    flex-shrink: 0;
+  }
+  .sab-account-nav > summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  .sab-account-nav > summary::-webkit-details-marker,
+  .sab-account-nav > summary::marker {
+    display: none;
+    content: '';
+  }
+  .sab-account-nav__menu {
+    position: absolute;
+    top: calc(100% + .45rem);
+    right: 0;
+    z-index: 90;
+    min-width: 13.5rem;
+    padding: .55rem;
+    border: 1px solid var(--sab-border, #22324a);
+    border-radius: .85rem;
+    background: #0b1628;
+    box-shadow: 0 12px 32px rgba(2, 6, 23, .45);
+  }
+  .sab-account-nav__head {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    margin-bottom: .45rem;
+    padding: .55rem .6rem;
+    border-radius: .65rem;
+    background: rgba(15, 23, 42, .72);
+  }
+  .sab-account-nav__photo {
+    display: block;
+    width: 2.5rem;
+    height: 2.5rem;
+    flex-shrink: 0;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+  .sab-account-nav__head .sab-nav-auth__name {
+    color: #f8fafc;
+    font-size: .875rem;
+    font-weight: 800;
+  }
+  .sab-account-nav__item {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: .55rem;
+    min-height: 2.2rem;
+    padding: .4rem .55rem;
+    border: 0;
+    border-radius: .5rem;
+    background: transparent;
+    color: #f8fafc;
+    font-family: inherit;
+    font-size: .8125rem;
+    font-weight: 700;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .sab-account-nav__item svg {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+  }
+  .sab-account-nav__item:hover {
+    background: rgba(103, 232, 249, .08);
+    color: #67e8f9;
+  }
+  .sab-account-nav__item--out {
+    color: #fb7185;
+  }
+  .sab-account-nav__item--out:hover {
+    background: rgba(251, 113, 133, .1);
+    color: #fb7185;
+  }
+  .sab-wiki-drawer-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex-shrink: 0;
+    border: 1px solid var(--sab-border, #22324a);
+    border-radius: .6rem;
+    background: var(--sab-panel, #0b1628);
+    color: #e2e8f0;
+    cursor: pointer;
+  }
+  .sab-wiki-drawer-trigger svg {
+    width: 1.15rem;
+    height: 1.15rem;
+  }
+  .sab-main-nav {
+    display: none;
+    overflow: visible;
+  }
+  .sab-main-nav__link {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    min-height: 44px;
+    padding: 0 4px;
+    border-bottom: 2px solid transparent;
+    color: var(--sab-text-secondary, #9ca3af);
+    font-size: .8125rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .sab-main-nav__link--badge {
+    align-items: center;
+    gap: .2rem;
+  }
+  .sab-main-nav__link:hover {
+    color: #67e8f9;
+  }
+  .sab-main-nav__link.is-active {
+    color: #fff;
+    border-bottom-color: var(--sab-blue, #3b82f6);
+  }
+  .sab-nav-badge {
+    border-radius: 9999px;
+    padding: .1rem .25rem;
+    font-size: 7px;
+    line-height: 1;
+    font-weight: 900;
+  }
+  .sab-nav-badge--hot {
+    background: #f43f5e;
+    color: #fff;
+    box-shadow: 0 1px 4px rgba(76, 5, 25, .45);
+  }
+  .sab-nav-badge--new {
+    background: #06b6d4;
+    color: #042f2e;
+    box-shadow: 0 1px 4px rgba(8, 47, 73, .4);
+  }
+  .sab-nav-badge--count {
+    flex-shrink: 0;
+    min-width: 1.15rem;
+    padding: .15rem .35rem;
+    background: var(--sab-blue, #3b82f6);
+    color: #fff;
+    font-size: 11px;
+    line-height: 1.1;
+    box-shadow: 0 1px 4px rgba(8, 47, 73, .4);
+  }
+  .sab-nav-badge--count[hidden] {
+    display: none;
+  }
+  @media (min-width: 768px) {
+    .sab-site-header__logo {
+      font-size: 1.5rem;
+    }
+    .sab-wiki-drawer-trigger {
+      display: none;
+    }
+    .sab-main-nav--desktop {
+      display: flex;
+      flex: 1;
+      flex-wrap: nowrap;
+      justify-content: center;
+      align-items: center;
+      gap: .55rem .7rem;
+      min-width: 0;
+      overflow: visible;
+    }
+    .sab-trading-nav {
+      position: relative;
+      flex-shrink: 0;
+    }
+    .sab-trading-nav__trigger {
+      list-style: none;
+      cursor: pointer;
+      gap: .3rem;
+    }
+    .sab-trading-nav > summary {
+      list-style: none;
+    }
+    .sab-trading-nav__trigger::-webkit-details-marker {
+      display: none;
+    }
+    .sab-trading-nav.is-active .sab-trading-nav__trigger,
+    .sab-trading-nav[open] .sab-trading-nav__trigger {
+      color: #fff;
+      border-bottom-color: var(--sab-blue, #3b82f6);
+    }
+    .sab-trading-nav__icon,
+    .sab-trading-nav__chevron {
+      width: .85rem;
+      height: .85rem;
+      flex-shrink: 0;
+    }
+    .sab-trading-nav[open] .sab-trading-nav__chevron {
+      transform: rotate(180deg);
+    }
+    .sab-trading-nav__menu {
+      position: absolute;
+      top: calc(100% - 2px);
+      left: 0;
+      z-index: 90;
+      min-width: 13.5rem;
+      padding: .65rem;
+      border: 1px solid var(--sab-border, #22324a);
+      border-radius: .75rem;
+      background: #0b1628;
+      box-shadow: 0 12px 32px rgba(2, 6, 23, .45);
+    }
+    .sab-trading-nav__label {
+      margin: 0 .35rem .4rem;
+      color: #94a3b8;
+      font-size: .68rem;
+      font-weight: 800;
+      letter-spacing: .08em;
+    }
+    .sab-trading-nav__item {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      min-height: 2.25rem;
+      padding: .4rem .55rem;
+      border-radius: .5rem;
+      color: #e2e8f0;
+      font-size: .8125rem;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .sab-trading-nav__item:hover {
+      background: rgba(103, 232, 249, .08);
+      color: #67e8f9;
+    }
+    .sab-trading-nav__item--primary {
+      width: 100%;
+      box-sizing: border-box;
+      min-height: 2.55rem;
+      margin-bottom: .45rem;
+      border-radius: 9999px;
+      background: var(--sab-blue, #3b82f6);
+      color: #fff;
+    }
+    .sab-trading-nav__item--primary:hover {
+      background: var(--sab-blue-hover, #2563eb);
+      color: #fff;
+    }
+    .sab-header-end {
+      margin-left: 0;
+    }
+  }
+  @media (max-width: 767px) {
+    .sab-nav-auth {
+      gap: .3rem;
+    }
+    .sab-nav-auth__quick-link {
+      display: inline-flex;
+    }
+  }
+  @media (max-width: 479px) {
+    .sab-site-header__bar {
+      gap: 0;
+    }
+    .sab-nav-auth {
+      gap: .2rem;
+    }
+    .sab-nav-auth__signin {
+      padding-right: .7rem;
+      padding-left: .7rem;
+    }
+    label.sab-language-switch--mobile {
+      display: none;
+    }
+  }
+  .sab-language-switch {
+    align-items: center;
+    border: 1px solid rgba(148, 163, 184, .34);
+    border-radius: 9999px;
+    background: rgba(15, 23, 42, .82);
+    color: #e2e8f0;
+    flex-shrink: 0;
+    gap: .35rem;
+    min-height: 2rem;
+    padding: .25rem .55rem;
+    position: relative;
+  }
+  .sab-language-switch--mobile {
+    display: inline-flex;
+  }
+  .sab-language-switch--desktop {
+    display: none;
+  }
+  @media (min-width: 768px) {
+    .sab-language-switch--mobile {
+      display: none;
+    }
+    .sab-language-switch--desktop {
+      display: inline-flex;
+    }
+  }
+  .sab-language-switch select {
+    appearance: none;
+    background: transparent;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+    font-size: .78rem;
+    font-weight: 800;
+    inset: 0;
+    opacity: 0;
+    position: absolute;
+    width: 100%;
+  }
+  .sab-language-current {
+    font-size: .78rem;
+    font-weight: 900;
+    line-height: 1;
+  }
+  .sab-language-globe {
+    color: #67e8f9;
+    display: flex;
+    flex-shrink: 0;
+    line-height: 0;
+  }
+  .sab-language-globe svg {
+    height: .875rem;
+    width: .875rem;
+  }
+
+  .sab-wiki-drawer {
+    display: contents;
+  }
+  .sab-wiki-drawer__backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 85;
+    background: rgba(2, 6, 23, .62);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s ease;
+  }
+  .sab-wiki-drawer__panel {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 90;
+    display: flex;
+    flex-direction: column;
+    width: min(20rem, 86vw);
+    overflow: auto;
+    background: #020617;
+    border-right: 1px solid rgba(255, 255, 255, .1);
+    box-shadow: 16px 0 40px rgba(2, 6, 23, .45);
+    transform: translateX(-105%);
+    transition: transform .2s ease;
+  }
+  .sab-wiki-drawer.is-open .sab-wiki-drawer__backdrop {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .sab-wiki-drawer.is-open .sab-wiki-drawer__panel {
+    transform: translateX(0);
+  }
+  .sab-wiki-drawer__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: 1rem 1rem .75rem;
+    border-bottom: 1px solid rgba(255, 255, 255, .08);
+  }
+  .sab-wiki-drawer__title {
+    margin: 0;
+    color: #f8fafc;
+    font-size: .95rem;
+    font-weight: 900;
+  }
+  .sab-wiki-drawer__close {
+    border: 1px solid rgba(148, 163, 184, .35);
+    border-radius: 9999px;
+    background: transparent;
+    color: #e2e8f0;
+    cursor: pointer;
+    font-size: .75rem;
+    font-weight: 800;
+    line-height: 1;
+    padding: .4rem .7rem;
+  }
+  .sab-wiki-drawer__nav {
+    display: grid;
+    gap: .15rem;
+    padding: .75rem .75rem 1.25rem;
+  }
+  .sab-wiki-drawer__group {
+    margin: .7rem .4rem .25rem;
+    color: #94a3b8;
+    font-size: .68rem;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  .sab-wiki-drawer__group:first-child {
+    margin-top: .15rem;
+  }
+  .sab-wiki-drawer__form {
+    margin: 0;
+  }
+  .sab-wiki-drawer__form .sab-wiki-drawer__link,
+  button.sab-wiki-drawer__link {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
+    font: inherit;
+  }
+  .sab-wiki-drawer__link {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    border-radius: .55rem;
+    color: #e2e8f0;
+    font-size: .9rem;
+    font-weight: 700;
+    padding: .55rem .65rem;
+    text-decoration: none;
+  }
+  .sab-wiki-drawer__icon {
+    display: inline-flex;
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    color: inherit;
+  }
+  .sab-wiki-drawer__icon svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .sab-wiki-drawer__link:hover,
+  .sab-wiki-drawer__link.is-active {
+    background: rgba(8, 145, 178, .14);
+    color: #67e8f9;
+  }
+  .brainrot-rarity-common { --rarity-bg:rgba(22,163,74,.86); --rarity-bg-soft:rgba(22,163,74,.22); --rarity-fg:#86efac; --rarity-fg-strong:#f0fdf4; --rarity-ring:rgba(134,239,172,.28); --rarity-line:#00a113; }
+  .brainrot-rarity-rare { --rarity-bg:rgba(37,99,235,.9); --rarity-bg-soft:rgba(37,99,235,.23); --rarity-fg:#93c5fd; --rarity-fg-strong:#eff6ff; --rarity-ring:rgba(147,197,253,.3); --rarity-line:#0b63f6; }
+  .brainrot-rarity-epic { --rarity-bg:rgba(147,51,234,.88); --rarity-bg-soft:rgba(147,51,234,.24); --rarity-fg:#d8b4fe; --rarity-fg-strong:#faf5ff; --rarity-ring:rgba(216,180,254,.3); --rarity-line:#a119aa; }
+  .brainrot-rarity-legendary { --rarity-bg:rgba(234,179,8,.9); --rarity-bg-soft:rgba(234,179,8,.24); --rarity-fg:#fde68a; --rarity-fg-strong:#18181b; --rarity-ring:rgba(253,230,138,.3); --rarity-line:#fff200; }
+  .brainrot-rarity-mythic { --rarity-bg:rgba(239,68,68,.88); --rarity-bg-soft:rgba(239,68,68,.23); --rarity-fg:#fca5a5; --rarity-fg-strong:#fff1f2; --rarity-ring:rgba(252,165,165,.3); --rarity-line:#ff4d4d; }
+  .brainrot-rarity-brainrot-god { --rarity-bg:rgba(217,70,239,.9); --rarity-bg-soft:rgba(217,70,239,.23); --rarity-fg:#f5d0fe; --rarity-fg-strong:#fdf4ff; --rarity-ring:rgba(245,208,254,.32); --rarity-line:#ff00d4; }
+  .brainrot-rarity-secret { --rarity-bg:rgba(226,232,240,.9); --rarity-bg-soft:rgba(226,232,240,.18); --rarity-fg:#e2e8f0; --rarity-fg-strong:#0f172a; --rarity-ring:rgba(226,232,240,.32); --rarity-line:#f8fafc; }
+  .brainrot-rarity-og { --rarity-bg:rgba(250,204,21,.96); --rarity-bg-soft:rgba(250,204,21,.18); --rarity-fg:#fef08a; --rarity-fg-strong:#111827; --rarity-ring:rgba(250,204,21,.34); --rarity-line:#fff200; }
+  .brainrot-rarity-default { --rarity-bg:rgba(71,85,105,.86); --rarity-bg-soft:rgba(71,85,105,.24); --rarity-fg:#cbd5e1; --rarity-fg-strong:#f8fafc; --rarity-ring:rgba(148,163,184,.22); --rarity-line:#64748b; }
+  .sab-wiki-drawer__link--rarity {
+    color: var(--rarity-fg);
+  }
+  .sab-wiki-drawer__swatch {
+    width: .55rem;
+    height: .55rem;
+    flex-shrink: 0;
+    border-radius: 999px;
+    background: var(--rarity-line);
+  }
+  .sab-wiki-drawer__count {
+    margin-left: auto;
+    color: inherit;
+    font-size: .75rem;
+    font-variant-numeric: tabular-nums;
+    opacity: .78;
+  }
+  .sab-wiki-drawer__link--rarity:hover,
+  .sab-wiki-drawer__link--rarity.is-active {
+    background: var(--rarity-bg-soft);
+    color: var(--rarity-fg-strong);
+  }
+  body.is-wiki-drawer-open {
+    overflow: hidden;
+  }

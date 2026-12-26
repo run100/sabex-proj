@@ -96,10 +96,16 @@
 </section>
 
 @foreach($groups as $group)
+@php
+  $rebirthImageSrc = (string) ($group['image'] ?? '');
+  $rebirthSrcset = class_exists(\App\Services\Seo\SabOptimizedImageService::class)
+    ? \App\Services\Seo\SabOptimizedImageService::rebirthSrcset($rebirthImageSrc)
+    : null;
+@endphp
 <section class="sab-wiki-panel sab-wiki-rebirth-group" id="rebirths-{{ $group['id'] }}">
   <h2>{{ $group['title'] }}</h2>
   <figure class="sab-wiki-rebirth-figure">
-    <img src="{{ $group['image'] }}" alt="{{ $group['alt'] }}" width="1800" height="1100" loading="lazy" decoding="async">
+    <img src="{{ $rebirthImageSrc }}"@if(!empty($rebirthSrcset)) srcset="{{ $rebirthSrcset }}" sizes="(max-width: 760px) 94vw, 1218px"@endif alt="{{ $group['alt'] }}" width="1800" height="1100" loading="lazy" decoding="async">
     <figcaption>{{ $group['caption'] }}</figcaption>
   </figure>
   <p>{{ $group['body'] }}</p>

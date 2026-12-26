@@ -19,7 +19,8 @@
   }
 
   document.addEventListener('click', function (event) {
-    var slot = event.target.closest('[data-item-tip]');
+    var target = event.target instanceof Element ? event.target : null;
+    var slot = target ? target.closest('[data-item-tip]') : null;
     if (!slot || !document.body.contains(slot)) {
       hideTip(openTip);
       return;

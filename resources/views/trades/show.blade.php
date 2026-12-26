@@ -18,7 +18,7 @@
   $counterpartyName = $counterparty?->display_name ?: $counterparty?->username ?: 'Trader';
   $counterpartyProfile = \App\Support\TradeProfileAccess::canAccessProfile($counterparty) ? $counterparty->profilePath() : null;
   $canSendOffer = $listing->isOpen() && $user && ! $isOwner;
-  $myConfirmation = $user
+  $myConfirmation = ($isParticipant && $listing->isPendingLike())
       ? $listing->confirmations->firstWhere('user_id', $user->id)
       : null;
   $myMarkedCompleted = $myConfirmation?->confirmation === \App\Models\TradeConfirmation::COMPLETED;
@@ -75,6 +75,12 @@
       \App\Models\TradeListing::STATUS_EXPIRED => 'Expired',
       \App\Models\TradeListing::STATUS_HIDDEN => 'Hidden',
       default => 'Waiting for trade',
+  };
+  $statusSymbol = match ($statusTone) {
+      'pending', 'confirm' => 'trades-icon-status-pending',
+      'completed' => 'trades-icon-status-completed',
+      'danger', 'expired' => 'trades-icon-status-danger',
+      default => 'trades-icon-offer',
   };
   $viewsCount = (int) $listing->views_count;
 @endphp
@@ -159,15 +165,7 @@
     </div>
     <p class="trades-show__statusline">
       <span class="trades-show__badge trades-show__badge--{{ $statusTone }}">
-        @if($statusTone === 'pending' || $statusTone === 'confirm')
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l2.5 1.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
-        @elseif($statusTone === 'completed')
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="m8 12.5 2.5 2.5L16 9"/></svg>
-        @elseif($statusTone === 'danger' || $statusTone === 'expired')
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M15 9 9 15M9 9l6 6"/></svg>
-        @else
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 8h11l-3-3M17 16H6l3 3"/></svg>
-        @endif
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#{{ $statusSymbol }}"/></svg>
         {{ $statusLabel }}
       </span>
       <span class="trades-show__views">
@@ -210,12 +208,12 @@
       </button>
       @if($canSendOffer)
         <button type="button" class="trades-show__offer-btn" data-offer-open>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 8h11l-3-3M17 16H6l3 3"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#trades-icon-offer"/></svg>
           Join To Trade
         </button>
       @elseif($listing->isOpen() && !$user)
         <a class="trades-show__offer-btn" href="{{ $loginHref }}" data-nav-sign-in>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 8h11l-3-3M17 16H6l3 3"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#trades-icon-offer"/></svg>
           Join To Trade
         </a>
       @elseif($isOwner && $listing->isOpen())
@@ -332,17 +330,13 @@
     ] as $index => $side)
       @if($index === 1)
         <div class="trades-show__arrow" aria-hidden="true">
-          <img src="/static/img/trades-transfer.png" alt="" aria-hidden="true">
+          <img src="/static/img/trades-transfer.png" alt="" width="24" height="24" decoding="async" aria-hidden="true">
         </div>
       @endif
       <section class="trades-show__panel trades-show__panel--{{ $side['icon'] }}">
         <header class="trades-show__panel-head">
           <h2>
-            @if($side['icon'] === 'offer')
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 8h11l-3-3M17 16H6l3 3"/></svg>
-            @else
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 20s-7-4.4-7-10a4.2 4.2 0 0 1 7-3 4.2 4.2 0 0 1 7 3c0 5.6-7 10-7 10Z"/></svg>
-            @endif
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#trades-icon-{{ $side['icon'] }}"/></svg>
             {{ $side['label'] }}
             <span class="trades-show__count">{{ $side['items']->count() }}</span>
           </h2>
@@ -353,12 +347,12 @@
         @endphp
         <div class="trades-show__stats">
           <span class="trades-show__stat trades-show__stat--value">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4M7 8 4 12l3 4M17 8l3 4-3 4"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#trades-icon-value"/></svg>
             <em>Value</em>
             <strong>{{ \App\Support\TradePresenter::compactValue($side['value']) }}</strong>
           </span>
           <span class="trades-show__stat trades-show__stat--{{ $demandTone }}">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 17 10 11l4 4 6-8"/><path stroke-linecap="round" d="M14 7h6v6"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#trades-icon-demand"/></svg>
             <em>Demand</em>
             <strong>{{ $demandLabel }}</strong>
           </span>
@@ -366,7 +360,12 @@
         <div class="trades-show__well">
           <div class="trades-show__grid trades-show__grid--{{ min(3, max(1, $side['items']->count())) }}">
             @foreach($side['items'] as $item)
-              @include('trades.partials.show-item', ['item' => $item, 'mutationColors' => $mutationColors])
+              @include('trades.partials.show-item', [
+                'item' => $item,
+                'mutationColors' => $mutationColors,
+                'priority' => $index === 0 && $loop->first,
+                'lazy' => $loop->index >= 6,
+              ])
             @endforeach
           </div>
         </div>
@@ -401,11 +400,11 @@
             @elseif($step['key'] === 'joined')
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path stroke-linecap="round" stroke-linejoin="round" d="m16 11 2 2 4-4"/></svg>
             @elseif($step['key'] === 'pending')
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l2.5 1.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+              <svg viewBox="0 0 24 24"><use href="#trades-icon-status-pending"/></svg>
             @elseif($step['tone'] === 'danger')
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M15 9 9 15M9 9l6 6"/></svg>
+              <svg viewBox="0 0 24 24"><use href="#trades-icon-status-danger"/></svg>
             @else
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="m8 12.5 2.5 2.5L16 9"/></svg>
+              <svg viewBox="0 0 24 24"><use href="#trades-icon-status-completed"/></svg>
             @endif
           </span>
           <div class="trades-show__step-card">
@@ -416,7 +415,7 @@
               @endif
               <p class="trades-show__step-detail">
                 @if($step['actor_name'] !== '')
-                  @include('trades.partials.avatar', ['url' => $step['actor_avatar'], 'size' => 20])
+                  @include('trades.partials.avatar', ['url' => $step['actor_avatar'], 'size' => 20, 'lazy' => true])
                   <strong>{{ $step['actor_name'] }}</strong>
                 @endif
                 {{ $step['detail'] }}
@@ -436,7 +435,7 @@
   <div class="trades-msg__dialog" role="dialog" aria-modal="true" aria-labelledby="trades-msg-name">
     <header class="trades-msg__head">
       <div class="trades-msg__peer">
-        @include('trades.partials.avatar', ['url' => $peerAvatar, 'size' => 36])
+        @include('trades.partials.avatar', ['url' => $peerAvatar, 'size' => 36, 'lazy' => true])
         <div>
           <p id="trades-msg-name" class="trades-msg__name" data-message-peer-name>{{ $peerName }}</p>
           <p class="trades-msg__trade">Trade #{{ $listing->public_id }}</p>
@@ -471,7 +470,7 @@
   <div class="trades-offer__dialog" role="dialog" aria-modal="true" aria-labelledby="trades-offer-title">
     <header class="trades-offer__head">
       <div class="trades-offer__who">
-        @include('trades.partials.avatar', ['url' => $listing->owner?->avatar_url, 'size' => 36])
+        @include('trades.partials.avatar', ['url' => $listing->owner?->avatar_url, 'size' => 36, 'lazy' => true])
         <div>
           <h2 id="trades-offer-title">Send an offer</h2>
           <p>to {{ $ownerName }} · posted {{ optional($listing->created_at)->diffForHumans() }}</p>
@@ -483,8 +482,8 @@
     </header>
     <div class="trades-offer__sides">
       @foreach([
-        ['label' => 'You give', 'items' => $lookingItems, 'value' => $listing->looking_value_snapshot],
-        ['label' => 'You get', 'items' => $offeringItems, 'value' => $listing->offering_value_snapshot],
+        ['label' => 'You give', 'source' => 'want', 'items' => $lookingItems, 'value' => $listing->looking_value_snapshot],
+        ['label' => 'You get', 'source' => 'offer', 'items' => $offeringItems, 'value' => $listing->offering_value_snapshot],
       ] as $side)
         <section class="trades-offer__side">
           <h3>{{ $side['label'] }}</h3>
@@ -492,13 +491,7 @@
             <span><em>Value</em> <strong>{{ \App\Support\TradePresenter::compactValue($side['value']) }}</strong></span>
             <span><em>Demand</em> <strong>{{ \App\Support\TradePresenter::sideDemand($side['items']) }}</strong></span>
           </div>
-          <div class="trades-show__well">
-            <div class="trades-show__grid trades-show__grid--{{ min(3, max(1, $side['items']->count())) }}">
-              @foreach($side['items'] as $item)
-                @include('trades.partials.show-item', ['item' => $item, 'mutationColors' => $mutationColors])
-              @endforeach
-            </div>
-          </div>
+          <div class="trades-show__well" data-offer-well="{{ $side['source'] }}"></div>
         </section>
       @endforeach
     </div>
@@ -513,7 +506,7 @@
         <div class="trades-offer__actions">
           <button type="button" class="trades-show__ghost" data-offer-close>Cancel</button>
           <button type="submit" class="trades-show__offer-btn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 8h11l-3-3M17 16H6l3 3"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#trades-icon-offer"/></svg>
             Send offer
           </button>
         </div>
@@ -700,10 +693,25 @@
       }
     }
 
+    function hydrateOfferWells() {
+      modal.querySelectorAll('[data-offer-well]').forEach((well) => {
+        if (well.childElementCount > 0) return;
+        const side = well.getAttribute('data-offer-well');
+        const sourceGrid = document.querySelector('.trades-show__panel--' + side + ' .trades-show__well > .trades-show__grid');
+        if (!sourceGrid) return;
+        const clone = sourceGrid.cloneNode(true);
+        clone.querySelectorAll('.is-tip-open').forEach((el) => el.classList.remove('is-tip-open'));
+        clone.querySelectorAll('.trades-item-tip').forEach((tip) => { tip.hidden = true; });
+        clone.querySelectorAll('img[fetchpriority]').forEach((img) => img.removeAttribute('fetchpriority'));
+        well.appendChild(clone);
+      });
+    }
+
     function setOpen(open) {
       modal.hidden = !open;
       document.body.classList.toggle('trades-offer-open', open);
       if (open) {
+        hydrateOfferWells();
         if (error) error.textContent = '';
         updateOfferQuota(contactQuota);
       }

@@ -12,17 +12,35 @@ class TradeStatsService
      */
     public function forUser(TradeUser $user): array
     {
-        $owned = TradeListing::query()->where('owner_user_id', $user->id);
-        $involved = TradeListing::query()->where(function ($q) use ($user): void {
-            $q->where('owner_user_id', $user->id)->orWhere('counterparty_user_id', $user->id);
-        });
+        $uid = (int) $user->id;
+        $row = TradeListing::query()
+            ->selectRaw(
+                'COALESCE(SUM(CASE WHEN owner_user_id = ? THEN 1 ELSE 0 END), 0) as trades_posted, '
+                .'COALESCE(SUM(CASE WHEN owner_user_id = ? AND counterparty_user_id IS NOT NULL THEN 1 ELSE 0 END), 0) as trades_accepted, '
+                .'COALESCE(SUM(CASE WHEN counterparty_user_id = ? THEN 1 ELSE 0 END), 0) as trades_joined, '
+                .'COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as trades_completed, '
+                .'COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as trades_failed, '
+                .'COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as trades_disputed',
+                [
+                    $uid,
+                    $uid,
+                    $uid,
+                    TradeListing::STATUS_COMPLETED,
+                    TradeListing::STATUS_FAILED,
+                    TradeListing::STATUS_DISPUTED,
+                ]
+            )
+            ->where(function ($q) use ($uid): void {
+                $q->where('owner_user_id', $uid)->orWhere('counterparty_user_id', $uid);
+            })
+            ->first();
 
-        $posted = (clone $owned)->count();
-        $accepted = (clone $owned)->whereNotNull('counterparty_user_id')->count();
-        $joined = TradeListing::query()->where('counterparty_user_id', $user->id)->count();
-        $completed = (clone $involved)->where('status', TradeListing::STATUS_COMPLETED)->count();
-        $failed = (clone $involved)->where('status', TradeListing::STATUS_FAILED)->count();
-        $disputed = (clone $involved)->where('status', TradeListing::STATUS_DISPUTED)->count();
+        $posted = (int) ($row?->trades_posted ?? 0);
+        $accepted = (int) ($row?->trades_accepted ?? 0);
+        $joined = (int) ($row?->trades_joined ?? 0);
+        $completed = (int) ($row?->trades_completed ?? 0);
+        $failed = (int) ($row?->trades_failed ?? 0);
+        $disputed = (int) ($row?->trades_disputed ?? 0);
         $closed = $completed + $failed;
 
         return [

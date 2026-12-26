@@ -1,10 +1,19 @@
 @extends('seo.sab.layout')
 
+@once
+@push('head')
+<link rel="stylesheet" href="/static/css/sab-lists.css?v={{ filemtime(public_path('static/css/sab-lists.css')) }}" />
+@endpush
+@endonce
+
 @section('content')
 @php
   $listPerPage = (int) ($listPerPage ?? \App\Services\Seo\SabRenderService::VALUE_LIST_PER_PAGE);
   $ssrRows = $ssrValueListRows ?? array_slice($valueListRows ?? [], 0, $listPerPage);
   $trackedTotal = (int) ($listStatTotal ?? count($valueListRows ?? []));
+  $ssrRenderedCount = count($ssrRows);
+  $initialRemaining = max(0, $trackedTotal - $ssrRenderedCount);
+  $initialNextBatch = min($listPerPage, $initialRemaining);
   $demandFilters = ['ALL', 'AMAZING', 'HIGH', 'NORMAL', 'LOW', 'TERRIBLE'];
   $trendFilters = ['ALL', 'RISING', 'STABLE', 'LOWERING'];
   $formatCompactRobux = static function (?float $value): string {
@@ -50,446 +59,6 @@
     };
   };
 @endphp
-<style>
-  #brainrot-search { color: #f1f5f9; }
-  #brainrot-search::placeholder {
-    color: #475569;
-    opacity: 1;
-  }
-  #brainrot-search::-webkit-input-placeholder { color: #475569; }
-  #brainrot-search::-moz-placeholder { color: #475569; opacity: 1; }
-  #brainrot-search:-webkit-autofill,
-  #brainrot-search:-webkit-autofill:hover,
-  #brainrot-search:-webkit-autofill:focus {
-    -webkit-box-shadow: 0 0 0 100px #0f172a inset;
-    -webkit-text-fill-color: #f1f5f9;
-    caret-color: #f1f5f9;
-    transition: background-color 99999s ease-out 0s;
-  }
-  .sab-vl-hero-label {
-    display: inline-flex;
-    align-items: center;
-    gap: .375rem;
-    border: 1px solid rgba(34, 211, 238, .28);
-    background: rgba(6, 182, 212, .1);
-    border-radius: 9999px;
-    color: #67e8f9;
-    font-size: .6875rem;
-    font-weight: 800;
-    letter-spacing: .08em;
-    padding: .25rem .625rem;
-    text-transform: uppercase;
-  }
-  .sab-vl-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: stretch;
-    gap: .625rem;
-    margin-bottom: .5rem;
-  }
-  .sab-vl-meta-line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: .25rem .35rem;
-    margin: 0 0 .875rem;
-    color: #94a3b8;
-    font-size: .8125rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .sab-vl-meta-num {
-    color: #22d3ee;
-    font-size: 1rem;
-    font-weight: 900;
-    letter-spacing: -.02em;
-  }
-  .sab-vl-today {
-    margin-top: .875rem;
-    max-width: 36rem;
-  }
-  .sab-vl-today__title {
-    margin: 0;
-    color: #cbd5e1;
-    font-size: .6875rem;
-    font-weight: 800;
-    letter-spacing: .08em;
-    text-transform: uppercase;
-  }
-  .sab-vl-today__list {
-    display: grid;
-    gap: .375rem;
-    margin-top: .5rem;
-  }
-  .sab-vl-today__row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: .35rem .5rem;
-    color: #94a3b8;
-    font-size: .8125rem;
-  }
-  .sab-vl-today__label {
-    min-width: 5.5rem;
-    font-weight: 700;
-  }
-  .sab-vl-today__name {
-    color: #e2e8f0;
-    font-weight: 700;
-    text-decoration: none;
-  }
-  a.sab-vl-today__name:hover {
-    color: #67e8f9;
-  }
-  .sab-vl-today__pct.is-up { color: #4ade80; font-weight: 800; }
-  .sab-vl-today__pct.is-down { color: #fb7185; font-weight: 800; }
-  .sab-vl-today__empty {
-    margin: .5rem 0 0;
-    color: #64748b;
-    font-size: .8125rem;
-  }
-  .sab-vl-search {
-    position: relative;
-    flex: 1 1 16rem;
-    min-width: 0;
-  }
-  .sab-vl-search svg {
-    position: absolute;
-    left: .875rem;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 1rem;
-    height: 1rem;
-    color: #64748b;
-    pointer-events: none;
-  }
-  .sab-vl-search input {
-    width: 100%;
-    min-height: 2.75rem;
-    border: 1px solid rgba(148, 163, 184, .22);
-    border-radius: .75rem;
-    background: rgba(15, 23, 42, .75);
-    color: #f1f5f9;
-    font-size: .9375rem;
-    font-weight: 600;
-    outline: none;
-    padding: .7rem .875rem .7rem 2.5rem;
-  }
-  .sab-vl-search input:focus {
-    border-color: rgba(34, 211, 238, .45);
-    box-shadow: 0 0 0 3px rgba(6, 182, 212, .16);
-  }
-  .sab-vl-sort {
-    position: relative;
-    flex: 0 0 auto;
-  }
-  .sab-vl-sort select {
-    appearance: none;
-    min-height: 2.75rem;
-    min-width: 8.5rem;
-    border: 1px solid rgba(148, 163, 184, .22);
-    border-radius: .75rem;
-    background: rgba(15, 23, 42, .75);
-    color: #e2e8f0;
-    font-size: .875rem;
-    font-weight: 700;
-    padding: .7rem 2.25rem .7rem .875rem;
-    cursor: pointer;
-  }
-  .sab-vl-sort svg {
-    position: absolute;
-    right: .7rem;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 1rem;
-    height: 1rem;
-    color: #64748b;
-    pointer-events: none;
-  }
-  .sab-vl-filters {
-    display: grid;
-    gap: .625rem;
-    margin-bottom: 1.25rem;
-  }
-  .sab-vl-filter-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: .5rem;
-  }
-  .sab-vl-filter-label {
-    display: inline-flex;
-    align-items: center;
-    gap: .3rem;
-    color: #94a3b8;
-    font-size: .6875rem;
-    font-weight: 800;
-    letter-spacing: .08em;
-    text-transform: uppercase;
-    min-width: 4.5rem;
-  }
-  .sab-vl-chip {
-    border: 1px solid rgba(148, 163, 184, .22);
-    border-radius: .5rem;
-    background: rgba(15, 23, 42, .55);
-    color: #94a3b8;
-    cursor: pointer;
-    font-size: .625rem;
-    font-weight: 800;
-    letter-spacing: .08em;
-    padding: .3rem .625rem;
-    text-transform: uppercase;
-    transition: border-color .15s ease, color .15s ease, background .15s ease;
-  }
-  .sab-vl-chip:hover {
-    border-color: rgba(148, 163, 184, .4);
-    color: #e2e8f0;
-  }
-  .sab-vl-chip.is-active {
-    background: rgba(226, 232, 240, .1);
-    border-color: rgba(226, 232, 240, .35);
-    color: #f8fafc;
-  }
-  .sab-vl-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 1rem;
-  }
-  @media (min-width: 640px) {
-    .sab-vl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (min-width: 1024px) {
-    .sab-vl-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
-  @media (min-width: 1280px) {
-    .sab-vl-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  }
-  .sab-vl-card {
-    display: flex;
-    flex-direction: column;
-    gap: .75rem;
-    min-width: 0;
-    border: 1px solid rgba(148, 163, 184, .16);
-    border-radius: 1rem;
-    background: linear-gradient(180deg, rgba(255,255,255,.03), transparent);
-    padding: 1rem;
-    text-decoration: none;
-    color: inherit;
-    transition: border-color .15s ease, transform .15s ease, background .15s ease;
-  }
-  a.sab-vl-card:hover,
-  a.sab-vl-card:focus-visible {
-    border-color: rgba(34, 211, 238, .4);
-    outline: none;
-    transform: translateY(-1px);
-  }
-  .sab-vl-card__head {
-    display: flex;
-    align-items: flex-start;
-    gap: .75rem;
-    min-width: 0;
-  }
-  .sab-vl-card__thumb {
-    position: relative;
-    width: 3.5rem;
-    height: 3.5rem;
-    flex-shrink: 0;
-    overflow: hidden;
-    border: 1px solid rgba(148, 163, 184, .22);
-    border-radius: .75rem;
-    background: #0f172a;
-  }
-  .sab-vl-card__thumb img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-  .sab-vl-card__title {
-    margin: 0;
-    color: #f1f5f9;
-    font-size: .875rem;
-    font-weight: 800;
-    line-height: 1.25;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .sab-vl-card__badges {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: .375rem;
-    margin-top: .35rem;
-  }
-  .sab-vl-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: .2rem;
-    min-width: 0;
-    padding: .15rem .4rem;
-    border-radius: .375rem;
-    border: 1px solid transparent;
-    font-size: .5625rem;
-    font-weight: 800;
-    letter-spacing: .08em;
-    line-height: 1.25;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-  .sab-vl-badge.is-up,
-  .sab-vl-badge.is-high {
-    background: rgba(34,197,94,.12);
-    color: #4ade80;
-    border-color: rgba(74,222,128,.28);
-  }
-  .sab-vl-badge.is-down,
-  .sab-vl-badge.is-bad {
-    background: rgba(244,63,94,.1);
-    color: #fb7185;
-    border-color: rgba(251,113,133,.28);
-  }
-  .sab-vl-badge.is-flat,
-  .sab-vl-badge.is-mid {
-    background: rgba(148,163,184,.1);
-    color: #cbd5e1;
-    border-color: rgba(148,163,184,.22);
-  }
-  .sab-vl-badge.is-low {
-    background: rgba(251,146,60,.1);
-    color: #fdba74;
-    border-color: rgba(251,146,60,.28);
-  }
-  .sab-vl-badge.is-og {
-    background: rgba(245,158,11,.12);
-    color: #fbbf24;
-    border-color: rgba(245,158,11,.28);
-  }
-  .sab-vl-badge.is-secret {
-    background: rgba(168,85,247,.12);
-    color: #c084fc;
-    border-color: rgba(168,85,247,.28);
-  }
-  .sab-vl-badge.is-god {
-    background: rgba(244,63,94,.12);
-    color: #fb7185;
-    border-color: rgba(244,63,94,.28);
-  }
-  .sab-vl-badge.is-legendary {
-    background: rgba(250,204,21,.12);
-    color: #fde047;
-    border-color: rgba(250,204,21,.28);
-  }
-  .sab-vl-badge.is-mythic {
-    background: rgba(56,189,248,.12);
-    color: #7dd3fc;
-    border-color: rgba(56,189,248,.28);
-  }
-  .sab-vl-trend-icon {
-    width: .75rem;
-    height: .75rem;
-    flex-shrink: 0;
-  }
-  .sab-vl-trend-icon.is-up { color: #4ade80; }
-  .sab-vl-trend-icon.is-down { color: #fb7185; }
-  .sab-vl-trend-icon.is-flat { color: #64748b; }
-  .sab-vl-value-box {
-    border: 1px solid rgba(34, 211, 238, .22);
-    border-radius: .75rem;
-    background: rgba(6, 182, 212, .08);
-    padding: .625rem .75rem;
-  }
-  .sab-vl-value-box__row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: .5rem;
-  }
-  .sab-vl-value-box__label {
-    display: inline-flex;
-    align-items: center;
-    gap: .35rem;
-    color: #67e8f9;
-    font-size: .625rem;
-    font-weight: 800;
-    letter-spacing: .08em;
-    text-transform: uppercase;
-  }
-  .sab-vl-value-box__amount {
-    display: inline-flex;
-    align-items: baseline;
-    gap: .25rem;
-    color: #f8fafc;
-    font-size: 1.125rem;
-    font-weight: 900;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -.02em;
-  }
-  .sab-vl-meta {
-    display: grid;
-    gap: .35rem;
-    border: 1px solid rgba(148, 163, 184, .14);
-    border-radius: .75rem;
-    background: rgba(15, 23, 42, .45);
-    padding: .625rem .75rem;
-    color: #94a3b8;
-    font-size: .6875rem;
-  }
-  .sab-vl-meta__row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: .5rem;
-  }
-  .sab-vl-meta__row strong {
-    color: #e2e8f0;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-  .sab-vl-delta.is-up { color: #4ade80; }
-  .sab-vl-delta.is-down { color: #fb7185; }
-  .sab-vl-delta.is-flat { color: #64748b; }
-  .sab-vl-muts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .35rem .5rem;
-    color: #64748b;
-    font-size: .5625rem;
-    font-weight: 700;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-  }
-  .sab-vl-muts span + span::before {
-    content: "·";
-    margin-right: .5rem;
-    color: #475569;
-  }
-  .sab-vl-empty {
-    grid-column: 1 / -1;
-    text-align: center;
-    padding: 2rem 1rem;
-    color: #94a3b8;
-    font-size: .875rem;
-  }
-  .sab-vl-load-wrap {
-    display: flex;
-    justify-content: center;
-    margin-top: 1.25rem;
-  }
-  .sab-vl-load-more {
-    min-height: 2.5rem;
-    border: 1px solid rgba(34, 211, 238, .35);
-    border-radius: .75rem;
-    background: rgba(6, 182, 212, .1);
-    color: #67e8f9;
-    cursor: pointer;
-    font-size: .8125rem;
-    font-weight: 800;
-    padding: .55rem 1rem;
-  }
-  .sab-vl-load-more:hover {
-    background: rgba(6, 182, 212, .18);
-  }
-  .sab-vl-load-more[hidden] { display: none; }
-</style>
 
 <header class="py-5">
   <span class="sab-vl-hero-label">Live market index</span>
@@ -575,7 +144,7 @@
   <p class="sab-vl-meta-line">
     <span id="brainrot-tracked-count"><strong class="sab-vl-meta-num">{{ number_format($trackedTotal) }}</strong> brainrots tracked</span>
     <span aria-hidden="true">·</span>
-    <span id="brainrot-search-count" aria-live="polite"><strong class="sab-vl-meta-num">{{ number_format(min($listPerPage, $trackedTotal)) }}</strong> matches</span>
+    <span id="brainrot-search-count" aria-live="polite"><strong class="sab-vl-meta-num">{{ number_format($trackedTotal) }}</strong> matches</span>
   </p>
 
   <div class="sab-vl-filters">
@@ -593,6 +162,13 @@
     </div>
   </div>
 
+  @once
+  <svg hidden aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <symbol id="sab-trend-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/></symbol>
+    <symbol id="sab-trend-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 17h6v-6"/><path d="m22 17-8.5-8.5-5 5L2 7"/></symbol>
+    <symbol id="sab-trend-flat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></symbol>
+  </svg>
+  @endonce
   <div id="brainrot-list" class="sab-vl-grid" data-values-grid>
     @foreach($ssrRows as $row)
     @php
@@ -625,7 +201,7 @@
       <div class="sab-vl-card__head">
         <div class="sab-vl-card__thumb">
           @if(!empty($row['img'] ?? $row['imageSrc'] ?? null))
-          <img src="{{ $row['img'] ?? $row['imageSrc'] }}" alt="{{ $name }}" width="56" height="56" loading="lazy" />
+          <img src="{{ $row['img'] ?? $row['imageSrc'] }}" alt="{{ $name }}" width="56" height="56"@if($loop->first) fetchpriority="high"@elseif($loop->index >= 6) loading="lazy"@endif decoding="async" />
           @endif
         </div>
         <div class="min-w-0 flex-1">
@@ -637,15 +213,14 @@
             @if($demandLabel !== '—')
             <span class="sab-vl-badge {{ $demandClass($demandLabel) }}">{{ $demandLabel }}</span>
             @endif
-            <svg class="sab-vl-trend-icon {{ $trendClass($trendLabel) }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              @if(strtolower($trendLabel) === 'rising')
-              <path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/>
-              @elseif(strtolower($trendLabel) === 'lowering')
-              <path d="M16 17h6v-6"/><path d="m22 17-8.5-8.5-5 5L2 7"/>
-              @else
-              <path d="M5 12h14"/>
-              @endif
-            </svg>
+            @php
+              $trendSym = match (strtolower($trendLabel)) {
+                'rising' => 'sab-trend-up',
+                'lowering' => 'sab-trend-down',
+                default => 'sab-trend-flat',
+              };
+            @endphp
+            <svg class="sab-vl-trend-icon {{ $trendClass($trendLabel) }}" viewBox="0 0 24 24" aria-hidden="true"><use href="#{{ $trendSym }}"/></svg>
           </div>
         </div>
       </div>
@@ -683,12 +258,12 @@
     @endforeach
   </div>
 
-  <div id="brainrot-search-empty" class="sab-vl-empty hidden" aria-live="polite">
+  <div id="brainrot-search-empty" class="sab-vl-empty{{ $trackedTotal === 0 ? '' : ' hidden' }}" aria-live="polite">
     <p class="font-semibold text-slate-100">{{ $t['search_empty'] }}</p>
   </div>
 
   <div class="sab-vl-load-wrap">
-    <button type="button" id="brainrot-load-more" class="sab-vl-load-more" hidden>Load more</button>
+    <button type="button" id="brainrot-load-more" class="sab-vl-load-more"@if($initialRemaining <= 0) hidden @endif>{{ $initialRemaining > 0 ? "Load {$initialNextBatch} more · {$initialRemaining} left" : 'Load more' }}</button>
   </div>
 
   <p class="text-xs text-slate-500 mt-4">{{ $t['value_list_updated'] }}</p>
@@ -712,15 +287,18 @@
   (() => {
     const PER_PAGE = {{ (int) $listPerPage }};
     const PRODUCT_PREFIX = {!! json_encode($productUrlPrefix ?? '', JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!};
-    let ALL_ROWS = {!! json_encode($listRows ?? [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!};
-    const DATA_URL = {!! json_encode($valueListDataUrl ?? '', JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!};
+    var DATA_URL = {!! json_encode($valueListDataUrl ?? '', JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!};
+    let ALL_ROWS = {!! !empty($valueListDataUrl) ? '[]' : json_encode($ssrRows ?? [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!};
+    const INITIAL_VISIBLE = {{ (int) $ssrRenderedCount }};
+    const INITIAL_TOTAL = {{ (int) $trackedTotal }};
     const input = document.getElementById('brainrot-search');
     const sortSelect = document.getElementById('brainrot-sort');
     const grid = document.getElementById('brainrot-list');
     const count = document.getElementById('brainrot-search-count');
+    const trackedCount = document.getElementById('brainrot-tracked-count');
     const empty = document.getElementById('brainrot-search-empty');
     const loadMoreBtn = document.getElementById('brainrot-load-more');
-    let total = ALL_ROWS.length;
+    let total = ALL_ROWS.length > 0 ? ALL_ROWS.length : INITIAL_TOTAL;
     const normalize = v => String(v || '').toLowerCase().replace(/\s+/g, ' ').trim();
     const esc = s => String(s ?? '')
       .replace(/&/g, '&amp;')
@@ -728,10 +306,16 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+    const imgAttrs = idx => idx === 0
+      ? 'fetchpriority="high" decoding="async"'
+      : (idx < 6 ? 'decoding="async"' : 'loading="lazy" decoding="async"');
 
-    let visibleCount = Math.min(PER_PAGE, total);
+    let visibleCount = INITIAL_VISIBLE > 0 ? INITIAL_VISIBLE : Math.min(PER_PAGE, total);
     let demandFilter = 'ALL';
     let trendFilter = 'ALL';
+    let dataLoaded = !DATA_URL;
+    let loadPromise = null;
+    let searchTimer = null;
 
     const demandClass = label => {
       const key = normalize(label);
@@ -772,21 +356,21 @@
     const trendIcon = label => {
       const key = normalize(label);
       if (key === 'rising') {
-        return '<svg class="sab-vl-trend-icon is-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/></svg>';
+        return '<svg class="sab-vl-trend-icon is-up" viewBox="0 0 24 24" aria-hidden="true"><use href="#sab-trend-up"/></svg>';
       }
       if (key === 'lowering') {
-        return '<svg class="sab-vl-trend-icon is-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 17h6v-6"/><path d="m22 17-8.5-8.5-5 5L2 7"/></svg>';
+        return '<svg class="sab-vl-trend-icon is-down" viewBox="0 0 24 24" aria-hidden="true"><use href="#sab-trend-down"/></svg>';
       }
-      return '<svg class="sab-vl-trend-icon is-flat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14"/></svg>';
+      return '<svg class="sab-vl-trend-icon is-flat" viewBox="0 0 24 24" aria-hidden="true"><use href="#sab-trend-flat"/></svg>';
     };
 
-    const cardHtml = row => {
+    const cardHtml = (row, idx) => {
       const canOpen = !!row.link && !!row.s;
       const href = canOpen ? `${PRODUCT_PREFIX}/products/${row.s}` : '';
       const tagOpen = canOpen ? `<a class="sab-vl-card" href="${esc(href)}">` : '<div class="sab-vl-card">';
       const tagClose = canOpen ? '</a>' : '</div>';
       const thumb = row.img
-        ? `<img src="${esc(row.img)}" alt="${esc(row.n)}" width="56" height="56" loading="lazy" />`
+        ? `<img src="${esc(row.img)}" alt="${esc(row.n)}" width="56" height="56" ${imgAttrs(idx)} />`
         : '';
       const rarity = row.r
         ? `<span class="sab-vl-badge ${rarityClass(row.rk || '')}">${esc(row.r)}</span>`
@@ -866,58 +450,96 @@
       if (resetVisible) visibleCount = Math.min(PER_PAGE, filtered.length);
       visibleCount = Math.min(Math.max(visibleCount, 0), filtered.length);
       const slice = filtered.slice(0, visibleCount);
-      grid.innerHTML = slice.map(cardHtml).join('');
-      count.innerHTML = `<strong class="sab-vl-meta-num">${filtered.length.toLocaleString()}</strong> matches`;
-      empty.classList.toggle('hidden', filtered.length !== 0);
-      const remaining = Math.max(0, filtered.length - visibleCount);
-      if (remaining > 0) {
-        const nextBatch = Math.min(PER_PAGE, remaining);
-        loadMoreBtn.hidden = false;
-        loadMoreBtn.textContent = `Load ${nextBatch} more · ${remaining} left`;
-      } else {
-        loadMoreBtn.hidden = true;
+      if (grid) {
+        grid.innerHTML = slice.map((row, idx) => cardHtml(row, idx)).join('');
       }
+      if (count) {
+        count.innerHTML = `<strong class="sab-vl-meta-num">${filtered.length.toLocaleString()}</strong> matches`;
+      }
+      empty?.classList.toggle('hidden', filtered.length !== 0);
+      const remaining = Math.max(0, filtered.length - visibleCount);
+      if (loadMoreBtn) {
+        if (remaining > 0) {
+          const nextBatch = Math.min(PER_PAGE, remaining);
+          loadMoreBtn.hidden = false;
+          loadMoreBtn.textContent = `Load ${nextBatch} more · ${remaining} left`;
+        } else {
+          loadMoreBtn.hidden = true;
+        }
+      }
+    };
+
+    const ensureDataLoaded = () => {
+      if (dataLoaded) return Promise.resolve(true);
+      if (loadPromise) return loadPromise;
+      loadPromise = fetch(DATA_URL, { credentials: 'same-origin' })
+        .then(response => {
+          if (!response.ok) throw new Error(`Value list request failed: ${response.status}`);
+          return response.json();
+        })
+        .then(payload => {
+          if (!payload || !Array.isArray(payload.rows)) throw new Error('Value list payload is invalid.');
+          ALL_ROWS = payload.rows;
+          total = ALL_ROWS.length;
+          if (trackedCount) {
+            trackedCount.innerHTML = `<strong class="sab-vl-meta-num">${total.toLocaleString()}</strong> brainrots tracked`;
+          }
+          dataLoaded = true;
+          return true;
+        })
+        .catch(error => {
+          loadPromise = null;
+          console.error('SAB value list data failed', error);
+          return false;
+        });
+      return loadPromise;
     };
 
     document.querySelectorAll('[data-demand-filter]').forEach(btn => {
       btn.addEventListener('click', () => {
-        demandFilter = btn.getAttribute('data-demand-filter') || 'ALL';
-        setChipActive('demand', demandFilter);
-        update({ resetVisible: true });
+        ensureDataLoaded().then(ok => {
+          if (!ok) return;
+          demandFilter = btn.getAttribute('data-demand-filter') || 'ALL';
+          setChipActive('demand', demandFilter);
+          update({ resetVisible: true });
+        });
       });
     });
     document.querySelectorAll('[data-trend-filter]').forEach(btn => {
       btn.addEventListener('click', () => {
-        trendFilter = btn.getAttribute('data-trend-filter') || 'ALL';
-        setChipActive('trend', trendFilter);
+        ensureDataLoaded().then(ok => {
+          if (!ok) return;
+          trendFilter = btn.getAttribute('data-trend-filter') || 'ALL';
+          setChipActive('trend', trendFilter);
+          update({ resetVisible: true });
+        });
+      });
+    });
+    input?.addEventListener('focus', () => {
+      ensureDataLoaded();
+    }, { passive: true });
+    input?.addEventListener('input', () => {
+      if (searchTimer) clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        ensureDataLoaded().then(ok => {
+          if (!ok) return;
+          update({ resetVisible: true });
+        });
+      }, 100);
+    });
+    sortSelect?.addEventListener('change', () => {
+      ensureDataLoaded().then(ok => {
+        if (!ok) return;
         update({ resetVisible: true });
       });
     });
-    input?.addEventListener('input', () => update({ resetVisible: true }));
-    sortSelect?.addEventListener('change', () => update({ resetVisible: true }));
     loadMoreBtn?.addEventListener('click', () => {
-      visibleCount += PER_PAGE;
-      update();
+      ensureDataLoaded().then(ok => {
+        if (!ok) return;
+        visibleCount += PER_PAGE;
+        update();
+      });
     });
-
-    update({ resetVisible: true });
-
-    const loadAllRows = async () => {
-      if (!DATA_URL) return;
-      try {
-        const response = await fetch(DATA_URL, { credentials: 'same-origin' });
-        if (!response.ok) throw new Error(`Value list request failed: ${response.status}`);
-        const payload = await response.json();
-        if (!Array.isArray(payload.rows)) throw new Error('Value list payload is invalid.');
-        ALL_ROWS = payload.rows;
-        total = ALL_ROWS.length;
-        update({ resetVisible: true });
-      } catch (error) {
-        console.error('SAB value list data failed', error);
-      }
-    };
-
-    loadAllRows();
   })();
 </script>
 @endsection

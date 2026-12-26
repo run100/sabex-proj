@@ -8,6 +8,13 @@
     fn (array $guide): bool => $guide['slug'] !== $currentSlug
   ));
 @endphp
+@once
+<svg hidden aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+  <symbol id="sab-news-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+    <path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"></path>
+  </symbol>
+</svg>
+@endonce
 <aside class="sab-news-sidebar" aria-label="{{ $t['news_sidebar_aria'] ?? 'On this page, SAB tools and popular guides' }}">
   @if(!empty($toc))
   <section class="sab-news-side-panel sab-news-sidebar-toc" aria-labelledby="sab-news-toc-title">
@@ -32,7 +39,7 @@
           <span class="sab-news-tool-name">{{ $t['news_tools_value_list'] ?? 'SAB Values' }}</span>
           <span class="sab-news-tool-desc">{{ $t['news_tools_value_list_desc'] ?? 'Current trading values & trends' }}</span>
         </span>
-        <svg class="sab-news-tool-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        <svg class="sab-news-tool-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#sab-news-chevron-right"/></svg>
       </a>
       <a href="{{ $pageHref(\App\Services\Seo\SabRenderService::PAGE_TRADING_CALCULATOR) }}" class="sab-news-tool-link">
         <span class="sab-news-tool-icon" aria-hidden="true">
@@ -42,7 +49,7 @@
           <span class="sab-news-tool-name">{{ $t['news_tools_calculator'] ?? 'Trading Calculator' }}</span>
           <span class="sab-news-tool-desc">{{ $t['news_tools_calculator_desc'] ?? 'Compare offers and check W/F/L' }}</span>
         </span>
-        <svg class="sab-news-tool-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        <svg class="sab-news-tool-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#sab-news-chevron-right"/></svg>
       </a>
       <a href="{{ $pageHref(\App\Services\Seo\SabRenderService::PAGE_EXIST_COUNTS_LIST) }}" class="sab-news-tool-link">
         <span class="sab-news-tool-icon" aria-hidden="true">
@@ -52,7 +59,7 @@
           <span class="sab-news-tool-name">{{ $t['news_tools_exist_count'] ?? 'Exist Count List' }}</span>
           <span class="sab-news-tool-desc">{{ $t['news_tools_exist_count_desc'] ?? 'Check supply and rarity signals' }}</span>
         </span>
-        <svg class="sab-news-tool-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        <svg class="sab-news-tool-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#sab-news-chevron-right"/></svg>
       </a>
       <a href="{{ $pageHref(\App\Services\Seo\SabRenderService::PAGE_CODES) }}" class="sab-news-tool-link">
         <span class="sab-news-tool-icon" aria-hidden="true">
@@ -62,7 +69,7 @@
           <span class="sab-news-tool-name">{{ $t['news_tools_codes'] ?? 'Steal a Brainrot Codes' }}</span>
           <span class="sab-news-tool-desc">{{ $t['news_tools_codes_desc'] ?? 'Latest codes, rewards and updates' }}</span>
         </span>
-        <svg class="sab-news-tool-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        <svg class="sab-news-tool-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#sab-news-chevron-right"/></svg>
       </a>
       <a href="{{ $pageHref(\App\Services\Seo\SabRenderService::PAGE_EXIST_COUNT_GALLERY) }}" class="sab-news-tool-link">
         <span class="sab-news-tool-icon" aria-hidden="true">
@@ -72,7 +79,7 @@
           <span class="sab-news-tool-name">{{ $t['news_tools_gallery'] ?? 'Exist Count Gallery' }}</span>
           <span class="sab-news-tool-desc">{{ $t['news_tools_gallery_desc'] ?? 'Browse Brainrots visually' }}</span>
         </span>
-        <svg class="sab-news-tool-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        <svg class="sab-news-tool-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#sab-news-chevron-right"/></svg>
       </a>
     </div>
     <a href="{{ $pageHref(\App\Services\Seo\SabRenderService::PAGE_TRADING_CALCULATOR) }}" class="sab-news-tool-cta">
@@ -94,7 +101,7 @@
           <span class="sab-news-tool-name">{{ $guide['title'] }}</span>
           <span class="sab-news-tool-desc">{{ $guide['desc'] }}</span>
         </span>
-        <svg class="sab-news-tool-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        <svg class="sab-news-tool-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#sab-news-chevron-right"/></svg>
       </a>
       @endforeach
     </div>

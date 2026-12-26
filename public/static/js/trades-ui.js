@@ -1,20 +1,60 @@
 (function () {
-  if (!window.Vue) return;
+  var MAX_TOASTS = 4;
+  var DEFAULT_DURATION = 3200;
+  var stack = null;
 
-  var app = Vue.createApp({
-    template: '<Toaster theme="dark" position="top-right" :rich-colors="true" :offset="{ top: 16, right: 0 }" :mobile-offset="{ top: 16, right: 0 }" />',
-  });
-  if (window.ElementPlus) {
-    app.use(ElementPlus);
+  function ensureStack() {
+    if (stack && stack.isConnected) return stack;
+    var root = document.getElementById('trades-ui') || document.body;
+    stack = document.createElement('ol');
+    stack.className = 'trades-toast-stack';
+    stack.setAttribute('role', 'status');
+    stack.setAttribute('aria-live', 'polite');
+    stack.setAttribute('aria-atomic', 'false');
+    root.appendChild(stack);
+    return stack;
   }
-  if (window.VueSonner) {
-    app.use(VueSonner);
-  }
-  app.mount('#trades-ui');
 
-  window.tradesToast = function (message) {
-    if (window.toast && typeof window.toast.success === 'function') {
-      window.toast.success(message, { position: 'top-right' });
+  function dismiss(item) {
+    if (!item || item.dataset.removing === '1') return;
+    item.dataset.removing = '1';
+    item.classList.add('is-leaving');
+    window.setTimeout(function () {
+      if (item.parentNode) item.parentNode.removeChild(item);
+    }, 220);
+  }
+
+  function show(message, tone, options) {
+    var text = String(message || '').trim();
+    if (!text) return;
+    var list = ensureStack();
+    while (list.children.length >= MAX_TOASTS) {
+      list.removeChild(list.lastElementChild);
     }
+
+    var item = document.createElement('li');
+    item.className = 'trades-toast-item trades-toast-item--' + (tone || 'info');
+    item.textContent = text;
+    item.addEventListener('click', function () {
+      dismiss(item);
+    });
+    list.insertBefore(item, list.firstChild);
+
+    var duration = options && typeof options.duration === 'number'
+      ? Math.max(800, options.duration)
+      : DEFAULT_DURATION;
+    window.setTimeout(function () {
+      dismiss(item);
+    }, duration);
+  }
+
+  window.toast = {
+    success: function (message, options) { show(message, 'success', options); },
+    error: function (message, options) { show(message, 'error', options); },
+    info: function (message, options) { show(message, 'info', options); },
+  };
+
+  window.tradesToast = function (message, options) {
+    window.toast.success(message, options);
   };
 })();

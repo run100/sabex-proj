@@ -36,13 +36,14 @@
   $ecSort = $row['e'] ?? '';
   $ecSortTier = $row['tier'] ?? 2;
   $searchText = (string) ($row['q'] ?? '');
+  $rowIndex = isset($index) ? (int) $index : 999;
 @endphp
 <tr class="sab-rarity-row {{ $badgeClass }}{{ $canOpen ? ' is-clickable' : '' }}"
     data-search="{{ $searchText }}"
     data-rarity="{{ $rarityKey }}"
     data-sort-exist="{{ $ecSort }}"
     data-sort-tier="{{ $ecSortTier }}"
-    @if($canOpen) onclick="location.href='{{ $href }}'" @endif>
+    @if($canOpen) data-row-href="{{ $href }}" @endif>
   <td class="sab-col-brainrot sab-ecl-td">
     @if($canOpen)
     <a href="{{ $href }}" class="sab-brainrot-link sab-ecl-link">
@@ -50,7 +51,7 @@
     <div class="sab-brainrot-link sab-ecl-link">
     @endif
       @if($img !== '')
-      <img src="{{ $img }}" alt="{{ $name }}" width="64" height="64" class="sab-brainrot-thumb sab-ecl-thumb" loading="lazy" />
+      <img src="{{ $img }}" alt="{{ $name }}" width="64" height="64" class="sab-brainrot-thumb sab-ecl-thumb"@if($rowIndex === 0) fetchpriority="high"@elseif($rowIndex >= 6) loading="lazy"@endif decoding="async" />
       @else
       <div class="sab-brainrot-thumb sab-ecl-thumb"></div>
       @endif
@@ -89,7 +90,7 @@
     <div class="sab-mut-chips">
       @if($mn !== '')
         @if($mutHref !== '')
-        <a href="{{ $mutHref }}" title="{{ $mn }}" onclick="event.stopPropagation()" class="sab-mut-chip">
+        <a href="{{ $mutHref }}" title="{{ $mn }}" class="sab-mut-chip">
           <span class="sab-mut-chip-label sab-mut-chip-label-m" aria-hidden="true"></span>
           @if($mc !== null)<span class="sab-mut-chip-count">{{ $mc }}</span>@endif
         </a>
@@ -102,7 +103,7 @@
       @endif
       @if($tn !== '')
         @if($traitHref !== '')
-        <a href="{{ $traitHref }}" title="{{ $tn }}" onclick="event.stopPropagation()" class="sab-mut-chip">
+        <a href="{{ $traitHref }}" title="{{ $tn }}" class="sab-mut-chip">
           <span class="sab-mut-chip-label sab-mut-chip-label-t" aria-hidden="true"></span>
           @if($tc !== null)<span class="sab-mut-chip-count">{{ $tc }}</span>@endif
         </a>
@@ -118,7 +119,7 @@
       <div>
         @if($mn !== '')
           @if($mutHref !== '')
-          <a href="{{ $mutHref }}" onclick="event.stopPropagation()" class="sab-ecl-mut-row group">
+          <a href="{{ $mutHref }}" class="sab-ecl-mut-row group">
             <span class="sab-mut-name sab-ecl-mut-name">{{ $mn }}</span>
             @if($mc !== null)<span class="sab-mut-count">{{ $mc }}</span>@endif
           </a>
@@ -135,7 +136,7 @@
       @if($tn !== '')
       <div class="sab-ecl-mut-second">
         @if($traitHref !== '')
-        <a href="{{ $traitHref }}" onclick="event.stopPropagation()" class="sab-ecl-mut-row group">
+        <a href="{{ $traitHref }}" class="sab-ecl-mut-row group">
           <span class="sab-mut-name sab-ecl-mut-name">{{ $tn }}</span>
           @if($tc !== null)<span class="sab-mut-count">{{ $tc }}</span>@endif
         </a>

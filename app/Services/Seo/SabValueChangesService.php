@@ -6,6 +6,7 @@ use App\Models\SeoGame;
 use App\Models\SeoItem;
 use App\Models\SeoSite;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -18,12 +19,60 @@ class SabValueChangesService
     /** @var list<int> */
     public const ALLOWED_DAY_WINDOWS = [1, 7, 14, 30];
 
+    private const CACHE_TTL_SECONDS = 900;
+
+    private const DAILY_JSON_CACHE_TTL_SECONDS = 7200;
+
+    private const CACHE_KEY_PREFIX = 'sab:value-changes:v1:';
+
+    /** @var array<string, list<array<string, mixed>>> */
+    private array $windowRowsCache = [];
+
+    /** @var array<string, ?Carbon> */
+    private array $latestObservedCache = [];
+
+    private ?SeoGame $resolvedGame = null;
+
+    private bool $gameResolved = false;
+
+    private ?bool $observationsTableExists = null;
+
+    public static function forgetCache(?int $gameId = null): void
+    {
+        app()->forgetInstance(self::class);
+
+        try {
+            if ($gameId === null) {
+                $site = SeoSite::query()->where('slug', SabRenderService::SITE_SLUG)->first();
+                $gameId = $site
+                    ? SeoGame::query()
+                        ->where('seo_site_id', $site->id)
+                        ->where('slug', self::GAME_SLUG)
+                        ->value('id')
+                    : null;
+            }
+        } catch (\Throwable) {
+            return;
+        }
+
+        if ($gameId === null) {
+            return;
+        }
+
+        $today = Carbon::now()->toDateString();
+        Cache::forget(self::CACHE_KEY_PREFIX.'daily-json:'.$gameId.':'.$today);
+        foreach (self::ALLOWED_DAY_WINDOWS as $days) {
+            Cache::forget(self::CACHE_KEY_PREFIX.'window:'.$gameId.':'.$days.':'.$today);
+            Cache::forget(self::CACHE_KEY_PREFIX.'latest:'.$gameId.':'.$days.':'.$today);
+        }
+    }
+
     /**
      * @return list<array<string, mixed>>
      */
     public function changes(int $days = 7, ?string $direction = null, string $sort = 'recent', int $limit = 200): array
     {
-        if (! Schema::hasTable('seo_item_observations')) {
+        if (! $this->observationsTableExists()) {
             return [];
         }
 
@@ -35,60 +84,32 @@ class SabValueChangesService
         $days = $this->normalizeDays($days);
         $direction = $this->normalizeDirection($direction);
         $sort = $this->normalizeSort($sort);
-        if ($days === 1) {
-            return $this->changesFromPriceHistoryJson($game, $direction, $sort, $limit);
-        }
-        $since = Carbon::now()->subDays($days)->startOfDay();
-
-        $ranked = DB::table('seo_item_observations as observation')
-            ->join('seo_item_variants as variant', 'variant.id', '=', 'observation.seo_item_variant_id')
-            ->join('seo_items as item', 'item.id', '=', 'variant.seo_item_id')
-            ->join('seo_value_sources as source', 'source.id', '=', 'observation.seo_value_source_id')
-            ->where('item.seo_game_id', $game->id)
-            ->where('item.is_listed', true)
-            ->where('variant.variant_key', 'base')
-            ->where('source.slug', self::SOURCE_SLUG)
-            ->whereNotNull('observation.value_normalized')
-            ->where('observation.observed_at', '>=', $since)
-            ->select([
-                'observation.id',
-                'observation.observed_at',
-                'observation.value_raw',
-                'observation.value_normalized',
-                'observation.demand',
-                'item.slug as item_slug',
-                'item.name as item_name',
-                'item.display_name as item_display_name',
-                'item.rarity as item_rarity',
-            ])
-            ->selectRaw('lag(observation.value_raw) over (partition by observation.seo_item_variant_id, observation.seo_value_source_id order by observation.observed_at, observation.id) as before_raw')
-            ->selectRaw('lag(observation.value_normalized) over (partition by observation.seo_item_variant_id, observation.seo_value_source_id order by observation.observed_at, observation.id) as before_normalized')
-            ->selectRaw('lag(observation.demand) over (partition by observation.seo_item_variant_id, observation.seo_value_source_id order by observation.observed_at, observation.id) as before_demand');
-
-        $query = DB::query()->fromSub($ranked, 'ranked')
-            ->whereNotNull('before_raw')
-            ->where(function ($builder): void {
-                $builder->whereColumn('before_raw', '!=', 'value_raw')
-                    ->orWhereRaw("coalesce(before_demand, '') <> coalesce(demand, '')");
-            });
+        $rows = $this->baseChangesForWindow($game, $days);
 
         if ($direction === 'up') {
-            $query->whereRaw('cast(value_normalized as decimal(20,4)) > cast(before_normalized as decimal(20,4))');
+            $rows = array_values(array_filter(
+                $rows,
+                static fn (array $row): bool => ($row['delta'] ?? null) !== null && (float) $row['delta'] > 0.0,
+            ));
         } elseif ($direction === 'down') {
-            $query->whereRaw('cast(value_normalized as decimal(20,4)) < cast(before_normalized as decimal(20,4))');
+            $rows = array_values(array_filter(
+                $rows,
+                static fn (array $row): bool => ($row['delta'] ?? null) !== null && (float) $row['delta'] < 0.0,
+            ));
         }
 
         if ($sort === 'biggest') {
-            $query->orderByRaw('abs(cast(value_normalized as decimal(20,4)) - cast(before_normalized as decimal(20,4))) desc');
-        } else {
-            $query->orderByDesc('observed_at')->orderByDesc('id');
+            usort($rows, static function (array $left, array $right): int {
+                $cmp = abs((float) ($right['delta'] ?? 0)) <=> abs((float) ($left['delta'] ?? 0));
+                if ($cmp !== 0) {
+                    return $cmp;
+                }
+
+                return strcmp((string) ($right['observedAt'] ?? ''), (string) ($left['observedAt'] ?? ''));
+            });
         }
 
-        return $query
-            ->limit(max(1, $limit))
-            ->get()
-            ->map(fn (object $row): array => $this->mapRow($row))
-            ->all();
+        return array_slice($rows, 0, max(1, $limit));
     }
 
     /**
@@ -162,7 +183,7 @@ class SabValueChangesService
 
     public function latestObservedAt(int $days = 7): ?Carbon
     {
-        if (! Schema::hasTable('seo_item_observations')) {
+        if (! $this->observationsTableExists()) {
             return null;
         }
 
@@ -171,19 +192,32 @@ class SabValueChangesService
             return null;
         }
 
-        $since = Carbon::now()->subDays($this->normalizeDays($days))->startOfDay();
-        $latest = DB::table('seo_item_observations as observation')
-            ->join('seo_item_variants as variant', 'variant.id', '=', 'observation.seo_item_variant_id')
-            ->join('seo_items as item', 'item.id', '=', 'variant.seo_item_id')
-            ->join('seo_value_sources as source', 'source.id', '=', 'observation.seo_value_source_id')
-            ->where('item.seo_game_id', $game->id)
-            ->where('item.is_listed', true)
-            ->where('variant.variant_key', 'base')
-            ->where('source.slug', self::SOURCE_SLUG)
-            ->where('observation.observed_at', '>=', $since)
-            ->max('observation.observed_at');
+        $days = $this->normalizeDays($days);
+        $cacheKey = self::CACHE_KEY_PREFIX.'latest:'.$game->id.':'.$days.':'.Carbon::now()->toDateString();
+        if (array_key_exists($cacheKey, $this->latestObservedCache)) {
+            return $this->latestObservedCache[$cacheKey];
+        }
 
-        return $latest ? Carbon::parse($latest) : null;
+        $stored = Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($game, $days): string {
+            $since = Carbon::now()->subDays($days)->startOfDay();
+            $latest = DB::table('seo_item_observations as observation')
+                ->join('seo_item_variants as variant', 'variant.id', '=', 'observation.seo_item_variant_id')
+                ->join('seo_items as item', 'item.id', '=', 'variant.seo_item_id')
+                ->join('seo_value_sources as source', 'source.id', '=', 'observation.seo_value_source_id')
+                ->where('item.seo_game_id', $game->id)
+                ->where('item.is_listed', true)
+                ->where('variant.variant_key', 'base')
+                ->where('source.slug', self::SOURCE_SLUG)
+                ->where('observation.observed_at', '>=', $since)
+                ->max('observation.observed_at');
+
+            return $latest ? (string) $latest : '';
+        });
+
+        $parsed = $stored !== '' ? Carbon::parse($stored) : null;
+        $this->latestObservedCache[$cacheKey] = $parsed;
+
+        return $parsed;
     }
 
     public function normalizeDays(int $days): int
@@ -201,14 +235,103 @@ class SabValueChangesService
         return $sort === 'biggest' ? 'biggest' : 'recent';
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function baseChangesForWindow(SeoGame $game, int $days): array
+    {
+        $dayBucket = Carbon::now()->toDateString();
+        $cacheKey = self::CACHE_KEY_PREFIX.'window:'.$game->id.':'.$days.':'.$dayBucket;
+        if (array_key_exists($cacheKey, $this->windowRowsCache)) {
+            return $this->windowRowsCache[$cacheKey];
+        }
+
+        $rows = Cache::remember(
+            $cacheKey,
+            self::CACHE_TTL_SECONDS,
+            fn (): array => $days === 1
+                ? $this->loadDailyJsonChanges($game, $dayBucket)
+                : $this->loadObservationWindowChanges($game, $days),
+        );
+
+        $this->windowRowsCache[$cacheKey] = $rows;
+
+        return $rows;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function loadObservationWindowChanges(SeoGame $game, int $days): array
+    {
+        $since = Carbon::now()->subDays($days)->startOfDay();
+
+        $ranked = DB::table('seo_item_observations as observation')
+            ->join('seo_item_variants as variant', 'variant.id', '=', 'observation.seo_item_variant_id')
+            ->join('seo_items as item', 'item.id', '=', 'variant.seo_item_id')
+            ->join('seo_value_sources as source', 'source.id', '=', 'observation.seo_value_source_id')
+            ->where('item.seo_game_id', $game->id)
+            ->where('item.is_listed', true)
+            ->where('variant.variant_key', 'base')
+            ->where('source.slug', self::SOURCE_SLUG)
+            ->whereNotNull('observation.value_normalized')
+            ->where('observation.observed_at', '>=', $since)
+            ->select([
+                'observation.id',
+                'observation.observed_at',
+                'observation.value_raw',
+                'observation.value_normalized',
+                'observation.demand',
+                'item.slug as item_slug',
+                'item.name as item_name',
+                'item.display_name as item_display_name',
+                'item.rarity as item_rarity',
+            ])
+            ->selectRaw('lag(observation.value_raw) over (partition by observation.seo_item_variant_id, observation.seo_value_source_id order by observation.observed_at, observation.id) as before_raw')
+            ->selectRaw('lag(observation.value_normalized) over (partition by observation.seo_item_variant_id, observation.seo_value_source_id order by observation.observed_at, observation.id) as before_normalized')
+            ->selectRaw('lag(observation.demand) over (partition by observation.seo_item_variant_id, observation.seo_value_source_id order by observation.observed_at, observation.id) as before_demand');
+
+        return DB::query()->fromSub($ranked, 'ranked')
+            ->whereNotNull('before_raw')
+            ->where(function ($builder): void {
+                $builder->whereColumn('before_raw', '!=', 'value_raw')
+                    ->orWhereRaw("coalesce(before_demand, '') <> coalesce(demand, '')");
+            })
+            ->orderByDesc('observed_at')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (object $row): array => $this->mapRow($row))
+            ->all();
+    }
+
+    private function observationsTableExists(): bool
+    {
+        if ($this->observationsTableExists === true) {
+            return true;
+        }
+        if ($this->observationsTableExists === false && ! app()->runningUnitTests()) {
+            return false;
+        }
+
+        return $this->observationsTableExists = Schema::hasTable('seo_item_observations');
+    }
+
     private function resolveGame(): ?SeoGame
     {
+        if ($this->resolvedGame !== null) {
+            return $this->resolvedGame;
+        }
+        if ($this->gameResolved && ! app()->runningUnitTests()) {
+            return null;
+        }
+
+        $this->gameResolved = true;
         $site = SeoSite::query()->where('slug', SabRenderService::SITE_SLUG)->first();
         if ($site === null) {
             return null;
         }
 
-        return SeoGame::query()
+        return $this->resolvedGame = SeoGame::query()
             ->where('seo_site_id', $site->id)
             ->where('slug', self::GAME_SLUG)
             ->first();
@@ -219,78 +342,73 @@ class SabValueChangesService
      *
      * @return list<array<string, mixed>>
      */
-    private function changesFromPriceHistoryJson(SeoGame $game, ?string $direction, string $sort, int $limit): array
+    private function loadDailyJsonChanges(SeoGame $game, ?string $dayBucket = null): array
     {
-        $today = Carbon::now()->toDateString();
-        $writer = app(SabPriceHistoryWriter::class);
-        $rows = [];
+        $today = $dayBucket ?? Carbon::now()->toDateString();
+        $cacheKey = self::CACHE_KEY_PREFIX.'daily-json:'.$game->id.':'.$today;
 
-        $items = SeoItem::query()
-            ->where('seo_game_id', $game->id)
-            ->where('is_listed', true)
-            ->with(['variants' => fn ($query) => $query->where('variant_key', 'base')])
-            ->get(['id', 'slug', 'name', 'display_name', 'rarity']);
+        return Cache::remember(
+            $cacheKey,
+            self::DAILY_JSON_CACHE_TTL_SECONDS,
+            function () use ($game, $today): array {
+                $writer = app(SabPriceHistoryWriter::class);
+                $rows = [];
 
-        foreach ($items as $item) {
-            $base = $item->variants->first();
-            if ($base === null) {
-                continue;
-            }
-            $series = $writer->read((string) $item->slug)['variants'][(string) $base->id] ?? [];
-            $points = [];
-            foreach (is_array($series) ? $series : [] as $point) {
-                if (! is_array($point) || ! isset($point['date'], $point['value']) || ! is_numeric($point['value'])) {
-                    continue;
+                $items = SeoItem::query()
+                    ->where('seo_game_id', $game->id)
+                    ->where('is_listed', true)
+                    ->with(['variants' => fn ($query) => $query->where('variant_key', 'base')])
+                    ->get(['id', 'slug', 'name', 'display_name', 'rarity']);
+
+                foreach ($items as $item) {
+                    $base = $item->variants->first();
+                    if ($base === null) {
+                        continue;
+                    }
+                    $series = $writer->read((string) $item->slug)['variants'][(string) $base->id] ?? [];
+                    $points = [];
+                    foreach (is_array($series) ? $series : [] as $point) {
+                        if (! is_array($point) || ! isset($point['date'], $point['value']) || ! is_numeric($point['value'])) {
+                            continue;
+                        }
+                        $points[] = [
+                            'date' => (string) $point['date'],
+                            'value' => (float) $point['value'],
+                        ];
+                    }
+                    usort($points, fn (array $a, array $b): int => strcmp($a['date'], $b['date']));
+
+                    $after = null;
+                    $before = null;
+                    foreach ($points as $point) {
+                        if ($point['date'] === $today) {
+                            $after = $point;
+                            continue;
+                        }
+                        if ($point['date'] < $today) {
+                            $before = $point;
+                        }
+                    }
+                    if ($after === null || $before === null) {
+                        continue;
+                    }
+                    if (round($after['value'], 4) === round($before['value'], 4)) {
+                        continue;
+                    }
+
+                    $rows[] = $this->mapChangeFromValues(
+                        $item,
+                        $before['value'],
+                        $after['value'],
+                        Carbon::parse($after['date'])->toIso8601String(),
+                    );
                 }
-                $points[] = [
-                    'date' => (string) $point['date'],
-                    'value' => (float) $point['value'],
-                ];
-            }
-            usort($points, fn (array $a, array $b): int => strcmp($a['date'], $b['date']));
 
-            $after = null;
-            $before = null;
-            foreach ($points as $point) {
-                if ($point['date'] === $today) {
-                    $after = $point;
-                    continue;
-                }
-                if ($point['date'] < $today) {
-                    $before = $point;
-                }
-            }
-            if ($after === null || $before === null) {
-                continue;
-            }
-            if (round($after['value'], 4) === round($before['value'], 4)) {
-                continue;
-            }
+                usort($rows, static fn (array $left, array $right): int => strcmp((string) ($right['observedAt'] ?? ''), (string) ($left['observedAt'] ?? '')));
 
-            $mapped = $this->mapChangeFromValues(
-                $item,
-                $before['value'],
-                $after['value'],
-                Carbon::parse($after['date'])->toIso8601String(),
-            );
-            if ($direction === 'up' && ($mapped['delta'] ?? 0) <= 0) {
-                continue;
-            }
-            if ($direction === 'down' && ($mapped['delta'] ?? 0) >= 0) {
-                continue;
-            }
-            $rows[] = $mapped;
-        }
-
-        usort($rows, function (array $left, array $right) use ($sort): int {
-            if ($sort === 'biggest') {
-                return abs((float) ($right['delta'] ?? 0)) <=> abs((float) ($left['delta'] ?? 0));
-            }
-
-            return strcmp((string) ($right['observedAt'] ?? ''), (string) ($left['observedAt'] ?? ''));
-        });
-
-        return array_slice($rows, 0, max(1, $limit));
+                return $rows;
+            },
+        );
     }
 
     /**

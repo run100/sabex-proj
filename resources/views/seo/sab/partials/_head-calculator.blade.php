@@ -11,16 +11,18 @@
 
   gtag('config', 'G-9D736VVHH3');
 </script>
-@include('seo.sab.partials._plausible')
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="preload" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" as="style" />
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-<link rel="preload" href="/static/css/sabexistcount.css" as="style" />
-<link rel="preload" href="{{ $cssHref ?? \App\Services\Seo\SabRenderService::CSS_HREF_SAB_CALCULATOR }}" as="style" />
-<link rel="stylesheet" href="/static/css/sab-tokens.css" />
-<link rel="stylesheet" href="/static/css/sabexistcount.css" />
-<link rel="stylesheet" href="{{ $cssHref ?? \App\Services\Seo\SabRenderService::CSS_HREF_SAB_CALCULATOR }}" />
+<link rel="stylesheet" href="/static/css/sab-tokens.css?v={{ filemtime(public_path('static/css/sab-tokens.css')) }}" />
+<link rel="stylesheet" href="/static/css/sabexistcount.css?v={{ filemtime(public_path('static/css/sabexistcount.css')) }}" />
+@php
+  $calcCssHref = $cssHref ?? \App\Services\Seo\SabRenderService::CSS_HREF_SAB_CALCULATOR;
+  $calcCssPath = public_path(ltrim($calcCssHref, '/'));
+  $calcCssVer = is_file($calcCssPath) ? '?v='.filemtime($calcCssPath) : '';
+@endphp
+<link rel="stylesheet" href="{{ $calcCssHref }}{{ $calcCssVer }}" />
+<link rel="stylesheet" href="/static/css/sab-chrome.css?v={{ filemtime(public_path('static/css/sab-chrome.css')) }}" />
 
 <title>{{ $seoTitle }}</title>
 <meta name="description" content="{{ $seoDescription }}" />
@@ -49,3 +51,4 @@
 @if(!empty($jsonLd ?? ''))
 {!! $jsonLd !!}
 @endif
+@stack('head')

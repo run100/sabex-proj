@@ -1,5 +1,11 @@
 @extends('seo.sab.layout')
 
+@once
+@push('head')
+<link rel="stylesheet" href="/static/css/sab-pages.css?v={{ filemtime(public_path('static/css/sab-pages.css')) }}" />
+@endpush
+@endonce
+
 @section('content')
 @php
   $productPrefix = rtrim((string) ($productUrlPrefix ?? ''), '/');
@@ -11,390 +17,15 @@
   $englishPageHref = fn (string $slug): string => $englishPrefix . '/' . $slug;
   $newsHref = fn (string $slug): string => $englishPrefix . '/news/' . $slug;
   $c = $codesCopy ?? [];
+  $redeemScreenshotSrc = class_exists(\App\Services\Seo\SabOptimizedImageService::class)
+    ? (\App\Services\Seo\SabOptimizedImageService::resolve((string) ($redeemScreenshot ?? ''), 'code960') ?: ($redeemScreenshot ?? ''))
+    : ($redeemScreenshot ?? '');
+  $redeemScreenshotDims = class_exists(\App\Services\Seo\SabOptimizedImageService::class)
+    ? \App\Services\Seo\SabOptimizedImageService::dimensions((string) $redeemScreenshotSrc)
+    : null;
+  $redeemScreenshotWidth = (int) ($redeemScreenshotDims['width'] ?? 1536);
+  $redeemScreenshotHeight = (int) ($redeemScreenshotDims['height'] ?? 882);
 @endphp
-
-<style>
-  .sab-codes-page { color: #cbd5e1; }
-  .sab-codes-breadcrumb {
-    display: flex;
-    align-items: center;
-    gap: .45rem;
-    margin-bottom: 1.25rem;
-    color: #94a3b8;
-    font-size: .8rem;
-  }
-  .sab-codes-breadcrumb a { color: #67e8f9; text-decoration: none; }
-  .sab-codes-hero {
-    border-bottom: 1px solid rgba(148, 163, 184, .18);
-    padding: 1.25rem 0 1.75rem;
-  }
-  .sab-codes-eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: .45rem;
-    color: #86efac;
-    font-size: .72rem;
-    font-weight: 900;
-    letter-spacing: 0;
-    text-transform: uppercase;
-  }
-  .sab-codes-eyebrow::before {
-    width: .48rem;
-    height: .48rem;
-    border-radius: 9999px;
-    background: #22c55e;
-    box-shadow: 0 0 0 4px rgba(34, 197, 94, .14);
-    content: "";
-  }
-  .sab-codes-hero h1 {
-    max-width: none;
-    margin: .65rem 0 0;
-    color: #f8fafc;
-    font-size: 2.625rem;
-    font-weight: 900;
-    line-height: 1.06;
-    letter-spacing: 0;
-  }
-  .sab-codes-hero p {
-    max-width: 48rem;
-    margin: .85rem 0 0;
-    color: #cbd5e1;
-    font-size: 1rem;
-    line-height: 1.75;
-  }
-  .sab-codes-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .65rem 1.25rem;
-    margin-top: 1rem;
-    color: #94a3b8;
-    font-size: .8rem;
-  }
-  .sab-codes-meta strong { color: #67e8f9; }
-  .sab-codes-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2rem;
-    margin-top: 2rem;
-  }
-  .sab-codes-section {
-    scroll-margin-top: 6rem;
-    padding: 0 0 2.5rem;
-  }
-  .sab-codes-section + .sab-codes-section {
-    border-top: 1px solid rgba(148, 163, 184, .14);
-    padding-top: 2.25rem;
-  }
-  .sab-codes-section h2 {
-    margin: 0;
-    color: #f1f5f9;
-    font-size: 1.5rem;
-    font-weight: 900;
-    line-height: 1.25;
-  }
-  .sab-codes-section h3 {
-    margin: 1.4rem 0 .45rem;
-    color: #e2e8f0;
-    font-size: 1rem;
-    font-weight: 800;
-  }
-  .sab-codes-lede {
-    max-width: 52rem;
-    margin: .65rem 0 0;
-    color: #94a3b8;
-    font-size: .9rem;
-    line-height: 1.7;
-  }
-  .sab-codes-card {
-    display: grid;
-    grid-template-columns: 72px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 1rem;
-    margin-top: 1rem;
-    border: 1px solid rgba(74, 222, 128, .3);
-    border-radius: .5rem;
-    background: rgba(20, 83, 45, .13);
-    padding: 1rem;
-  }
-  .sab-codes-card img {
-    width: 72px;
-    height: 72px;
-    border-radius: .5rem;
-    background: rgba(15, 23, 42, .7);
-    object-fit: cover;
-  }
-  .sab-codes-status {
-    display: inline-flex;
-    align-items: center;
-    gap: .35rem;
-    color: #86efac;
-    font-size: .7rem;
-    font-weight: 900;
-    text-transform: uppercase;
-  }
-  .sab-codes-status::before {
-    width: .42rem;
-    height: .42rem;
-    border-radius: 9999px;
-    background: #4ade80;
-    content: "";
-  }
-  .sab-codes-code {
-    display: block;
-    margin-top: .3rem;
-    overflow-wrap: anywhere;
-    color: #f8fafc;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 1.15rem;
-    font-weight: 900;
-  }
-  .sab-codes-reward {
-    margin-top: .35rem;
-    color: #cbd5e1;
-    font-size: .84rem;
-    line-height: 1.55;
-  }
-  .sab-codes-reward a, .sab-codes-lede a, .sab-codes-body-link {
-    color: #67e8f9;
-    text-decoration: none;
-  }
-  .sab-codes-copy {
-    min-width: 5.25rem;
-    min-height: 2.5rem;
-    border: 1px solid rgba(103, 232, 249, .42);
-    border-radius: .5rem;
-    background: rgba(8, 145, 178, .16);
-    color: #a5f3fc;
-    cursor: pointer;
-    font-size: .78rem;
-    font-weight: 900;
-  }
-  .sab-codes-copy:hover { background: rgba(8, 145, 178, .26); }
-  .sab-codes-copy[data-copied="true"] {
-    border-color: rgba(74, 222, 128, .45);
-    background: rgba(22, 163, 74, .2);
-    color: #bbf7d0;
-  }
-  .sab-codes-note {
-    margin-top: .75rem;
-    border-left: 3px solid #f59e0b;
-    background: rgba(120, 53, 15, .14);
-    padding: .75rem .9rem;
-    color: #fde68a;
-    font-size: .82rem;
-    line-height: 1.6;
-  }
-  .sab-codes-pool {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: .65rem;
-    margin-top: 1rem;
-  }
-  .sab-codes-pool-item {
-    display: flex;
-    align-items: center;
-    gap: .65rem;
-    min-height: 4rem;
-    border: 1px solid rgba(148, 163, 184, .18);
-    border-radius: .5rem;
-    background: rgba(15, 23, 42, .55);
-    padding: .65rem;
-    color: #e2e8f0;
-    font-size: .82rem;
-    font-weight: 800;
-    text-decoration: none;
-  }
-  .sab-codes-pool-item img {
-    width: 44px;
-    height: 44px;
-    border-radius: .375rem;
-    background: rgba(30, 41, 59, .85);
-    object-fit: cover;
-  }
-  .sab-codes-luck {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    flex: 0 0 44px;
-    border-radius: .375rem;
-    background: rgba(34, 197, 94, .16);
-    color: #86efac;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: .72rem;
-    font-weight: 900;
-  }
-  .sab-codes-table-wrap {
-    margin-top: 1rem;
-    overflow-x: auto;
-    border: 1px solid rgba(148, 163, 184, .16);
-    border-radius: .5rem;
-  }
-  .sab-codes-table {
-    width: 100%;
-    min-width: 39rem;
-    border-collapse: collapse;
-    background: rgba(15, 23, 42, .42);
-    text-align: left;
-  }
-  .sab-codes-table th {
-    background: rgba(30, 41, 59, .78);
-    color: #cbd5e1;
-    font-size: .72rem;
-    font-weight: 900;
-    text-transform: uppercase;
-  }
-  .sab-codes-table th, .sab-codes-table td {
-    border-bottom: 1px solid rgba(148, 163, 184, .12);
-    padding: .7rem .85rem;
-  }
-  .sab-codes-table tbody tr:last-child td { border-bottom: 0; }
-  .sab-codes-table td {
-    color: #94a3b8;
-    font-size: .8rem;
-  }
-  .sab-codes-table code {
-    color: #e2e8f0;
-    font-size: .78rem;
-    font-weight: 800;
-  }
-  .sab-codes-steps {
-    display: grid;
-    gap: .65rem;
-    margin: 1rem 0 0;
-    padding: 0;
-    list-style: none;
-  }
-  .sab-codes-steps li {
-    display: grid;
-    grid-template-columns: 2.25rem minmax(0, 1fr);
-    gap: .75rem;
-    align-items: start;
-    color: #cbd5e1;
-    font-size: .88rem;
-    line-height: 1.65;
-  }
-  .sab-codes-steps b {
-    display: grid;
-    place-items: center;
-    width: 2.25rem;
-    height: 2.25rem;
-    border: 1px solid rgba(34, 211, 238, .32);
-    border-radius: .5rem;
-    background: rgba(8, 145, 178, .12);
-    color: #67e8f9;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: .75rem;
-  }
-  .sab-codes-screenshot {
-    margin: 1.15rem 0 0;
-  }
-  .sab-codes-screenshot img {
-    display: block;
-    width: 100%;
-    height: auto;
-    border: 1px solid rgba(148, 163, 184, .2);
-    border-radius: .5rem;
-  }
-  .sab-codes-screenshot figcaption {
-    margin-top: .45rem;
-    color: #64748b;
-    font-size: .72rem;
-  }
-  .sab-codes-checklist {
-    display: grid;
-    gap: .55rem;
-    margin: 1rem 0 0;
-    padding: 0;
-    list-style: none;
-  }
-  .sab-codes-checklist li {
-    border-left: 2px solid rgba(34, 211, 238, .42);
-    padding-left: .75rem;
-    color: #cbd5e1;
-    font-size: .86rem;
-    line-height: 1.6;
-  }
-  .sab-codes-faq {
-    display: grid;
-    gap: .6rem;
-    margin-top: 1rem;
-  }
-  .sab-codes-faq details {
-    border: 1px solid rgba(148, 163, 184, .16);
-    border-radius: .5rem;
-    background: rgba(15, 23, 42, .42);
-    padding: .8rem .9rem;
-  }
-  .sab-codes-faq summary {
-    color: #e2e8f0;
-    cursor: pointer;
-    font-size: .88rem;
-    font-weight: 800;
-  }
-  .sab-codes-faq p {
-    margin: .6rem 0 0;
-    color: #94a3b8;
-    font-size: .82rem;
-    line-height: 1.65;
-  }
-  .sab-codes-sidebar {
-    display: grid;
-    align-content: start;
-    gap: .85rem;
-  }
-  .sab-codes-side-panel {
-    border: 1px solid rgba(148, 163, 184, .16);
-    border-radius: .5rem;
-    background: rgba(15, 23, 42, .5);
-    padding: .9rem;
-  }
-  .sab-codes-side-panel h2 {
-    margin: 0;
-    color: #e2e8f0;
-    font-size: .82rem;
-    font-weight: 900;
-  }
-  .sab-codes-side-panel nav {
-    display: grid;
-    gap: .2rem;
-    margin-top: .55rem;
-  }
-  .sab-codes-side-panel a {
-    display: flex;
-    justify-content: space-between;
-    gap: .75rem;
-    padding: .42rem 0;
-    color: #94a3b8;
-    font-size: .78rem;
-    text-decoration: none;
-  }
-  .sab-codes-side-panel a:hover { color: #67e8f9; }
-  .sab-codes-side-panel p {
-    margin: .55rem 0 0;
-    color: #94a3b8;
-    font-size: .76rem;
-    line-height: 1.6;
-  }
-  @media (min-width: 760px) {
-    .sab-codes-pool { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  }
-  @media (min-width: 1024px) {
-    .sab-codes-hero--en h1 { white-space: nowrap; }
-    .sab-codes-layout { grid-template-columns: minmax(0, 1fr) 17rem; }
-    .sab-codes-sidebar { position: sticky; top: 6.25rem; }
-  }
-  @media (max-width: 560px) {
-    .sab-codes-hero h1 { font-size: 2rem; }
-    .sab-codes-card {
-      grid-template-columns: 58px minmax(0, 1fr);
-      gap: .75rem;
-    }
-    .sab-codes-card img { width: 58px; height: 58px; }
-    .sab-codes-copy { grid-column: 1 / -1; width: 100%; }
-    .sab-codes-pool { grid-template-columns: minmax(0, 1fr); }
-  }
-</style>
 
 <div class="sab-codes-page">
   <nav class="sab-codes-breadcrumb" aria-label="{{ $c['breadcrumb_codes'] }}">
@@ -422,7 +53,7 @@
 
         @foreach($activeCodes as $entry)
         <article class="sab-codes-card">
-          <img src="{{ $entry['reward_image'] }}" alt="{{ $entry['reward'] }}" width="72" height="72">
+          <img src="{{ $entry['reward_image'] }}" alt="{{ $entry['reward'] }}" width="72" height="72"@if($loop->first) fetchpriority="high"@endif decoding="async">
           <div>
             <span class="sab-codes-status">{{ $c['active_status'] }}</span>
             <code class="sab-codes-code">{{ $entry['code'] }}</code>
@@ -504,7 +135,7 @@
           <li><b>04</b><span>{{ $c['redeem_step_4_before'] }}<strong>Submit</strong>{{ $c['redeem_step_4_after'] }}</span></li>
         </ol>
         <figure class="sab-codes-screenshot">
-          <img src="{{ $redeemScreenshot }}" alt="{{ $c['redeem_image_alt'] }}" width="1536" height="882" loading="lazy" decoding="async">
+          <img src="{{ $redeemScreenshotSrc }}" alt="{{ $c['redeem_image_alt'] }}" width="{{ $redeemScreenshotWidth }}" height="{{ $redeemScreenshotHeight }}" loading="lazy" decoding="async">
           <figcaption>{{ $c['redeem_image_caption'] }}</figcaption>
         </figure>
       </section>
