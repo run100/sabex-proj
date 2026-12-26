@@ -8600,9 +8600,15 @@ class SabRenderService
 
         foreach ($overrides as $path => $key) {
             $value = data_get($copy, $path);
-            if (is_string($value) && trim($value) !== '') {
-                $t[$key] = trim($value);
+            if (! is_string($value) || trim($value) === '') {
+                continue;
             }
+            $trimmed = trim($value);
+            $default = isset($t[$key]) && is_string($t[$key]) ? $t[$key] : '';
+            if ($default !== '' && str_contains($default, '{month}') && ! str_contains($trimmed, '{month}')) {
+                continue;
+            }
+            $t[$key] = $trimmed;
         }
 
         return $t;

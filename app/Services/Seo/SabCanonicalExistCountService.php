@@ -11,8 +11,9 @@ use Illuminate\Support\Collection;
 class SabCanonicalExistCountService
 {
     public const SOURCE_PRIORITY = [
-        'eldorado',
         'fandom-exist-counts',
+        'fandom-existing-modules',
+        'eldorado',
         'fandom-known-exists',
         'fandom-exist-count-gallery',
         'fandom',
@@ -46,7 +47,11 @@ class SabCanonicalExistCountService
             return false;
         }
 
-        $item->forceFill(['total_exists' => $canonical])->save();
+        $updates = ['total_exists' => $canonical];
+        if ($item->stats_updated_at === null || (int) ($item->total_exists ?? 0) !== $canonical) {
+            $updates['stats_updated_at'] = now();
+        }
+        $item->forceFill($updates)->save();
 
         return true;
     }
