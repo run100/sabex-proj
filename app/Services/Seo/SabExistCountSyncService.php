@@ -36,6 +36,8 @@ class SabExistCountSyncService
 
     private const USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
+    private ?int $nextObservationId = null;
+
     public function __construct(
         private readonly SabCanonicalExistCountService $canonical,
     ) {}
@@ -531,7 +533,7 @@ class SabExistCountSyncService
         $hash = hash('sha256', json_encode($meta + ['exist_count_normalized' => $normalized], JSON_UNESCAPED_UNICODE));
 
         if ($changed) {
-            $obs = SeoItemObservation::query()->create([
+            $obs = new SeoItemObservation([
                 'seo_item_variant_id' => $variant->id,
                 'seo_value_source_id' => $source->id,
                 'observed_at' => $collectedAt,
@@ -541,6 +543,8 @@ class SabExistCountSyncService
                 'source_payload_hash' => $hash,
                 'source_payload_json' => $meta,
             ]);
+            $obs->id = $this->nextObservationId();
+            $obs->save();
             $observationsCreated++;
 
             if ($existing !== null) {
@@ -723,6 +727,13 @@ class SabExistCountSyncService
         } catch (\Throwable) {
             return null;
         }
+    }
+
+    private function nextObservationId(): int
+    {
+        $this->nextObservationId ??= ((int) SeoItemObservation::query()->max('id')) + 1;
+
+        return $this->nextObservationId++;
     }
 
     private function notify(?callable $cb, string $message): void
