@@ -1,13 +1,23 @@
 {
-    "verified_at": "2026-12-25",
+    "verified_at": "2026-12-26",
     "wiki_url": "https://stealabrainrot.fandom.com/wiki/Codes",
     "wiki_label": "Steal a Brainrot Wiki Codes",
-    "status_note": "No permanent unlimited public Steal a Brainrot code is active as of December 25, 2026. Former shared code BESTBRAINROTEVER has expired, and recent Update 74–80 public codes were limited-stock or Sammy riddle drops during Admin Abuse windows that expire once their redemption cap is exhausted.",
+    "status_note": "No permanent unlimited public Steal a Brainrot code is active as of December 26, 2026. Former shared code BESTBRAINROTEVER has expired, and recent Update 74–80 public codes were limited-stock or Sammy riddle drops during Admin Abuse windows that expire once their redemption cap is exhausted.",
     "active": [],
     "random_dlc": {
         "label": "DLC / Single-use Random Codes",
-        "description": "Eligible DLC or merchandise may include a uniquely generated, single-use code. The code itself is not public, and redeeming it awards one result from the documented reward pool.",
+        "description": "Eligible DLC or official plushie/merchandise purchases (such as Festive 67 and Boppin Bunny drops) include a uniquely generated, single-use code. The code itself is not public, and redeeming it awards the tied merchandise Brainrot or one result from the documented DLC reward pool.",
         "possible_rewards": [
+            {
+                "name": "Festive 67 (Plushie single-use code)",
+                "slug": "festive-67",
+                "image": "/uploads/images/sab-opt/thumbs/festive-67-64.webp"
+            },
+            {
+                "name": "Boppin Bunny (Merchandise single-use code)",
+                "slug": "boppin-bunny",
+                "image": "/uploads/images/sab-opt/thumbs/boppin-bunny-64.webp"
+            },
             {
                 "name": "2x Luck",
                 "wiki_url": "https://stealabrainrot.fandom.com/wiki/Luck"

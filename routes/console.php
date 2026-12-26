@@ -237,6 +237,57 @@ Artisan::command('seo:sab-wiki-missing-items {--dry-run : List missing Brainrots
     return $result['errors'] === [] ? 0 : 1;
 })->purpose('Insert Steal a Brainrot items that are on the Fandom listed category but missing locally');
 
+Artisan::command('seo:sab-wiki-backfill {--dry-run : Preview inserts and existing-item backfills without writing} {--slug=* : Restrict sync/backfill to specific slug(s)} {--timeout=30 : Fandom HTTP timeout in seconds} {--skip-catalogs : Do not rebuild calculator, wiki, or exist-count catalogs}', function () {
+    $dryRun = (bool) $this->option('dry-run');
+    $onlySlugs = array_values(array_filter(array_map(
+        static fn ($s): string => trim((string) $s),
+        (array) $this->option('slug')
+    )));
+
+    try {
+        $result = app(SabWikiMissingItemsService::class)->syncAndBackfill(
+            $dryRun,
+            max(5, (int) $this->option('timeout')),
+            $onlySlugs,
+            fn (string $message) => $this->line($message),
+        );
+    } catch (\Throwable $e) {
+        Log::error('seo.sab-wiki-backfill', ['error' => $e->getMessage()]);
+        $this->error($e->getMessage());
+
+        return 1;
+    }
+
+    $this->info($dryRun ? 'SAB wiki backfill dry-run completed.' : 'SAB wiki backfill completed.');
+    $this->line('Wiki titles queried: '.$result['wiki_titles']);
+    $this->line('Inserted new items: '.count($result['inserted']).($result['inserted'] !== [] ? ' ['.implode(', ', $result['inserted']).']' : ''));
+    $this->line('Updated existing items: '.$result['updated']);
+    $this->line('  - base_cost backfilled: '.$result['cost_backfilled']);
+    $this->line('  - base_income calibrated: '.$result['income_updated']);
+    $this->line('  - obtain_method backfilled: '.$result['obtain_backfilled']);
+    $this->line('  - summary backfilled: '.$result['summary_backfilled']);
+    $this->line('  - description backfilled: '.$result['description_backfilled']);
+    $this->line('  - wiki_trivia backfilled: '.$result['trivia_backfilled']);
+    $this->line('  - images downloaded: '.$result['images_downloaded'].', linked existing: '.$result['images_linked']);
+    $this->line('  - published upgraded: '.count($result['published_upgraded']));
+
+    foreach ($result['errors'] as $err) {
+        $this->warn($err);
+    }
+
+    if ($dryRun || (bool) $this->option('skip-catalogs')) {
+        return $result['errors'] === [] ? 0 : 1;
+    }
+
+    $this->call('seo:sab-optimize-images');
+    $this->call('seo:sab-calculator-catalog');
+    $this->call('seo:sab-wiki-catalog');
+    $this->call('seo:sab-exist-count-refresh');
+    \App\Services\Seo\SabSitemapBuilder::forgetCache();
+
+    return $result['errors'] === [] ? 0 : 1;
+})->purpose('Insert missing Fandom Brainrots and backfill cost, income, obtainment, images, summaries, descriptions, and trivia on existing items');
+
 Artisan::command('seo:sab-price-history-backfill {--slug=* : Item slug to backfill; omit to process all eligible items} {--all : Same as omitting --slug (kept for compatibility)} {--sleep-ms=150 : Milliseconds to wait after each price-history API request} {--limit=0 : Process only the first N slugs (0 = no limit)}', function () {
     $service = app(SabRotCalculatorSyncService::class);
     $slugs = array_values(array_filter(array_map(

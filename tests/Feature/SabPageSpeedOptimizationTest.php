@@ -473,6 +473,25 @@ class SabPageSpeedOptimizationTest extends TestCase
         }
     }
 
+    public function test_seasonal_christmas_header_decor_renders_and_supports_theme_toggle(): void
+    {
+        $xmasHtml = (string) $this->get('http://www.sabex.lab/?theme=christmas')->assertOk()->getContent();
+        $this->assertStringContainsString('data-sab-christmas-decor', $xmasHtml);
+        $this->assertStringContainsString('data-sab-christmas-snow', $xmasHtml);
+        $this->assertStringContainsString('/static/img/christmas-bough.svg', $xmasHtml);
+        $this->assertStringContainsString('sab-logo-xmas__hat', $xmasHtml);
+        $this->assertStringContainsString('adsbygoogle.js?client=ca-pub-4457622474147266', $xmasHtml);
+
+        $offHtml = (string) $this->get('http://www.sabex.lab/?theme=off')->assertOk()->getContent();
+        $this->assertStringNotContainsString('data-sab-christmas-decor', $offHtml);
+        $this->assertStringNotContainsString('data-sab-christmas-snow', $offHtml);
+        $this->assertStringNotContainsString('sab-logo-xmas__hat', $offHtml);
+
+        $this->assertTrue(\App\Support\SabSeasonalTheme::isChristmas(null, \Illuminate\Support\Carbon::create(2026, 12, 26)));
+        $this->assertTrue(\App\Support\SabSeasonalTheme::isChristmas(null, \Illuminate\Support\Carbon::create(2027, 1, 5)));
+        $this->assertFalse(\App\Support\SabSeasonalTheme::isChristmas(null, \Illuminate\Support\Carbon::create(2027, 1, 6)));
+    }
+
     private function extractResponseBytes(TestResponse $response): string
     {
         if ($response->baseResponse instanceof BinaryFileResponse) {

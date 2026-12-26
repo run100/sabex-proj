@@ -44,4 +44,8 @@ return [
         ],
     ],
 
+    'sab' => [
+        'seasonal_theme' => env('SAB_SEASONAL_THEME', 'auto'),
+    ],
+
 ];

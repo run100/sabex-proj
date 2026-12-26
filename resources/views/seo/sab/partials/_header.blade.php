@@ -32,8 +32,21 @@
   $headerLogo = !empty($calculatorOnly) && !empty($brand['logo_html'])
     ? $brand['logo_html']
     : 'SAB<span class="sab-brand-accent">ExistCount</span>.com';
+  $isSabChristmas = \App\Support\SabSeasonalTheme::isChristmas(request());
 @endphp
-<header class="sab-site-header">
+@if($isSabChristmas)
+<div class="sab-xmas-snow" aria-hidden="true" data-sab-christmas-snow></div>
+@endif
+<header class="sab-site-header{{ $isSabChristmas ? ' sab-site-header--xmas' : '' }}" data-sab-site-header>
+  @if($isSabChristmas)
+  <div class="sab-xmas-decor" aria-hidden="true" data-sab-christmas-decor>
+    <div class="sab-xmas-decor__glow"></div>
+    <div class="sab-xmas-decor__frost"></div>
+    <div class="sab-xmas-decor__lights"></div>
+    <img src="/static/img/christmas-bough.svg" alt="" width="154" height="36" decoding="async" draggable="false" class="sab-xmas-decor__bough sab-xmas-decor__bough--left" />
+    <img src="/static/img/christmas-bough.svg" alt="" width="198" height="47" decoding="async" draggable="false" class="sab-xmas-decor__bough sab-xmas-decor__bough--right" />
+  </div>
+  @endif
   <div class="sab-site-header__bar max-w-7xl mx-auto px-4">
     <div class="sab-site-header__brand">
       <button type="button" class="sab-wiki-drawer-trigger" data-wiki-drawer-open aria-expanded="false" aria-controls="sab-wiki-drawer" aria-label="Open menu">
@@ -41,7 +54,25 @@
           <path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/>
         </svg>
       </button>
-      <a href="{{ $sabHomeHref }}" class="sab-site-header__logo">{!! $headerLogo !!}</a>
+      <a href="{{ $sabHomeHref }}" class="sab-site-header__logo{{ $isSabChristmas ? ' sab-site-header__logo--xmas' : '' }}">
+        @if($isSabChristmas)
+        <span class="sab-logo-xmas" aria-hidden="true">
+          <svg class="sab-logo-xmas__hat" viewBox="0 0 36 28" focusable="false">
+            <path d="M5 19 C7 9, 16 3, 27 5 C24 8, 22 12, 22 17 Z" fill="#e11d48"/>
+            <path d="M15 4.3 C20 3.7, 24 4.2, 27 5 C24 8, 22 12, 22 17 L18 17.5 C18 12, 16.8 7.5, 15 4.3 Z" fill="#be123c"/>
+            <path d="M3 19.2 C8 16.8, 16 16.6, 23.5 18.2 C24.8 18.5, 25 21.4, 23.2 21.8 C16.2 20.5, 8.5 20.8, 3.6 22.4 C1.8 22.8, 1.4 19.9, 3 19.2 Z" fill="#f8fafc"/>
+            <circle cx="28.5" cy="6.2" r="3.2" fill="#f8fafc"/>
+          </svg>
+          <svg class="sab-logo-xmas__sparkles" viewBox="0 0 180 34" focusable="false">
+            <path d="M43 4.8 C47 3.5, 53 3.6, 57 5.2 C54.5 6.3, 52 5.4, 49.5 6.4 C47 5.3, 45 6.3, 43 4.8 Z" fill="#f8fafc" opacity=".9"/>
+            <path d="M108 5.2 C112 4, 117 4.1, 120 5.5 C117.8 6.4, 115.4 5.6, 113.5 6.5 C111.3 5.6, 109.6 6.3, 108 5.2 Z" fill="#e0f2fe" opacity=".85"/>
+            <path d="M84 1.5 L84.9 3.9 L87.3 4.8 L84.9 5.7 L84 8.1 L83.1 5.7 L80.7 4.8 L83.1 3.9 Z" fill="#fef08a"/>
+            <path d="M154 24.5 L154.7 26.3 L156.5 27 L154.7 27.7 L154 29.5 L153.3 27.7 L151.5 27 L153.3 26.3 Z" fill="#bae6fd" opacity=".85"/>
+          </svg>
+        </span>
+        @endif
+        {!! $headerLogo !!}
+      </a>
     </div>
     <nav class="sab-main-nav sab-main-nav--compact" aria-label="Primary">
       <a href="{{ $valuesHref }}" class="sab-main-nav__link{{ $valuesActive ? ' is-active' : '' }}">Values</a>
@@ -152,5 +183,20 @@
       nav.removeAttribute('open');
     });
   });
+  (function () {
+    var header = document.querySelector('.sab-site-header--xmas');
+    if (!header) return;
+    var ticking = false;
+    function syncXmasCompact() {
+      header.classList.toggle('is-xmas-compact', window.scrollY > 120);
+      ticking = false;
+    }
+    syncXmasCompact();
+    window.addEventListener('scroll', function () {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(syncXmasCompact);
+    }, { passive: true });
+  })();
 </script>
 @endonce

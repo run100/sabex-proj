@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="52" viewBox="0 0 220 52">
+  <defs>
+    <radialGradient id="berry" cx="35%" cy="30%" r="75%">
+      <stop offset="0%" stop-color="#fda4af"/>
+      <stop offset="42%" stop-color="#e11d48"/>
+      <stop offset="100%" stop-color="#881337"/>
+    </radialGradient>
+    <radialGradient id="gold-dot" cx="35%" cy="30%" r="75%">
+      <stop offset="0%" stop-color="#fef9c3"/>
+      <stop offset="50%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#92400e"/>
+    </radialGradient>
+  </defs>
+  <g fill="none" stroke-linecap="round">
+    <path d="M222 -2 C178 4, 134 9, 86 11" stroke="#422006" stroke-width="2.2" opacity=".85"/>
+    <path d="M222 1 C192 14, 166 25, 144 38" stroke="#422006" stroke-width="1.9" opacity=".8"/>
+    <g stroke="#064e3b" stroke-width="1.7">
+      <path d="M210 2 L194 17 M204 2 L187 15 M196 3 L179 18 M188 4 L171 19 M180 5 L164 19 M172 6 L155 20 M164 7 L148 20 M155 8 L140 19 M146 9 L132 19 M137 9 L123 18 M128 10 L115 18 M118 10 L106 17 M108 11 L97 16 M98 11 L89 15"/>
+      <path d="M206 1 L192 -5 M196 2 L182 -4 M186 4 L172 -3 M175 5 L162 -2 M165 6 L151 -1 M154 7 L141 1 M143 8 L131 2 M132 9 L120 4 M121 10 L110 5"/>
+      <path d="M198 11 L196 27 M191 14 L188 30 M184 18 L180 34 M176 22 L171 37 M168 25 L162 40 M160 29 L154 42 M152 33 L147 44"/>
+      <path d="M195 12 L180 12 M187 16 L172 17 M179 20 L164 21 M170 24 L156 26 M162 28 L149 30"/>
+    </g>
+    <g stroke="#15803d" stroke-width="1.35">
+      <path d="M207 2 L192 15 M198 3 L183 16 M189 4 L174 17 M180 5 L166 17 M171 6 L157 18 M161 7 L148 18 M151 8 L138 17 M141 9 L129 17 M130 10 L119 16 M119 10 L109 15"/>
+      <path d="M194 12 L191 26 M185 17 L182 31 M177 21 L172 34 M168 25 L163 37 M159 29 L154 40"/>
+    </g>
+    <g stroke="#4ade80" stroke-width=".95" opacity=".62">
+      <path d="M202 3 L190 13 M185 5 L173 14 M167 7 L156 15 M148 8 L138 15 M128 10 L120 14 M188 15 L185 26 M173 23 L169 32"/>
+    </g>
+    <g stroke="#e0f2fe" stroke-width=".85" opacity=".48">
+      <path d="M190 13 L187 16 M173 14 L170 17 M156 15 L153 18 M138 15 L135 17 M169 32 L167 35"/>
+    </g>
+  </g>
+  <g>
+    <circle cx="186" cy="9" r="3.4" fill="url(#berry)"/>
+    <circle cx="192" cy="12" r="3.1" fill="url(#berry)"/>
+    <circle cx="184" cy="15" r="2.9" fill="url(#berry)"/>
+    <circle cx="150" cy="11" r="2.9" fill="url(#berry)"/>
+    <circle cx="155" cy="14" r="2.6" fill="url(#berry)"/>
+    <circle cx="174" cy="25" r="2.7" fill="url(#gold-dot)"/>
+    <circle cx="122" cy="11" r="2.1" fill="url(#gold-dot)"/>
+  </g>
+  <path d="M104 20 L105.2 23.2 L108.5 24.4 L105.2 25.6 L104 28.8 L102.8 25.6 L99.5 24.4 L102.8 23.2 Z" fill="#fef08a" opacity=".82"/>
+  <path d="M138 28 L138.9 30.3 L141.2 31.2 L138.9 32.1 L138 34.4 L137.1 32.1 L134.8 31.2 L137.1 30.3 Z" fill="#bae6fd" opacity=".72"/>
+</svg>
