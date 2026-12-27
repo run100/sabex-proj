@@ -6,8 +6,10 @@ use App\Exceptions\TradeException;
 use App\Models\SeoItem;
 use App\Models\SeoItemVariant;
 use App\Services\Seo\SabCalculatorCatalogService;
-use App\Services\Seo\SabRotCalculatorSyncService;
+use App\Services\Seo\SabCanonicalValueResolver;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class BrainrotCatalogService
 {
@@ -17,13 +19,16 @@ class BrainrotCatalogService
     public function searchBrainrots(string $query, int $limit = 20): array
     {
         $query = trim($query);
+        // SQLite requires an explicit ESCAPE clause for backslash, whereas MySQL uses backslash by default.
+        $escapeClause = DB::connection()->getDriverName() === 'sqlite' ? " ESCAPE '\\'" : '';
         $items = SeoItem::query()
             ->where('is_listed', true)
-            ->when($query !== '', function ($builder) use ($query): void {
-                $builder->where(function ($inner) use ($query): void {
-                    $inner->where('slug', 'like', '%'.$query.'%')
-                        ->orWhere('name', 'like', '%'.$query.'%')
-                        ->orWhere('display_name', 'like', '%'.$query.'%');
+            ->when($query !== '', function ($builder) use ($query, $escapeClause): void {
+                $pattern = '%'.addcslashes($query, '%_\\').'%';
+                $builder->where(function ($inner) use ($pattern, $escapeClause): void {
+                    $inner->whereRaw('slug LIKE ?'.$escapeClause, [$pattern])
+                        ->orWhereRaw('name LIKE ?'.$escapeClause, [$pattern])
+                        ->orWhereRaw('display_name LIKE ?'.$escapeClause, [$pattern]);
                 });
             })
             ->orderBy('name')
@@ -173,23 +178,15 @@ class BrainrotCatalogService
     {
         $item->loadMissing(['variants.currentValues.source']);
         $rot = data_get($item->attributes_json, 'rot_rocks', []);
-        $baseVariant = $item->variants->firstWhere('variant_key', 'base')
-            ?? $item->variants->firstWhere('variant_type', 'base');
-        $baseValue = $this->currentValue($baseVariant);
-        $robux = $baseValue ?? (data_get($rot, 'robux_value') !== null ? (float) data_get($rot, 'robux_value') : null);
+        $baseVariant = SabCanonicalValueResolver::resolveBaseVariant($item);
+        $baseCv = SabCanonicalValueResolver::resolveVariantCurrentValue($baseVariant);
+        $robux = SabCanonicalValueResolver::resolveItemRobuxValue($item, $baseCv, true);
+        $resolvedDemand = SabCanonicalValueResolver::resolveItemDemand($item, $baseCv);
+        $demand = $resolvedDemand !== '' ? $resolvedDemand : null;
+        $allowedMutationSlugs = $this->allowedMutationSlugs();
 
         $mutations = $item->variants
-            ->where('variant_type', 'mutation')
-            ->filter(function (SeoItemVariant $variant): bool {
-                if (trim((string) data_get($variant->attributes_json, 'rot_id')) === '') {
-                    return (string) $variant->variant_key !== 'mutation-default'
-                        && trim((string) ($variant->trait_name ?? '')) === '';
-                }
-
-                return (string) $variant->variant_key !== 'mutation-default'
-                    && trim((string) ($variant->trait_name ?? '')) === ''
-                    && ! str_ends_with((string) $variant->variant_key, '-1-trait');
-            })
+            ->filter(fn (SeoItemVariant $variant): bool => SabCanonicalValueResolver::isCatalogMutationVariant($variant, $allowedMutationSlugs))
             ->map(fn (SeoItemVariant $variant) => $this->mutationPayload($variant))
             ->values();
 
@@ -199,7 +196,7 @@ class BrainrotCatalogService
             'name' => 'Default',
             'multiplier' => 1.0,
             'robux_value' => $robux,
-            'demand' => data_get($rot, 'demand') ?: $this->currentDemand($baseVariant),
+            'demand' => $demand,
             'image' => null,
         ]);
 
@@ -210,7 +207,7 @@ class BrainrotCatalogService
             'image' => $this->imageForItem($item),
             'base_income' => $this->baseIncome($item),
             'robux_value' => $robux,
-            'demand' => data_get($rot, 'demand') ?: $this->currentDemand($baseVariant),
+            'demand' => $demand,
             'exist_count' => $item->total_exists,
             'base_variant_id' => $baseVariant?->id,
             'mutations' => $mutations->unique('name')->values()->all(),
@@ -239,7 +236,11 @@ class BrainrotCatalogService
      */
     private function mutationPayload(SeoItemVariant $variant): array
     {
-        $value = $this->currentValue($variant);
+        $cv = SabCanonicalValueResolver::resolveVariantCurrentValue($variant);
+        $value = $cv?->value_normalized !== null ? (float) $cv->value_normalized : null;
+        $demandNorm = SabCanonicalValueResolver::normalizeDemand(
+            $cv?->demand ?: data_get($variant->attributes_json, 'demand')
+        );
 
         return [
             'id' => (string) $variant->variant_key,
@@ -247,40 +248,46 @@ class BrainrotCatalogService
             'name' => (string) ($variant->mutation_name ?: $variant->variant_name ?: $variant->variant_key),
             'multiplier' => (float) ($variant->multiplier ?? 1),
             'robux_value' => $value,
-            'demand' => data_get($variant->attributes_json, 'demand') ?: $this->currentDemand($variant),
+            'demand' => $demandNorm !== '' ? $demandNorm : null,
             'image' => data_get($variant->attributes_json, 'calculator_image_url'),
         ];
     }
 
     private function currentValue(?SeoItemVariant $variant): ?float
     {
-        if ($variant === null) {
-            return null;
-        }
-        $value = $variant->currentValues->first(
-            fn ($cv) => ($cv->source?->slug) === SabRotCalculatorSyncService::SOURCE_SLUG
-        )?->value_normalized;
+        $value = SabCanonicalValueResolver::resolveVariantCurrentValue($variant)?->value_normalized;
 
         return $value !== null ? (float) $value : null;
     }
 
     private function currentDemand(?SeoItemVariant $variant): ?string
     {
-        if ($variant === null) {
-            return null;
-        }
-        $demand = $variant->currentValues->first(
-            fn ($cv) => ($cv->source?->slug) === SabRotCalculatorSyncService::SOURCE_SLUG
-        )?->demand;
+        $demand = SabCanonicalValueResolver::normalizeDemand(
+            SabCanonicalValueResolver::resolveVariantCurrentValue($variant)?->demand
+        );
 
-        return $demand !== null && $demand !== '' ? (string) $demand : null;
+        return $demand !== '' ? $demand : null;
     }
 
     private function baseIncome(SeoItem $item): float
     {
-        $rot = data_get($item->attributes_json, 'rot_rocks', []);
+        return SabCanonicalValueResolver::resolveItemBaseIncome($item);
+    }
 
-        return (float) (data_get($rot, 'base_income') ?? preg_replace('/[^0-9.]/', '', (string) $item->avg_coins_raw));
+    /**
+     * @return list<string>
+     */
+    private function allowedMutationSlugs(): array
+    {
+        $mutations = $this->calculatorMeta()['mutations'] ?? [];
+        if (! is_array($mutations)) {
+            return [];
+        }
+
+        return array_values(array_filter(array_map(
+            static fn ($entry): string => is_array($entry) ? Str::slug((string) ($entry['name'] ?? '')) : '',
+            $mutations,
+        )));
     }
 
     private function imageForItem(SeoItem $item): ?string

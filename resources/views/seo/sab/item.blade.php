@@ -32,7 +32,27 @@
     })
     ->values();
   $baseVariants = $displayVariants->filter(fn ($variant) => ($variant->variant_type ?? 'base') === 'base')->values();
-  $mutationVariants = $displayVariants->filter(fn ($variant) => ($variant->variant_type ?? '') === 'mutation')->sortBy('sort_order')->values();
+  $mutationVariants = $displayVariants
+    ->filter(function ($variant) {
+      if (($variant->variant_type ?? '') !== 'mutation') {
+        return false;
+      }
+      if ($variant instanceof \App\Models\SeoItemVariant
+          && \App\Services\Seo\SabCanonicalValueResolver::isCatalogMutationVariant($variant)) {
+        return true;
+      }
+      $key = trim((string) ($variant->variant_key ?? ''));
+      $name = trim((string) ($variant->mutation_name ?: $variant->variant_name));
+      if ($key === 'mutation-default'
+          || str_ends_with($key, '-1-trait')
+          || ($name !== '' && preg_match('/(\+\s*\d+\s*Traits?|\b\d+\s+Traits?)$/i', $name) === 1)) {
+        return false;
+      }
+
+      return $variant->currentValues->contains(fn ($cv) => $cv->exist_count_normalized !== null);
+    })
+    ->sortBy('sort_order')
+    ->values();
   $traitVariants = $displayVariants->filter(fn ($variant) => ($variant->variant_type ?? '') === 'trait')->sortBy('sort_order')->values();
   $valueVariants = $displayVariants->filter(fn ($variant) => ($variant->variant_type ?? '') === 'value_option')->sortBy('sort_order')->values();
   if ($valueVariants->isEmpty()) {
@@ -56,6 +76,9 @@
   };
   $valueCurrentValue = static function ($variant) {
     if (!$variant) return null;
+    $resolvedCv = $variant instanceof \App\Models\SeoItemVariant
+      ? \App\Services\Seo\SabCanonicalValueResolver::resolveVariantCurrentValue($variant)
+      : null;
     $moonCv = $variant->currentValues->first(fn($cv) => optional($cv->source)->slug === 'moonvalues');
     $fandomExistCv = $variant->currentValues->first(fn($cv) => optional($cv->source)->slug === 'fandom-exist-counts');
     $galleryExistCv = $variant->currentValues->first(fn($cv) => optional($cv->source)->slug === 'fandom-exist-count-gallery');
@@ -64,8 +87,8 @@
 
     return [
       'exist' => ($eldoCv ?? $fandomExistCv ?? $galleryExistCv ?? $fandomCv ?? $moonCv)?->exist_count_normalized,
-      'value' => $moonCv?->value_normalized,
-      'demand' => $moonCv?->demand,
+      'value' => $resolvedCv?->value_normalized ?? $moonCv?->value_normalized,
+      'demand' => $resolvedCv?->demand ?: $moonCv?->demand,
     ];
   };
   $mutationByName = $mutationVariants->keyBy(fn ($variant) => $variantNameKey($variant->mutation_name ?: $variant->variant_name));
@@ -104,13 +127,18 @@
     $key = $variantNameKey($name);
     if (isset($usedMutationKeys[$key])) continue;
     $mutationCv = $latestCurrentValue($mutationVariant);
+    $resolvedMutCv = $mutationVariant instanceof \App\Models\SeoItemVariant
+      ? \App\Services\Seo\SabCanonicalValueResolver::resolveVariantCurrentValue($mutationVariant)
+      : null;
+    $resolvedMutValue = $resolvedMutCv?->value_normalized !== null ? (float) $resolvedMutCv->value_normalized : null;
+    $resolvedMutDemand = trim((string) ($resolvedMutCv?->demand ?: data_get($mutationVariant->attributes_json, 'demand', ''))) ?: null;
     $variantRows->push([
       'name' => $name,
       'exist' => $mutationCv?->exist_count_normalized,
       'percentage' => $mutationVariant->exist_percentage,
-      'value' => null,
-      'demand' => null,
-      'sort_value' => null,
+      'value' => $resolvedMutValue,
+      'demand' => $resolvedMutDemand,
+      'sort_value' => $resolvedMutValue,
     ]);
   }
   $colorMap = [
@@ -185,13 +213,11 @@
   $baseValueCv = null;
   if ($baseVariant) {
     $bestCv = $baseVariant->currentValues->sortByDesc(fn ($cv) => ($cv->changed_at ?? $cv->collected_at)?->timestamp ?? 0)->first();
-    $valueCurrentValues = $baseVariant->currentValues
-      ->filter(fn ($cv) => $cv->value_normalized !== null || trim((string) $cv->demand) !== '');
-    $baseValueCv = $valueCurrentValues->first(
-      fn ($cv) => optional($cv->source)->slug === \App\Services\Seo\SabRotCalculatorSyncService::SOURCE_SLUG
-    ) ?? $valueCurrentValues
-      ->sortByDesc(fn ($cv) => ($cv->changed_at ?? $cv->collected_at)?->timestamp ?? 0)
-      ->first();
+    $baseValueCv = \App\Services\Seo\SabCanonicalValueResolver::resolveVariantCurrentValue($baseVariant)
+      ?? $baseVariant->currentValues
+        ->filter(fn ($cv) => trim((string) $cv->demand) !== '' && ($cv->source === null || (bool) $cv->source->enabled))
+        ->sortByDesc(fn ($cv) => ($cv->changed_at ?? $cv->collected_at)?->timestamp ?? 0)
+        ->first();
   }
   $totalExists = $item->total_exists;
   $existDisplay = \App\Services\Seo\SabRenderService::resolveExistCountDisplay($item, $totalExists !== null ? (int) $totalExists : null);

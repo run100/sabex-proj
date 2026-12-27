@@ -54,9 +54,17 @@ class SabCalculatorCatalogService
             ->where('slug', SabSiteContext::GAME_SLUG)
             ->firstOrFail();
 
-        $sourceId = SeoValueSource::query()
-            ->where('slug', SabRotCalculatorSyncService::SOURCE_SLUG)
-            ->value('id');
+        $meta = $this->readMeta();
+        $allowedMutationSlugs = array_values(array_filter(array_map(
+            static fn ($mutation): string => is_array($mutation) ? Str::slug((string) ($mutation['name'] ?? '')) : '',
+            $meta['mutations'],
+        )));
+        $sourceIds = SeoValueSource::query()
+            ->whereIn('slug', SabCanonicalValueResolver::VALUE_SOURCE_PRIORITY)
+            ->where('enabled', true)
+            ->pluck('id')
+            ->map(static fn ($id): int => (int) $id)
+            ->all();
         $orderedIds = SeoItem::query()
             ->where('seo_game_id', $game->id)
             ->orderByDesc('sort_order')
@@ -78,12 +86,12 @@ class SabCalculatorCatalogService
             $items = SeoItem::query()
                 ->whereIn('id', $ids)
                 ->with([
-                    'variants' => function ($query) use ($sourceId): void {
+                    'variants' => function ($query) use ($sourceIds): void {
                         $query->whereIn('variant_type', ['base', 'mutation'])
                             ->with([
-                                'currentValues' => function ($query) use ($sourceId): void {
-                                    if ($sourceId !== null) {
-                                        $query->where('seo_value_source_id', $sourceId);
+                                'currentValues' => function ($query) use ($sourceIds): void {
+                                    if ($sourceIds !== []) {
+                                        $query->whereIn('seo_value_source_id', $sourceIds);
                                     }
                                     $query->with('source');
                                 },
@@ -102,18 +110,16 @@ class SabCalculatorCatalogService
             }
 
             foreach ($orderedItems as $item) {
-                $rot = data_get($item->attributes_json, 'rot_rocks', []);
-                $baseVariant = $item->variants->firstWhere('variant_key', 'base')
-                    ?? $item->variants->firstWhere('variant_type', 'base');
-                $baseCurrentValue = $baseVariant?->currentValues->first(
-                    fn ($value): bool => $value->source?->slug === SabRotCalculatorSyncService::SOURCE_SLUG,
+                $baseVariant = SabCanonicalValueResolver::resolveBaseVariant($item);
+                $baseCurrentValue = SabCanonicalValueResolver::resolveVariantCurrentValue($baseVariant);
+                $hasSourceValue = $baseCurrentValue !== null || $item->variants->contains(
+                    fn ($variant): bool => SabCanonicalValueResolver::resolveVariantCurrentValue($variant) !== null,
                 );
-                $hasSourceValue = $item->variants->contains(
-                    fn ($variant): bool => $variant->currentValues->contains(
-                        fn ($value): bool => $value->source?->slug === SabRotCalculatorSyncService::SOURCE_SLUG,
-                    ),
-                );
-                if ((bool) $item->is_listed && (data_get($item->attributes_json, 'rot_rocks') !== null || $hasSourceValue)) {
+                $manualCleared = (bool) data_get($item->attributes_json, 'manual_valuation.clear', false);
+                $hasValuationAttrs = data_get($item->attributes_json, 'rot_rocks') !== null
+                    || data_get($item->attributes_json, 'market_model') !== null
+                    || (! $manualCleared && data_get($item->attributes_json, 'manual_valuation') !== null);
+                if ((bool) $item->is_listed && ($hasValuationAttrs || $hasSourceValue)) {
                     $valueListSourceRows[] = [
                         'slug' => (string) $item->slug,
                         'name' => (string) $item->name,
@@ -121,14 +127,13 @@ class SabCalculatorCatalogService
                         'rarity' => (string) ($item->rarity ?? ''),
                         'is_publish_html' => (bool) ($item->is_publish_html ?? false),
                         'image' => SabRenderService::listingImageSrc($item),
-                        'currentValue' => $baseCurrentValue?->value_normalized !== null
-                            ? (float) $baseCurrentValue->value_normalized
-                            : (is_numeric(data_get($rot, 'robux_value')) ? (float) data_get($rot, 'robux_value') : null),
+                        'currentValue' => SabCanonicalValueResolver::resolveItemRobuxValue($item, $baseCurrentValue, true),
                         'currentDemand' => (string) ($baseCurrentValue?->demand ?? ''),
-                        'demand' => (string) data_get($rot, 'demand'),
-                        'trend' => (string) data_get($rot, 'trend'),
+                        'demand' => SabCanonicalValueResolver::resolveItemDemand($item, $baseCurrentValue),
+                        'trend' => SabCanonicalValueResolver::resolveItemTrend($item),
                         'mutationLabels' => $item->variants
-                            ->filter(fn ($variant): bool => in_array((string) ($variant->variant_type ?? ''), ['base', 'mutation'], true))
+                            ->filter(fn ($variant): bool => (string) ($variant->variant_type ?? '') === 'base'
+                                || SabCanonicalValueResolver::isCatalogMutationVariant($variant, $allowedMutationSlugs))
                             ->map(function ($variant): string {
                                 if ((string) ($variant->variant_type ?? '') === 'base') {
                                     return 'Default';
@@ -177,7 +182,6 @@ class SabCalculatorCatalogService
         }
 
         $syncedAt ??= now()->toIso8601String();
-        $meta = $this->readMeta();
         $chunkIds = array_keys($chunks);
         $valueList = $this->buildValueListData($valueListSourceRows);
         $seed = json_encode([

@@ -221,6 +221,18 @@ class SabRenderService
         'user-matheuszinho-games',
         'duo-brainrots',
         'slap-or-hug',
+        'flying-bee',
+        'bee-emperor-base',
+        'los-losers',
+        'noo-my-eggs-egg',
+        'aura-farm-boat',
+        'chillin-clover',
+        'chillin-pickle',
+        'hokka-horloge',
+        'ice-dragon',
+        'lostototocitos',
+        'smurf-cat',
+        'vampiro-quesadillo',
     ];
 
     /** @var list<string> Real item pages kept live but temporarily removed from Google index. */
@@ -232,6 +244,21 @@ class SabRenderService
     /** @var array<string, string> Duplicate product slugs mapped to the preferred product URL slug. */
     private const PRODUCT_CANONICAL_SLUG_MAP = [
         'liril-laril' => 'lirili-larila',
+        'cornetto-morsetto' => 'conetto-morsetto',
+        'noo-my-examine' => 'noo-my-examen',
+        'yess-my-examine' => 'yess-my-examen',
+        'vampira-cappuccina' => 'vampira-cappucina',
+        'trenoturbo-axolotrico-9000' => 'trenotubo-axolotrico-9000',
+        'beluga-beluga' => 'belula-beluga',
+        'ganganzelli-turlala' => 'ganganzelli-trulala',
+        'brunito-mars' => 'brunito-marsito',
+        'burguro-and-fryuro-outdated' => 'burguro-and-fryuro',
+        'brr-es-teh-patapim' => 'brr-es-teh-patipum',
+        'christmasmamat' => 'chrismasmamat',
+        'kerkerkar-kurkur' => 'karkerkar-kurkur',
+        'nooo-my-present' => 'noo-my-present',
+        'ombrello-topolini' => 'ombrello-topolino',
+        'piccionetta-macchina' => 'piccionetta-machina',
     ];
 
     private const GAME_SLUG = 'steal-a-brainrot';
@@ -2457,14 +2484,11 @@ class SabRenderService
                 if ($tradeValue !== null && $tradeValue <= 0) {
                     $tradeValue = null;
                 }
-                $baseVariant = $item->variants->firstWhere('variant_key', 'base')
-                    ?? $item->variants->firstWhere('variant_type', 'base');
-                $baseValue = $baseVariant
-                    ? $baseVariant->currentValues->first(fn ($cv) => ($cv->source?->slug) === SabRotCalculatorSyncService::SOURCE_SLUG)
-                    : null;
-                $demand = trim((string) (data_get($rot, 'demand') ?: $baseValue?->demand ?: ''));
+                $baseVariant = SabCanonicalValueResolver::resolveBaseVariant($item);
+                $baseValue = SabCanonicalValueResolver::resolveVariantCurrentValue($baseVariant);
+                $demand = SabCanonicalValueResolver::resolveItemDemand($item, $baseValue);
                 $demandLabel = $demand !== '' ? Str::title($demand) : null;
-                $trend = trim((string) data_get($rot, 'trend'));
+                $trend = SabCanonicalValueResolver::resolveItemTrend($item);
                 $trendLabel = $trend !== '' ? Str::title(strtolower(str_replace('_', ' ', $trend))) : null;
                 $change = $changesBySlug->get((string) $item->slug);
                 $previousValue = is_numeric($change['beforeValue'] ?? null) ? (float) $change['beforeValue'] : null;
@@ -4402,20 +4426,12 @@ class SabRenderService
      */
     public function itemMutationPricePayload(SeoItem $item): ?array
     {
-        $rot = data_get($item->attributes_json, 'rot_rocks', []);
-        $sourceSlug = SabRotCalculatorSyncService::SOURCE_SLUG;
+        $baseVariant = SabCanonicalValueResolver::resolveBaseVariant($item);
+        $baseCv = SabCanonicalValueResolver::resolveVariantCurrentValue($baseVariant);
+        $baseRobuxValue = SabCanonicalValueResolver::resolveItemRobuxValue($item, $baseCv, true);
 
-        $baseVariant = $item->variants->firstWhere('variant_key', 'base')
-            ?? $item->variants->firstWhere('variant_type', 'base');
-
-        $baseValue = $baseVariant
-            ? $baseVariant->currentValues->first(fn ($cv) => ($cv->source?->slug) === $sourceSlug)?->value_normalized
-            : null;
-        $baseRobuxValue = $baseValue !== null
-            ? (float) $baseValue
-            : (data_get($rot, 'robux_value') !== null ? (float) data_get($rot, 'robux_value') : null);
-
-        $mutationVariants = $this->rotRocksCatalogMutationVariants($item->variants)->sortBy('name');
+        $mutationVariants = $this->rotRocksCatalogMutationVariants($item->variants)
+            ->sortBy(fn (SeoItemVariant $variant): string => strtolower((string) ($variant->mutation_name ?: $variant->variant_name ?: $variant->variant_key)));
 
         $variantsForHistory = collect();
         if ($baseVariant) {
@@ -4439,7 +4455,7 @@ class SabRenderService
         }
 
         foreach ($mutationVariants as $variant) {
-            $value = $variant->currentValues->first(fn ($cv) => ($cv->source?->slug) === $sourceSlug);
+            $value = SabCanonicalValueResolver::resolveVariantCurrentValue($variant);
             $mutations[] = [
                 'id' => $variant->variant_key,
                 'name' => $variant->mutation_name ?: $variant->variant_name,
@@ -4460,7 +4476,7 @@ class SabRenderService
             return null;
         }
 
-        $baseIncome = (float) (data_get($rot, 'base_income') ?? preg_replace('/[^0-9.]/', '', (string) $item->avg_coins_raw));
+        $baseIncome = $this->calculatorBaseIncomeForItem($item);
 
         return [
             'baseIncome' => $baseIncome,
@@ -4544,6 +4560,8 @@ class SabRenderService
             ->where('slug', $slug)
             ->with($relations)
             ->firstOrFail();
+
+        abort_unless(self::shouldRenderProductHtml($item), 404);
 
         $i18n = $this->loadI18n($site);
         $t = $this->mergeSabTranslations($locale, $i18n);
@@ -5642,9 +5660,10 @@ class SabRenderService
     {
         $changesBySlug = collect(app(SabValueChangesService::class)->changes(7, null, 'recent', 1000))
             ->keyBy(fn (array $change): string => (string) ($change['itemSlug'] ?? ''));
+        $allowedMutationSlugs = $this->calculatorAllowedMutationSlugs();
 
         return $items
-            ->map(function (SeoItem $item) use ($changesBySlug, $urlPrefix): ?array {
+            ->map(function (SeoItem $item) use ($changesBySlug, $urlPrefix, $allowedMutationSlugs): ?array {
                 $currentValue = self::valueListValueForItem($item);
                 $change = $changesBySlug->get((string) $item->slug);
                 $previousValue = is_numeric($change['beforeValue'] ?? null) ? (float) $change['beforeValue'] : null;
@@ -5667,22 +5686,20 @@ class SabRenderService
                     $direction = 'down';
                 }
 
-                $baseVariant = $item->variants->firstWhere('variant_key', 'base')
-                    ?? $item->variants->firstWhere('variant_type', 'base');
-                $rot = data_get($item->attributes_json, 'rot_rocks', []);
-                $baseValue = $baseVariant
-                    ? $baseVariant->currentValues->first(fn ($cv) => ($cv->source?->slug) === SabRotCalculatorSyncService::SOURCE_SLUG)
-                    : null;
-                $demand = trim((string) (data_get($rot, 'demand') ?: $baseValue?->demand ?: ($change['demandAfter'] ?? $change['demandBefore'] ?? '')));
-                $trend = trim((string) data_get($rot, 'trend'));
+                $baseVariant = SabCanonicalValueResolver::resolveBaseVariant($item);
+                $baseValue = SabCanonicalValueResolver::resolveVariantCurrentValue($baseVariant);
+                $resolvedDemand = SabCanonicalValueResolver::resolveItemDemand($item, $baseValue);
+                $demand = $resolvedDemand !== ''
+                    ? $resolvedDemand
+                    : trim((string) ($change['demandAfter'] ?? $change['demandBefore'] ?? ''));
+                $trend = SabCanonicalValueResolver::resolveItemTrend($item);
                 $canOpenProduct = self::shouldLinkProduct($item);
                 $productSlug = self::productPublicSlug($item->slug ?? '');
                 $rarityKey = self::canonicalRarityKey($item->rarity ?? null);
-                $rarityLabel = $rarityKey === ''
-                    ? ''
-                    : ($rarityKey === 'og' ? 'OG' : self::canonicalRarityLabel($rarityKey));
+                $rarityLabel = $rarityKey === '' ? '' : self::canonicalRarityLabel($rarityKey);
                 $mutationLabels = $item->variants
-                    ->filter(fn ($variant) => in_array((string) ($variant->variant_type ?? ''), ['base', 'mutation'], true))
+                    ->filter(fn ($variant) => (string) ($variant->variant_type ?? '') === 'base'
+                        || ($variant instanceof SeoItemVariant && SabCanonicalValueResolver::isCatalogMutationVariant($variant, $allowedMutationSlugs)))
                     ->map(function ($variant): string {
                         $type = (string) ($variant->variant_type ?? '');
                         if ($type === 'base') {
@@ -6047,23 +6064,42 @@ class SabRenderService
             return [];
         }
 
-        return DB::table('seo_item_current_values as cv')
+        $priorityCases = [];
+        $bindings = [];
+        foreach (SabCanonicalValueResolver::VALUE_SOURCE_PRIORITY as $idx => $sourceSlug) {
+            $priorityCases[] = 'WHEN ? THEN '.(int) $idx;
+            $bindings[] = $sourceSlug;
+        }
+        $caseSql = 'CASE source.slug '.implode(' ', $priorityCases).' ELSE 99 END';
+
+        $ranked = DB::table('seo_item_current_values as cv')
             ->join('seo_item_variants as variant', 'variant.id', '=', 'cv.seo_item_variant_id')
             ->join('seo_items as item', 'item.id', '=', 'variant.seo_item_id')
             ->join('seo_value_sources as source', 'source.id', '=', 'cv.seo_value_source_id')
             ->where('item.seo_game_id', $game->id)
             ->where('item.is_listed', true)
             ->where('variant.variant_key', 'base')
-            ->where('source.slug', SabRotCalculatorSyncService::SOURCE_SLUG)
+            ->whereIn('source.slug', SabCanonicalValueResolver::VALUE_SOURCE_PRIORITY)
+            ->where('source.enabled', true)
             ->whereNotNull('cv.value_normalized')
-            ->orderByDesc('cv.value_normalized')
-            ->limit(max(1, $limit))
-            ->get([
+            ->where('cv.value_normalized', '>', 0)
+            ->select([
                 'item.slug as item_slug',
                 'item.name as item_name',
                 'item.display_name as item_display_name',
                 'cv.value_normalized',
             ])
+            ->selectRaw(
+                "row_number() over (partition by item.id order by {$caseSql} asc, coalesce(cv.changed_at, cv.collected_at) desc, cv.id desc) as source_rank",
+                $bindings,
+            );
+
+        return DB::query()->fromSub($ranked, 'ranked_values')
+            ->where('source_rank', 1)
+            ->orderByDesc('value_normalized')
+            ->orderBy('item_name')
+            ->limit(max(1, $limit))
+            ->get()
             ->map(function (object $row) use ($urlPrefix): array {
                 $slug = self::productPublicSlug((string) $row->item_slug);
                 $name = trim((string) ($row->item_display_name ?? '')) ?: (string) $row->item_name;
@@ -6642,6 +6678,7 @@ class SabRenderService
         $meta = $this->loadCalculatorMeta();
         $globalTraits = $meta['traits'] ?? [];
         $globalMutations = $meta['mutations'] ?? [];
+        $allowedMutationSlugs = $this->calculatorAllowedMutationSlugs($globalMutations);
         $streakMultipliers = $meta['streakMultipliers']
             ?? data_get($site?->settings_json, 'sab_calculator.streak_multipliers', ['3' => 2, '6' => 3]);
         $newSince = now()->subDays(14);
@@ -6661,17 +6698,25 @@ class SabRenderService
                     && self::shouldRenderProductHtml($item)
                     && self::shouldIndexProductSlug((string) $item->slug);
             })
-            ->map(function (SeoItem $item) use ($newSince): array {
+            ->map(function (SeoItem $item) use ($newSince, $allowedMutationSlugs): array {
                 $rot = data_get($item->attributes_json, 'rot_rocks', []);
-                $baseVariant = $item->variants->firstWhere('variant_key', 'base')
-                    ?? $item->variants->firstWhere('variant_type', 'base');
-                $baseValue = $baseVariant
-                    ? $baseVariant->currentValues->first(fn ($cv) => ($cv->source?->slug) === SabRotCalculatorSyncService::SOURCE_SLUG)?->value_normalized
-                    : null;
+                $baseVariant = SabCanonicalValueResolver::resolveBaseVariant($item);
+                $baseCv = SabCanonicalValueResolver::resolveVariantCurrentValue($baseVariant);
+                $baseRobuxValue = SabCanonicalValueResolver::resolveItemRobuxValue($item, $baseCv, true);
+                $itemDemand = SabCanonicalValueResolver::resolveItemDemand($item, $baseCv);
+                $itemTrend = SabCanonicalValueResolver::resolveItemTrend($item);
+                $resolvedDemand = $itemDemand !== '' ? $itemDemand : null;
+                $resolvedTrend = $itemTrend !== '' ? $itemTrend : null;
 
-                $mutationRows = $this->rotRocksCatalogMutationVariants($item->variants)
+                $mutationRows = $this->rotRocksCatalogMutationVariants($item->variants, $allowedMutationSlugs)
                     ->map(function (SeoItemVariant $variant) use ($newSince): array {
-                        $value = $variant->currentValues->first(fn ($cv) => ($cv->source?->slug) === SabRotCalculatorSyncService::SOURCE_SLUG);
+                        $value = SabCanonicalValueResolver::resolveVariantCurrentValue($variant);
+                        $variantDemand = SabCanonicalValueResolver::normalizeDemand(
+                            $value?->demand ?: data_get($variant->attributes_json, 'demand')
+                        );
+                        $variantTrend = SabCanonicalValueResolver::normalizeTrend(
+                            data_get($variant->attributes_json, 'trend')
+                        );
 
                         return [
                             'id' => $variant->variant_key,
@@ -6682,8 +6727,8 @@ class SabRenderService
                                 data_get($variant->attributes_json, 'first_seen_at') ?? $variant->created_at
                             )->gte($newSince),
                             'robuxValue' => $value?->value_normalized !== null ? (float) $value->value_normalized : null,
-                            'demand' => data_get($variant->attributes_json, 'demand') ?: $value?->demand,
-                            'trend' => data_get($variant->attributes_json, 'trend'),
+                            'demand' => $variantDemand !== '' ? $variantDemand : null,
+                            'trend' => $variantTrend !== '' ? $variantTrend : null,
                         ];
                     })
                     ->sortBy('name')
@@ -6705,18 +6750,18 @@ class SabRenderService
                     'isNew' => \Carbon\Carbon::parse(
                         data_get($item->attributes_json, 'rot_rocks.first_seen_at') ?? $item->created_at
                     )->gte($newSince),
-                    'robuxValue' => $baseValue !== null ? (float) $baseValue : data_get($rot, 'robux_value'),
+                    'robuxValue' => $baseRobuxValue,
                     'robuxCost' => $baseCost,
-                    'demand' => data_get($rot, 'demand'),
-                    'trend' => data_get($rot, 'trend'),
+                    'demand' => $resolvedDemand,
+                    'trend' => $resolvedTrend,
                     'mutations' => $mutationRows->prepend([
                         'id' => 'base',
                         'name' => 'Default',
                         'multiplier' => 1,
                         'image' => null,
-                        'robuxValue' => $baseValue !== null ? (float) $baseValue : data_get($rot, 'robux_value'),
-                        'demand' => data_get($rot, 'demand'),
-                        'trend' => data_get($rot, 'trend'),
+                        'robuxValue' => $baseRobuxValue,
+                        'demand' => $resolvedDemand,
+                        'trend' => $resolvedTrend,
                     ])->unique('name')->values()->all(),
                 ];
             })
@@ -6733,47 +6778,44 @@ class SabRenderService
 
     private function calculatorBaseIncomeForItem(SeoItem $item): float
     {
-        $rot = data_get($item->attributes_json, 'rot_rocks', []);
-
-        return (float) (data_get($rot, 'base_income') ?? preg_replace('/[^0-9.]/', '', (string) $item->avg_coins_raw));
+        return SabCanonicalValueResolver::resolveItemBaseIncome($item);
     }
 
     /**
-     * Keep only rot.rocks catalog mutations (Gold, Rainbow, …).
+     * Keep catalog mutations (Gold, Rainbow, …) including new items without rot.rocks rot_id.
      * Excludes trait rows mis-tagged as mutation, mutation+trait combos, and duplicate Default rows.
      *
      * @param  Collection<int, SeoItemVariant>  $variants
+     * @param  list<string>  $allowedMutationSlugs
      * @return Collection<int, SeoItemVariant>
      */
-    private function rotRocksCatalogMutationVariants(Collection $variants): Collection
+    private function rotRocksCatalogMutationVariants(Collection $variants, array $allowedMutationSlugs = []): Collection
     {
+        $allowed = $allowedMutationSlugs !== []
+            ? $allowedMutationSlugs
+            : $this->calculatorAllowedMutationSlugs();
+
         return $variants
-            ->where('variant_type', 'mutation')
-            ->filter(function (SeoItemVariant $variant): bool {
-                if (trim((string) data_get($variant->attributes_json, 'rot_id')) === '') {
-                    return false;
-                }
-
-                if ((string) $variant->variant_key === 'mutation-default') {
-                    return false;
-                }
-
-                if (trim((string) ($variant->trait_name ?? '')) !== '') {
-                    return false;
-                }
-
-                if (str_ends_with((string) $variant->variant_key, '-1-trait')) {
-                    return false;
-                }
-
-                $name = trim((string) ($variant->mutation_name ?: $variant->variant_name));
-                if ($name !== '' && preg_match('/\b\d+\s+Trait$/i', $name)) {
-                    return false;
-                }
-
-                return true;
-            })
+            ->filter(fn ($variant): bool => $variant instanceof SeoItemVariant
+                && SabCanonicalValueResolver::isCatalogMutationVariant($variant, $allowed))
             ->values();
+    }
+
+    /**
+     * @param  array<int, mixed>|null  $mutations
+     * @return list<string>
+     */
+    private function calculatorAllowedMutationSlugs(?array $mutations = null): array
+    {
+        $source = $mutations ?? ($this->loadCalculatorMeta()['mutations'] ?? []);
+        if (! is_array($source)) {
+            return [];
+        }
+
+        return array_values(array_filter(array_map(
+            static fn ($entry): string => is_array($entry) ? Str::slug((string) ($entry['name'] ?? '')) : '',
+            $source,
+        )));
     }
 
     private function calculatorImageForItem(SeoItem $item): ?string
@@ -7120,17 +7162,9 @@ class SabRenderService
      */
     private function filterItemsWithRotRocks(Collection $items): Collection
     {
-        return $items->filter(function (SeoItem $item): bool {
-            if (data_get($item->attributes_json, 'rot_rocks') !== null) {
-                return true;
-            }
-
-            return $item->variants->contains(function (SeoItemVariant $variant): bool {
-                return $variant->currentValues->contains(
-                    fn (SeoItemCurrentValue $value): bool => optional($value->source)->slug === SabRotCalculatorSyncService::SOURCE_SLUG
-                );
-            });
-        })->values();
+        return $items->filter(
+            fn (SeoItem $item): bool => SabCanonicalValueResolver::hasTrackedValuationSource($item)
+        )->values();
     }
 
     /**
@@ -7792,23 +7826,7 @@ class SabRenderService
      */
     public static function valueListValueForItem(SeoItem $item): ?float
     {
-        $baseVariant = $item->variants->firstWhere('variant_key', 'base')
-            ?? $item->variants->firstWhere('variant_type', 'base');
-
-        if (! $baseVariant) {
-            return null;
-        }
-
-        $preferred = $baseVariant->currentValues
-            ->first(fn ($cv) => optional($cv->source)->slug === SabRotCalculatorSyncService::SOURCE_SLUG
-                && $cv->value_normalized !== null);
-
-        $value = $preferred ?? $baseVariant->currentValues
-            ->filter(fn ($cv) => $cv->value_normalized !== null)
-            ->sortByDesc(fn ($cv) => ($cv->changed_at ?? $cv->collected_at)?->timestamp ?? 0)
-            ->first();
-
-        return $value?->value_normalized !== null ? (float) $value->value_normalized : null;
+        return SabCanonicalValueResolver::resolveItemRobuxValue($item);
     }
 
     public static function raritySignal(?float $ec): array
@@ -7895,11 +7913,16 @@ class SabRenderService
     /** Title-case label for UI (works with `canonicalRarityKey` output). */
     public static function canonicalRarityLabel(string $key): string
     {
-        if ($key === '') {
+        $normalized = mb_strtolower(trim($key));
+        if ($normalized === '') {
             return '';
         }
 
-        return mb_convert_case($key, MB_CASE_TITLE, 'UTF-8');
+        if ($normalized === 'og') {
+            return 'OG';
+        }
+
+        return mb_convert_case($normalized, MB_CASE_TITLE, 'UTF-8');
     }
 
     /**
@@ -8935,9 +8958,16 @@ class SabRenderService
      */
     public static function itemValueDisplay(SeoItem $item, mixed $baseValueCv = null, mixed $extraRobux = null): array
     {
-        $normalized = is_object($baseValueCv) ? $baseValueCv->value_normalized : null;
+        $resolvedCv = $baseValueCv;
+        if ($resolvedCv === null && func_num_args() === 1 && $item->relationLoaded('variants')) {
+            $resolvedCv = SabCanonicalValueResolver::resolveVariantCurrentValue(
+                SabCanonicalValueResolver::resolveBaseVariant($item)
+            );
+        }
+
+        $normalized = is_object($resolvedCv) ? $resolvedCv->value_normalized : null;
         if ($normalized !== null && is_numeric($normalized) && (float) $normalized > 0) {
-            $unit = trim((string) ($baseValueCv->currency ?? '')) ?: 'ROBUX';
+            $unit = trim((string) ($resolvedCv->currency ?? '')) ?: 'ROBUX';
 
             return [
                 'kind' => 'robux',
@@ -8954,17 +8984,24 @@ class SabRenderService
             ];
         }
 
-        $rotRobux = data_get($item->attributes_json, 'rot_rocks.robux_value');
-        if ($rotRobux !== null && $rotRobux !== '' && is_numeric($rotRobux) && (float) $rotRobux > 0) {
-            return [
-                'kind' => 'robux',
-                'amount' => (float) $rotRobux,
-                'unit' => 'ROBUX',
-            ];
+        $manualCleared = (bool) data_get($item->attributes_json, 'manual_valuation.clear', false);
+        foreach ([
+            $manualCleared ? null : data_get($item->attributes_json, 'manual_valuation.robux_value'),
+            data_get($item->attributes_json, 'market_model.robux_value'),
+            data_get($item->attributes_json, 'rot_rocks.robux_value'),
+        ] as $fallbackRobux) {
+            if ($fallbackRobux !== null && $fallbackRobux !== '' && is_numeric($fallbackRobux) && (float) $fallbackRobux > 0) {
+                return [
+                    'kind' => 'robux',
+                    'amount' => (float) $fallbackRobux,
+                    'unit' => 'ROBUX',
+                ];
+            }
         }
 
         $hasFandom = data_get($item->attributes_json, 'fandom') !== null;
-        $baseIncome = data_get($item->attributes_json, 'rot_rocks.base_income');
+        $baseIncome = data_get($item->attributes_json, 'rot_rocks.base_income')
+            ?? data_get($item->attributes_json, 'market_model.base_income');
         $coins = self::parseItemCoinsValue($item);
         $coinsMatchesIncome = $coins !== null
             && $baseIncome !== null
@@ -9153,12 +9190,18 @@ class SabRenderService
 
     public static function itemDemandDisplay(SeoItem $item, mixed $baseValueCv = null): string
     {
-        $demand = is_object($baseValueCv) ? trim((string) ($baseValueCv->demand ?? '')) : '';
-        if ($demand !== '') {
-            return $demand;
+        if ($baseValueCv instanceof SeoItemCurrentValue) {
+            return SabCanonicalValueResolver::resolveItemDemand($item, $baseValueCv);
         }
 
-        return trim((string) data_get($item->attributes_json, 'rot_rocks.demand', ''));
+        if (is_object($baseValueCv)) {
+            $demand = SabCanonicalValueResolver::normalizeDemand($baseValueCv->demand ?? '');
+            if ($demand !== '') {
+                return $demand;
+            }
+        }
+
+        return SabCanonicalValueResolver::resolveItemDemand($item);
     }
 
     private function itemHasValueSignal(SeoItem $item): bool

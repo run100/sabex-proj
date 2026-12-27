@@ -207,7 +207,9 @@ class SabValueChangesService
                 ->where('item.seo_game_id', $game->id)
                 ->where('item.is_listed', true)
                 ->where('variant.variant_key', 'base')
-                ->where('source.slug', self::SOURCE_SLUG)
+                ->whereIn('source.slug', SabCanonicalValueResolver::VALUE_SOURCE_PRIORITY)
+                ->where('source.enabled', true)
+                ->whereNotNull('observation.value_normalized')
                 ->where('observation.observed_at', '>=', $since)
                 ->max('observation.observed_at');
 
@@ -273,7 +275,8 @@ class SabValueChangesService
             ->where('item.seo_game_id', $game->id)
             ->where('item.is_listed', true)
             ->where('variant.variant_key', 'base')
-            ->where('source.slug', self::SOURCE_SLUG)
+            ->whereIn('source.slug', SabCanonicalValueResolver::VALUE_SOURCE_PRIORITY)
+            ->where('source.enabled', true)
             ->whereNotNull('observation.value_normalized')
             ->where('observation.observed_at', '>=', $since)
             ->select([
@@ -282,19 +285,20 @@ class SabValueChangesService
                 'observation.value_raw',
                 'observation.value_normalized',
                 'observation.demand',
+                'source.name as source_name',
                 'item.slug as item_slug',
                 'item.name as item_name',
                 'item.display_name as item_display_name',
                 'item.rarity as item_rarity',
             ])
-            ->selectRaw('lag(observation.value_raw) over (partition by observation.seo_item_variant_id, observation.seo_value_source_id order by observation.observed_at, observation.id) as before_raw')
-            ->selectRaw('lag(observation.value_normalized) over (partition by observation.seo_item_variant_id, observation.seo_value_source_id order by observation.observed_at, observation.id) as before_normalized')
-            ->selectRaw('lag(observation.demand) over (partition by observation.seo_item_variant_id, observation.seo_value_source_id order by observation.observed_at, observation.id) as before_demand');
+            ->selectRaw('lag(observation.value_raw) over (partition by observation.seo_item_variant_id order by observation.observed_at, observation.id) as before_raw')
+            ->selectRaw('lag(observation.value_normalized) over (partition by observation.seo_item_variant_id order by observation.observed_at, observation.id) as before_normalized')
+            ->selectRaw('lag(observation.demand) over (partition by observation.seo_item_variant_id order by observation.observed_at, observation.id) as before_demand');
 
         return DB::query()->fromSub($ranked, 'ranked')
-            ->whereNotNull('before_raw')
+            ->whereNotNull('before_normalized')
             ->where(function ($builder): void {
-                $builder->whereColumn('before_raw', '!=', 'value_raw')
+                $builder->whereColumn('before_normalized', '!=', 'value_normalized')
                     ->orWhereRaw("coalesce(before_demand, '') <> coalesce(demand, '')");
             })
             ->orderByDesc('observed_at')
@@ -424,7 +428,7 @@ class SabValueChangesService
             'itemName' => trim((string) ($item->display_name ?? '')) ?: (string) $item->name,
             'itemSlug' => (string) $item->slug,
             'itemRarity' => (string) ($item->rarity ?? ''),
-            'sourceLabel' => 'rot.rocks calculator',
+            'sourceLabel' => 'SAB Value Tracker',
             'observedAt' => $observedAt,
             'observedLabel' => Carbon::parse($observedAt)->format('M j, Y'),
             'beforeValue' => $beforeNum,
@@ -461,7 +465,7 @@ class SabValueChangesService
             'itemName' => trim((string) ($row->item_display_name ?? '')) ?: (string) $row->item_name,
             'itemSlug' => (string) $row->item_slug,
             'itemRarity' => (string) ($row->item_rarity ?? ''),
-            'sourceLabel' => 'rot.rocks calculator',
+            'sourceLabel' => trim((string) ($row->source_name ?? '')) ?: 'SAB Value Tracker',
             'observedAt' => $observedAt,
             'observedLabel' => Carbon::parse($row->observed_at)->format('M j, Y'),
             'beforeValue' => $beforeNum,
