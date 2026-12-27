@@ -230,6 +230,10 @@ class TradesBoardTest extends TestCase
 
     public function test_trade_detail_uses_truncated_title_and_show_layout(): void
     {
+        config([
+            'services.roblox.client_id' => 'test-client-id',
+            'services.roblox.client_secret' => 'test-client-secret',
+        ]);
         $this->seedItem('garama-and-madundung', 'Garama and Madundung', 100);
         $this->seedItem('bumbatron', 'Bumbatron', 20);
         $this->seedItem('chicleteira-surfeiteira', 'Chicleteira Surfeiteira', 80);

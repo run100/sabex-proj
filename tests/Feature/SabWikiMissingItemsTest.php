@@ -112,7 +112,7 @@ class SabWikiMissingItemsTest extends TestCase
         $created = SeoItem::query()->where('slug', 'spooketti-tualetti')->first();
         $this->assertNotNull($created);
         $this->assertSame('Spooketti Tualetti', $created->name);
-        $this->assertSame('secret', $created->rarity);
+        $this->assertSame('Secret', $created->rarity);
         $this->assertSame('77500000', $created->avg_coins_raw);
         $this->assertTrue((bool) $created->is_listed);
         $this->assertTrue((bool) $created->is_publish_html);
