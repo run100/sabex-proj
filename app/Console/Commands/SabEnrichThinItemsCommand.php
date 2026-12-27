@@ -47,7 +47,7 @@ class SabEnrichThinItemsCommand extends Command
 
         if (! $dryRun && ! (bool) $this->option('skip-catalogs')) {
             $this->call('seo:sab-wiki-catalog');
-            $this->call('seo:sab-exist-count-catalog');
+            $this->call('seo:sab-exist-count-refresh');
             $this->call('seo:sab-calculator-catalog');
         }
 
