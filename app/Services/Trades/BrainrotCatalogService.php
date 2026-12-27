@@ -7,7 +7,6 @@ use App\Models\SeoItem;
 use App\Models\SeoItemVariant;
 use App\Services\Seo\SabCalculatorCatalogService;
 use App\Services\Seo\SabCanonicalValueResolver;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -31,11 +30,19 @@ class BrainrotCatalogService
                         ->orWhereRaw('display_name LIKE ?'.$escapeClause, [$pattern]);
                 });
             })
+            ->with([
+                'variants' => function ($variantQuery): void {
+                    $variantQuery->where(function ($inner): void {
+                        $inner->where('variant_key', 'base')
+                            ->orWhere('variant_type', 'base');
+                    })->with('currentValues.source');
+                },
+            ])
             ->orderBy('name')
             ->limit(max(1, min($limit, 50)))
             ->get();
 
-        return $this->hydrateItems($items)->map(fn (array $row) => $this->searchCard($row))->all();
+        return $items->map(fn (SeoItem $item) => $this->searchCardFromItem($item))->all();
     }
 
     /**
@@ -161,14 +168,25 @@ class BrainrotCatalogService
     }
 
     /**
-     * @param  Collection<int, SeoItem>  $items
-     * @return Collection<int, array<string, mixed>>
+     * @return array<string, mixed>
      */
-    private function hydrateItems(Collection $items): Collection
+    private function searchCardFromItem(SeoItem $item): array
     {
-        $items->load(['variants.currentValues.source']);
+        $rot = data_get($item->attributes_json, 'rot_rocks', []);
+        $baseVariant = SabCanonicalValueResolver::resolveBaseVariant($item);
+        $baseCv = SabCanonicalValueResolver::resolveVariantCurrentValue($baseVariant);
+        $robux = SabCanonicalValueResolver::resolveItemRobuxValue($item, $baseCv, true);
+        $resolvedDemand = SabCanonicalValueResolver::resolveItemDemand($item, $baseCv);
 
-        return $items->map(fn (SeoItem $item) => $this->catalogRow($item));
+        return [
+            'id' => (int) $item->id,
+            'slug' => (string) $item->slug,
+            'name' => (string) (data_get($rot, 'name') ?: $item->display_name ?: $item->name),
+            'image' => $this->imageForItem($item),
+            'current_value' => $robux,
+            'demand' => $resolvedDemand !== '' ? $resolvedDemand : null,
+            'exist_count' => $item->total_exists,
+        ];
     }
 
     /**
