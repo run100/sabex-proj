@@ -40,17 +40,17 @@ class SabWikiTopicSourceContractTest extends TestCase
         $this->assertStringContainsString('/wiki/steal-a-brainrot-rebirth-list/ /wiki/steal-a-brainrot-rebirth-list 301', $rules);
         $this->assertStringNotContainsString('/wiki/events', $rules);
         $this->assertStringNotContainsString('/wiki/admin-event', $rules);
-        $this->assertStringNotContainsString('/wiki/rituals', $rules);
+        $this->assertStringContainsString('/wiki/rituals/ /wiki/rituals 301', $rules);
         $this->assertStringContainsString('/wiki/all-fusions/ /wiki/all-fusions 301', $rules);
         $this->assertStringContainsString('/wiki/mutations/ /wiki/mutations 301', $rules);
         $this->assertStringContainsString('/wiki/traits/ /wiki/traits 301', $rules);
-        $this->assertStringNotContainsString('/wiki/all-lucky-blocks', $rules);
+        $this->assertStringContainsString('/wiki/all-lucky-blocks/ /wiki/all-lucky-blocks 301', $rules);
         $this->assertStringNotContainsString('/wiki/all-rebirths', $rules);
         $this->assertStringNotContainsString('/all-og-brainrots/ /all-og-brainrots 301', $rules);
         $this->assertDoesNotMatchRegularExpression('/(?:^|\n)\/all-rebirths(?:\/|\s)/', $rules);
     }
 
-    public function test_routable_wiki_slugs_include_mutations_traits_fusions_and_drop_rituals(): void
+    public function test_routable_wiki_slugs_include_all_seven_shipping_topics(): void
     {
         $routable = SabWikiPageDefinitions::nestedPreviewSlugs();
 
@@ -60,12 +60,12 @@ class SabWikiTopicSourceContractTest extends TestCase
         $this->assertContains('mutations', $routable);
         $this->assertContains('traits', $routable);
         $this->assertContains('all-fusions', $routable);
-        $this->assertNotContains('rituals', $routable);
-        $this->assertContains(SabWikiPageDefinitions::PAGE_WIKI_LUCKY_BLOCKS, SabWikiPageDefinitions::previewOnlyTopicPageSlugs());
-        $this->assertNotContains(SabWikiPageDefinitions::PAGE_WIKI_LUCKY_BLOCKS, SabWikiPageDefinitions::shippingPageSlugs());
+        $this->assertContains('rituals', $routable);
+        $this->assertSame([], SabWikiPageDefinitions::previewOnlyTopicPageSlugs());
+        $this->assertContains(SabWikiPageDefinitions::PAGE_WIKI_LUCKY_BLOCKS, SabWikiPageDefinitions::shippingPageSlugs());
+        $this->assertContains(SabWikiPageDefinitions::PAGE_WIKI_RITUALS, SabWikiPageDefinitions::shippingPageSlugs());
         $this->assertContains(SabWikiPageDefinitions::PAGE_WIKI_MUTATIONS, SabWikiPageDefinitions::shippingPageSlugs());
         $this->assertContains(SabWikiPageDefinitions::PAGE_WIKI_TRAITS, SabWikiPageDefinitions::shippingPageSlugs());
         $this->assertContains(SabWikiPageDefinitions::PAGE_WIKI_FUSIONS, SabWikiPageDefinitions::shippingPageSlugs());
-        $this->assertNotContains(SabWikiPageDefinitions::PAGE_WIKI_RITUALS, SabWikiPageDefinitions::routablePageSlugs());
     }
 }

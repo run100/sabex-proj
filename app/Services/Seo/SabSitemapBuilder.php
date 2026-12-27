@@ -179,15 +179,43 @@ class SabSitemapBuilder
             $homeCandidates = array_values(array_filter([$existLastmod, $calcLastmod, $wikiLastmod, $newsLastmod]));
             $homeLastmod = $homeCandidates !== [] ? max($homeCandidates) : null;
 
-            foreach (SabRenderService::HOME_LOCALES as $locale) {
-                $urls[] = $this->urlEntry($this->render->localePublicUrlForSitemap($baseUrl, $locale, 'index.html'), '1.0', $homeLastmod);
-                $urls[] = $this->urlEntry($this->render->localePublicUrlForSitemap($baseUrl, $locale, SabRenderService::PAGE_EXIST_COUNTS_LIST), '0.85', $existLastmod);
-                $urls[] = $this->urlEntry($this->render->localePublicUrlForSitemap($baseUrl, $locale, SabRenderService::PAGE_VALUE_LIST), '0.85', $calcLastmod);
-                $urls[] = $this->urlEntry($this->render->localePublicUrlForSitemap($baseUrl, $locale, SabRenderService::PAGE_TRADING_CALCULATOR), '0.85', $calcLastmod);
-                $urls[] = $this->urlEntry($this->render->localePublicUrlForSitemap($baseUrl, $locale, SabRenderService::PAGE_CODES), '0.9', $codesLastmod);
-                $urls[] = ['loc' => $this->render->localePublicUrlForSitemap($baseUrl, $locale, SabRenderService::gamesIndexPublicPath()), 'priority' => '0.75'];
-                foreach (array_keys(SabRenderService::gamesCatalog()) as $gameSlug) {
-                    $urls[] = ['loc' => $this->render->localePublicUrlForSitemap($baseUrl, $locale, SabRenderService::gamePublicPath($gameSlug)), 'priority' => '0.7'];
+            $multilingualGroups = [
+                ['path' => 'index.html', 'priority' => '1.0', 'lastmod' => $homeLastmod],
+                ['path' => SabRenderService::PAGE_EXIST_COUNTS_LIST, 'priority' => '0.85', 'lastmod' => $existLastmod],
+                ['path' => SabRenderService::PAGE_VALUE_LIST, 'priority' => '0.85', 'lastmod' => $calcLastmod],
+                ['path' => SabRenderService::PAGE_TRADING_CALCULATOR, 'priority' => '0.85', 'lastmod' => $calcLastmod],
+                ['path' => SabRenderService::PAGE_CODES, 'priority' => '0.9', 'lastmod' => $codesLastmod],
+                ['path' => SabRenderService::gamesIndexPublicPath(), 'priority' => '0.75', 'lastmod' => null],
+            ];
+            foreach (array_keys(SabRenderService::gamesCatalog()) as $gameSlug) {
+                $multilingualGroups[] = [
+                    'path' => SabRenderService::gamePublicPath($gameSlug),
+                    'priority' => '0.7',
+                    'lastmod' => null,
+                ];
+            }
+
+            foreach ($multilingualGroups as $group) {
+                $alternates = [];
+                foreach (SabRenderService::HOME_LOCALES as $altLocale) {
+                    $alternates[] = [
+                        'hreflang' => $altLocale === 'pt' ? 'pt-BR' : $altLocale,
+                        'href' => $this->render->localePublicUrlForSitemap($baseUrl, $altLocale, $group['path']),
+                    ];
+                }
+                $alternates[] = [
+                    'hreflang' => 'x-default',
+                    'href' => $this->render->localePublicUrlForSitemap($baseUrl, $en, $group['path']),
+                ];
+
+                foreach (SabRenderService::HOME_LOCALES as $locale) {
+                    $entry = $this->urlEntry(
+                        $this->render->localePublicUrlForSitemap($baseUrl, $locale, $group['path']),
+                        $group['priority'],
+                        $group['lastmod'],
+                    );
+                    $entry['alternates'] = $alternates;
+                    $urls[] = $entry;
                 }
             }
 
@@ -416,14 +444,31 @@ class SabSitemapBuilder
     }
 
     /**
-     * @param  list<array{loc: string, lastmod?: string, priority?: string}>  $urls
+     * @param  list<array{loc: string, lastmod?: string, priority?: string, alternates?: list<array{hreflang: string, href: string}>}>  $urls
      */
     private function urlset(array $urls): string
     {
+        $hasAlternates = false;
+        foreach ($urls as $u) {
+            if (! empty($u['alternates'])) {
+                $hasAlternates = true;
+                break;
+            }
+        }
+
         $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n";
-        $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n";
+        $xml .= $hasAlternates
+            ? '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">'."\n"
+            : '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n";
         foreach ($urls as $u) {
             $xml .= "  <url>\n    <loc>".htmlspecialchars((string) $u['loc'], ENT_XML1)."</loc>\n";
+            if (! empty($u['alternates'])) {
+                foreach ($u['alternates'] as $alt) {
+                    $hreflang = htmlspecialchars((string) $alt['hreflang'], ENT_XML1);
+                    $href = htmlspecialchars((string) $alt['href'], ENT_XML1);
+                    $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"{$hreflang}\" href=\"{$href}\" />\n";
+                }
+            }
             if (! empty($u['lastmod'])) {
                 $xml .= '    <lastmod>'.$u['lastmod']."</lastmod>\n";
             }

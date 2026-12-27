@@ -34,6 +34,8 @@
       'spark' => '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z"/>',
       'layers' => '<path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/>',
       'merge' => '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/>',
+      'cube' => '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/>',
+      'flame' => '<path d="M12 3s4 4 4 9a4 4 0 1 1-8 0c0-2.5 1-4.5 2-6 0 2 2 2 2 2s1-3 0-5Z"/>',
       'post' => '<path d="M12 5v14M5 12h14"/>',
       'bell' => '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 7 3 7H3s3 0 3-7"/><path d="M10 18a2 2 0 0 0 4 0"/>',
       'user' => '<circle cx="12" cy="8" r="3"/><path d="M5 19a7 7 0 0 1 14 0"/>',
@@ -64,6 +66,8 @@
     ['slug' => \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_MUTATIONS, 'label' => 'Mutations', 'icon' => 'spark'],
     ['slug' => \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_TRAITS, 'label' => 'Traits', 'icon' => 'layers'],
     ['slug' => \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_FUSIONS, 'label' => 'Fusions', 'icon' => 'merge'],
+    ['slug' => \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_LUCKY_BLOCKS, 'label' => 'Lucky Blocks', 'icon' => 'cube'],
+    ['slug' => \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_RITUALS, 'label' => 'Rituals', 'icon' => 'flame'],
   ];
   $wikiDrawerRarityCounts = [];
   if (! empty($wikiRarityLinks)) {

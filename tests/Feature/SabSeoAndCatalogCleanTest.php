@@ -715,6 +715,23 @@ class SabSeoAndCatalogCleanTest extends TestCase
         $itemList = collect($ldNews['@graph'] ?? [])->firstWhere('@type', 'ItemList');
         $this->assertSame(1, $itemList['numberOfItems']);
         $this->assertSame('Update 80 Notes', $itemList['itemListElement'][0]['name']);
+
+        // P2: /sitemaps/main.xml emits valid xhtml:link hreflang alternates on multilingual groups only
+        SabSitemapBuilder::forgetCache();
+        $mainXml = app(SabSitemapBuilder::class)->shardXml('main');
+        $this->assertStringContainsString('xmlns:xhtml="http://www.w3.org/1999/xhtml"', $mainXml);
+        $this->assertStringContainsString('<xhtml:link rel="alternate" hreflang="pt-BR" href="https://sabexistcount.com/pt" />', $mainXml);
+        $this->assertStringContainsString('<xhtml:link rel="alternate" hreflang="x-default" href="https://sabexistcount.com" />', $mainXml);
+        $this->assertNotFalse(simplexml_load_string($mainXml));
+        $xml = simplexml_load_string($mainXml);
+        $xml->registerXPathNamespace('sm', 'http://www.sitemaps.org/schemas/sitemap/0.9');
+        $xml->registerXPathNamespace('xhtml', 'http://www.w3.org/1999/xhtml');
+        $productNodes = $xml->xpath('//sm:url[sm:loc="https://sabexistcount.com/products/noobini-pizzanini"]');
+        $this->assertCount(1, $productNodes);
+        $this->assertCount(0, $productNodes[0]->xpath('xhtml:link'));
+        $homeNodes = $xml->xpath('//sm:url[sm:loc="https://sabexistcount.com"]');
+        $this->assertCount(1, $homeNodes);
+        $this->assertCount(9, $homeNodes[0]->xpath('xhtml:link'));
     }
 
     private function seedSabSiteAndGame(): SeoGame

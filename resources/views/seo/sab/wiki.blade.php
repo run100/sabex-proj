@@ -21,6 +21,8 @@
       <a href="{{ $urlPrefix }}/wiki/mutations"><strong>Mutations List</strong><span>All 17 mutations comparing income (1x–14x) and trade value multipliers</span></a>
       <a href="{{ $urlPrefix }}/wiki/traits"><strong>Traits List</strong><span>Searchable traits table with income and trade value multipliers</span></a>
       <a href="{{ $urlPrefix }}/wiki/all-fusions"><strong>Fusions &amp; Machines</strong><span>Fuse Machine, Christmas Fuse, Bros Machine, and Craft Machine items</span></a>
+      <a href="{{ $urlPrefix }}/wiki/all-lucky-blocks"><strong>Lucky Blocks</strong><span>Lucky Block containers and confirmed drops with exist counts and values</span></a>
+      <a href="{{ $urlPrefix }}/wiki/rituals"><strong>Rituals</strong><span>Confirmed ritual Brainrots with rarity, income, exist counts, and values</span></a>
       <a href="#recent-updates"><strong>Recent updates</strong><span>{{ number_format(count($wikiNews ?? [])) }} published tracker notes</span></a>
     </div>
   </nav>

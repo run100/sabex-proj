@@ -472,11 +472,9 @@ class SabWikiPageTest extends TestCase
         $response->assertOk();
         $response->assertSee('Bee Lucky Block', false);
         $response->assertSee('Newest Brainrots', false);
-        $response->assertDontSee('>Lucky Blocks</strong>', false);
-        $response->assertDontSee('href="/wiki/all-lucky-blocks"', false);
+        $response->assertSee('href="/wiki/all-lucky-blocks"', false);
+        $response->assertSee('href="/wiki/rituals"', false);
         $response->assertDontSee('href="/all-lucky-blocks"', false);
-        $response->assertDontSee('id="lucky-blocks"', false);
-        $response->assertDontSee('<h2>Lucky Blocks</h2>', false);
         $response->assertSee('Wiki Recent Update', false);
         $response->assertSee('href="/news/wiki-recent-update"', false);
         $html = (string) $response->getContent();
@@ -484,7 +482,6 @@ class SabWikiPageTest extends TestCase
         $this->assertStringNotContainsString('/wiki/brainrots', $html);
         $this->assertStringNotContainsString('id="rebirths"', $html);
         $this->assertStringNotContainsString('<h2>Rebirths</h2>', $html);
-        $this->assertStringNotContainsString('<h2>Rituals</h2>', $html);
 
         $lucky = $this->get('/wiki/all-lucky-blocks');
         $lucky->assertOk();
@@ -730,10 +727,7 @@ class SabWikiPageTest extends TestCase
         $page->assertDontSee('Fat Sammy', false);
         $page->assertDontSee('Tipi Topi Taco', false);
 
-        $this->get('/wiki/rituals')->assertNotFound();
-        $this->get('/wiki/rituals.html')->assertNotFound();
-
-        foreach (['/wiki/mutations', '/wiki/traits', '/wiki/all-fusions'] as $topicUrl) {
+        foreach (['/wiki/mutations', '/wiki/traits', '/wiki/all-fusions', '/wiki/all-lucky-blocks', '/wiki/rituals'] as $topicUrl) {
             $resp = $this->get($topicUrl);
             $resp->assertOk();
             $html = (string) $resp->getContent();
@@ -745,7 +739,7 @@ class SabWikiPageTest extends TestCase
             $this->assertLessThanOrEqual(155, mb_strlen($desc), "{$topicUrl} desc too long: {$desc}");
             $resp->assertSee('"@type":"BreadcrumbList"', false);
             $resp->assertSee('"@type":"FAQPage"', false);
-            if ($topicUrl !== '/wiki/all-fusions') {
+            if (! in_array($topicUrl, ['/wiki/all-fusions', '/wiki/all-lucky-blocks', '/wiki/rituals'], true)) {
                 $resp->assertSee('"@type":"ItemList"', false);
             }
             $resp->assertDontSee('No confirmed items are stored for this topic yet', false);

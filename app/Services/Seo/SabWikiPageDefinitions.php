@@ -129,6 +129,8 @@ final class SabWikiPageDefinitions
             self::PAGE_WIKI_MUTATIONS,
             self::PAGE_WIKI_TRAITS,
             self::PAGE_WIKI_FUSIONS,
+            self::PAGE_WIKI_LUCKY_BLOCKS,
+            self::PAGE_WIKI_RITUALS,
         ];
     }
 
@@ -149,7 +151,7 @@ final class SabWikiPageDefinitions
      */
     public static function previewOnlyTopicPageSlugs(): array
     {
-        return [self::PAGE_WIKI_LUCKY_BLOCKS];
+        return [];
     }
 
     /**
@@ -431,18 +433,30 @@ final class SabWikiPageDefinitions
             ],
             self::PAGE_WIKI_LUCKY_BLOCKS => [
                 'title' => 'All Steal a Brainrot Lucky Blocks | Drops & Exist Count',
-                'description' => 'Lucky Block items and Brainrots stored with a Lucky Block obtain path, plus cost, income, exist count, and trade value when available.',
+                'description' => 'Browse Steal a Brainrot Lucky Block items and Brainrots with a Lucky Block obtain path, plus cost, income, exist count, and trade values.',
                 'h1' => 'All Lucky Blocks',
-                'lead' => 'This list includes Lucky Block items and Brainrots whose stored obtain path mentions a Lucky Block. Drop rates are not invented.',
-                'og_alt' => 'Lucky Block items and drops with exist count.',
+                'lead' => 'Browse tracked Lucky Block containers and Brainrots whose confirmed obtain method references a Lucky Block, alongside rarity, base income, exist counts, and community trade values. Unverified drop rates are never guessed.',
+                'og_alt' => 'Lucky Block items and drops with exist count and trade values.',
                 'faqs' => [
                     [
-                        'question' => 'Does this page show drop chances?',
-                        'answer' => 'No. Only stored obtain paths and catalog fields are shown. A missing drop chance stays unlisted.',
+                        'question' => 'Does this page list every Lucky Block item?',
+                        'answer' => 'This table shows every published Lucky Block container and Brainrot whose stored obtain path mentions a Lucky Block. Check individual item pages for verified cost, income, and source notes.',
+                    ],
+                    [
+                        'question' => 'Does this page invent missing drop chances?',
+                        'answer' => 'No. Only stored obtain paths and verified catalog fields are shown. When an official or confirmed drop rate is unavailable, it stays unlisted.',
+                    ],
+                    [
+                        'question' => 'Are Lucky Block containers tradeable?',
+                        'answer' => 'Some seasonal or event Lucky Blocks carry active community trade valuations, while others remain unpriced until reliable observations appear. Check the SAB Value List or calculator for current trade references.',
                     ],
                     [
                         'question' => 'Why is a Lucky Block also on a rarity page?',
-                        'answer' => 'Rarity pages group by stored rarity. This page groups by Lucky Block obtain or name.',
+                        'answer' => 'Rarity pages group items by stored rarity tier such as Secret or Brainrot God, while this page groups items by Lucky Block name or obtain path.',
+                    ],
+                    [
+                        'question' => 'How do mutations affect Lucky Block drops?',
+                        'answer' => 'Opened Brainrots can roll mutations that scale income from Gold (1.25x) up to Hacker (14x). Compare variants on the Mutations Wiki page or in the trading calculator.',
                     ],
                 ],
             ],
@@ -587,19 +601,31 @@ final class SabWikiPageDefinitions
                 ],
             ],
             self::PAGE_WIKI_RITUALS => [
-                'title' => 'Steal a Brainrot Rituals | Confirmed Ritual Routes',
-                'description' => 'Ritual obtain routes listed only when a confirmed ritual method is stored. Steps appear only when ritual data is complete. Missing steps stay unlisted.',
+                'title' => 'Steal a Brainrot Rituals — Confirmed Ritual Brainrots',
+                'description' => 'Browse Steal a Brainrot Brainrots with a confirmed ritual obtain path, alongside rarity, base income, exist count, and community trade values.',
                 'h1' => 'Steal a Brainrot Rituals',
-                'lead' => 'Ritual routes appear only when a stored obtain method mentions a ritual. Steps are omitted unless that confirmed data exists.',
-                'og_alt' => 'Confirmed Steal a Brainrot ritual obtain routes.',
+                'lead' => 'Review Brainrots whose stored obtain method references an in-game ritual, along with rarity, income, exist counts, and community trade values. Unverified step-by-step instructions are omitted rather than guessed.',
+                'og_alt' => 'Confirmed Steal a Brainrot ritual Brainrots with exist counts and trade values.',
                 'faqs' => [
                     [
-                        'question' => 'How do I perform a ritual?',
-                        'answer' => 'This page lists items with a confirmed ritual obtain method. Step-by-step HowTo content is added only when those steps are stored.',
+                        'question' => 'Which Brainrots appear on this Rituals page?',
+                        'answer' => 'Only published Brainrots whose stored obtain path mentions a ritual appear in the catalog table below.',
                     ],
                     [
-                        'question' => 'Why are some rituals missing?',
-                        'answer' => 'Unconfirmed community routes are not written as facts. Missing ritual data stays unlisted.',
+                        'question' => 'Why are some ritual steps not listed here?',
+                        'answer' => 'Ritual requirements and formation rules change across game updates. Unverified community rumors are omitted until confirmed data is stored.',
+                    ],
+                    [
+                        'question' => 'Are ritual Brainrots valuable in trades?',
+                        'answer' => 'Value depends on supply, demand, and mutation tier rather than obtain method alone. Check each item page and the SAB Trading Calculator before trading.',
+                    ],
+                    [
+                        'question' => 'Can ritual Brainrots carry traits and mutations?',
+                        'answer' => 'Yes. Check the Mutations and Traits Wiki pages to compare how income multipliers and trade value multipliers stack.',
+                    ],
+                    [
+                        'question' => 'Where can I check when ritual-friendly events happen?',
+                        'answer' => 'Visit the Admin Abuse & Taco Tuesday Wiki page for confirmed developer-hosted event schedules and timezone conversions.',
                     ],
                 ],
             ],

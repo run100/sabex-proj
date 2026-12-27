@@ -1857,6 +1857,8 @@ class SabRenderService
         $isMutations = $pageSlug === SabWikiPageDefinitions::PAGE_WIKI_MUTATIONS;
         $isTraits = $pageSlug === SabWikiPageDefinitions::PAGE_WIKI_TRAITS;
         $isFusions = $pageSlug === SabWikiPageDefinitions::PAGE_WIKI_FUSIONS;
+        $isLuckyBlocks = $pageSlug === SabWikiPageDefinitions::PAGE_WIKI_LUCKY_BLOCKS;
+        $isRituals = $pageSlug === SabWikiPageDefinitions::PAGE_WIKI_RITUALS;
         $pageRows = collect($catalog['rows']);
         if ($rarityKey !== null) {
             $pageRows = $pageRows->where('rarityKey', $rarityKey)->values();
@@ -1878,6 +1880,8 @@ class SabRenderService
         $mutationsGuide = $isMutations ? $this->mutationsGuideData() : null;
         $traitsGuide = $isTraits ? $this->traitsGuideData() : null;
         $fusionsGuide = $isFusions ? $this->fusionsGuideData() : null;
+        $luckyBlocksGuide = $isLuckyBlocks ? $this->luckyBlocksGuideData() : null;
+        $ritualsGuide = $isRituals ? $this->ritualsGuideData() : null;
         $adminAbuse = $isAdminAbuse && $game
             ? app(SabWikiAdminAbuseScheduleService::class)->pageData($game)
             : null;
@@ -1951,7 +1955,7 @@ class SabRenderService
             ],
             array_filter(
                 $topics,
-                static fn (array $topic): bool => in_array($topic['key'], ['mutations', 'traits', 'fusions', 'rebirths', 'admin-abuse'], true)
+                static fn (array $topic): bool => in_array($topic['key'], ['mutations', 'traits', 'fusions', 'lucky-blocks', 'rituals', 'rebirths', 'admin-abuse'], true)
                     && $topic['page'] !== $pageSlug
             ),
         ));
@@ -2014,6 +2018,8 @@ class SabRenderService
             'mutationsGuide' => $mutationsGuide,
             'traitsGuide' => $traitsGuide,
             'fusionsGuide' => $fusionsGuide,
+            'luckyBlocksGuide' => $luckyBlocksGuide,
+            'ritualsGuide' => $ritualsGuide,
             'rebirth19NewsHref' => $isRebirthGuide
                 ? rtrim($urlPrefix, '/').'/news/'.($rebirths['rebirth_19_news_slug'] ?? '')
                 : null,
@@ -3132,6 +3138,54 @@ class SabRenderService
                 'name' => 'Craft Machine',
                 'kind' => 'Recipe System',
                 'desc' => 'Creates Brainrots from specific stored crafting requirements. Only confirmed craft items appear in the filtered catalog below.',
+            ],
+        ];
+    }
+
+    /**
+     * @return list<array{name: string, kind: string, desc: string}>
+     */
+    private function luckyBlocksGuideData(): array
+    {
+        return [
+            [
+                'name' => 'Standard & Rarity Blocks',
+                'kind' => 'Core Drops',
+                'desc' => 'Covers recurring Lucky Block tiers such as Secret, Brainrot God, and Mythic blocks tracked in the table below.',
+            ],
+            [
+                'name' => 'Seasonal & Event Blocks',
+                'kind' => 'Limited Events',
+                'desc' => 'Holiday and limited-time containers released during updates, including Admin, Festive, and themed Lucky Blocks.',
+            ],
+            [
+                'name' => 'Drop Value Comparison',
+                'kind' => 'Trade Check',
+                'desc' => 'Compare the trade value of sealed containers against their listed Brainrot drops before opening or trading.',
+            ],
+        ];
+    }
+
+    /**
+     * @return list<array{name: string, kind: string, desc: string}>
+     */
+    private function ritualsGuideData(): array
+    {
+        return [
+            [
+                'name' => 'Confirmed Ritual Catalog',
+                'kind' => 'Verified Entries',
+                'desc' => 'Lists published Brainrots whose stored obtain path references a ritual summon, without inventing missing steps.',
+            ],
+            [
+                'name' => 'Exist Count & Scarcity',
+                'kind' => 'Supply Check',
+                'desc' => 'Because ritual spawns often require coordinated players or specific events, compare confirmed exist counts before trading.',
+            ],
+            [
+                'name' => 'Event & Trait Overlap',
+                'kind' => 'Multipliers',
+                'desc' => 'Pair ritual tracking with the Admin Abuse schedule, Mutations list, and Traits table to evaluate stacked earnings.',
             ],
         ];
     }
