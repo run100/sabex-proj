@@ -138,5 +138,59 @@
             "codes_dropped": [],
             "news_slug": "steal-a-brainrot-august-18-2026-taco-tuesday-taco-merchant-sammyni-truckini"
         }
-    ]
+    ],
+    "schedule_snapshot": {
+        "status": "confirmed",
+        "timezone": "America/New_York",
+        "mechanics": [
+            "Luck multipliers",
+            "Lucky Blocks",
+            "Limited machines or events",
+            "Rare Brainrot spawns"
+        ],
+        "ttl_hours": 12,
+        "confidence": "community",
+        "last_error": null,
+        "source_url": "https://stealabrainrot.fandom.com/wiki/Admin_Abuse",
+        "admin_abuse": {
+            "time": "15:00",
+            "source": "community",
+            "status": "confirmed",
+            "weekday": "Saturday",
+            "timezone": "America/New_York",
+            "mechanics": [
+                "Luck multipliers",
+                "Lucky Blocks",
+                "Limited machines or events",
+                "Rare Brainrot spawns"
+            ],
+            "source_url": "https://stealabrainrot.fandom.com/wiki/Admin_Abuse",
+            "next_event_at": "2027-01-02T15:00:00-05:00",
+            "duration_max_minutes": 60,
+            "duration_min_minutes": 30
+        },
+        "source_hash": "d0906db5d434fb833dc574133dbe4c8d2d2fe3d72fc050da8ad884c628c0bb41",
+        "source_urls": [
+            "https://stealabrainrot.fandom.com/wiki/Admin_Abuse",
+            "https://stealabrainrot.fandom.com/wiki/Taco_Tuesday"
+        ],
+        "taco_tuesday": {
+            "time": "18:00",
+            "source": "community",
+            "status": "confirmed",
+            "weekday": "Tuesday",
+            "timezone": "America/New_York",
+            "mechanics": [
+                "Luck multipliers",
+                "Lucky Blocks",
+                "Limited machines or events",
+                "Rare Brainrot spawns"
+            ],
+            "source_url": "https://stealabrainrot.fandom.com/wiki/Taco_Tuesday",
+            "next_event_at": "2026-12-29T18:00:00-05:00",
+            "duration_max_minutes": 60,
+            "duration_min_minutes": 30
+        },
+        "source_checked_at": "2026-12-27T11:00:48+00:00"
+    }
 }

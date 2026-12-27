@@ -385,6 +385,151 @@ class SabWikiAdminAbuseScheduleServiceTest extends TestCase
         }
     }
 
+    public function test_auto_collect_exports_schedule_snapshot_and_apply_snapshot_imports_offline(): void
+    {
+        $game = $this->seedGame();
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-27 12:00:00', 'America/New_York'));
+        Http::fake($this->sourceResponses(
+            'Every Saturday at 3PM EST. Admin Abuse lasts 30-45 minutes and may include Lucky Blocks.',
+            'Every Tuesday at 6:00pm EST. Taco Tuesday lasts 30 to 60 minutes.',
+        ));
+
+        $tmpPath = storage_path('framework/testing-admin-abuse-snapshot.json');
+        file_put_contents($tmpPath, json_encode([
+            'verified_at' => '2026-12-25',
+            'special_window' => null,
+            'entries' => [],
+        ], JSON_PRETTY_PRINT));
+
+        try {
+            $this->artisan('seo:sab-admin-abuse-log', [
+                '--auto-collect' => true,
+                '--path' => $tmpPath,
+            ])->assertExitCode(0);
+
+            $decoded = json_decode((string) file_get_contents($tmpPath), true);
+            $this->assertIsArray($decoded['schedule_snapshot']['admin_abuse'] ?? null);
+            $this->assertIsArray($decoded['schedule_snapshot']['taco_tuesday'] ?? null);
+            $this->assertNull($decoded['schedule_snapshot']['last_error'] ?? null);
+
+            $game->forceFill([
+                'settings_json' => [
+                    'sab_wiki' => [
+                        'admin_abuse' => [
+                            'status' => 'confirmed',
+                            'last_error' => 'HTTP 403',
+                            'source_checked_at' => '2026-12-25T13:00:00+00:00',
+                            'admin_abuse' => [
+                                'weekday' => 'Saturday',
+                                'time' => '15:00',
+                                'next_event_at' => '2026-09-05T15:00:00-04:00',
+                                'status' => 'confirmed',
+                            ],
+                        ],
+                    ],
+                ],
+            ])->save();
+
+            Http::swap(new \Illuminate\Http\Client\Factory);
+            Http::fake(fn () => throw new \RuntimeException('No network allowed during offline import'));
+
+            $this->artisan('seo:sab-admin-abuse-log', [
+                '--apply-snapshot' => true,
+                '--path' => $tmpPath,
+            ])->assertExitCode(0);
+
+            $stored = data_get($game->fresh()->settings_json, 'sab_wiki.admin_abuse', []);
+            $this->assertNull($stored['last_error'] ?? null);
+            $this->assertSame('2027-01-02T15:00:00-05:00', data_get($stored, 'admin_abuse.next_event_at'));
+            $this->assertSame('2026-12-29T18:00:00-05:00', data_get($stored, 'taco_tuesday.next_event_at'));
+        } finally {
+            @unlink($tmpPath);
+        }
+    }
+
+    public function test_manual_cli_set_and_clear_schedule_works_offline(): void
+    {
+        $game = $this->seedGame([
+            'sab_wiki' => [
+                'admin_abuse' => [
+                    'status' => 'confirmed',
+                    'last_error' => 'HTTP 403',
+                    'admin_abuse' => [
+                        'weekday' => 'Saturday',
+                        'time' => '15:00',
+                        'next_event_at' => '2027-01-02T15:00:00-05:00',
+                        'status' => 'confirmed',
+                    ],
+                ],
+            ],
+        ]);
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-27 12:00:00', 'America/New_York'));
+        Http::fake(fn () => throw new \RuntimeException('No network allowed during manual CLI update'));
+
+        $tmpPath = storage_path('framework/testing-admin-abuse-manual.json');
+        file_put_contents($tmpPath, json_encode([
+            'verified_at' => '2026-12-27',
+            'schedule_snapshot' => [
+                'status' => 'confirmed',
+                'timezone' => 'America/New_York',
+                'source_checked_at' => '2026-12-27T17:00:00+00:00',
+                'last_error' => null,
+                'admin_abuse' => [
+                    'weekday' => 'Saturday',
+                    'time' => '15:00',
+                    'timezone' => 'America/New_York',
+                    'next_event_at' => '2027-01-02T15:00:00-05:00',
+                    'duration_min_minutes' => 30,
+                    'duration_max_minutes' => 45,
+                    'status' => 'confirmed',
+                ],
+                'taco_tuesday' => [
+                    'weekday' => 'Tuesday',
+                    'time' => '18:00',
+                    'timezone' => 'America/New_York',
+                    'next_event_at' => '2026-12-29T18:00:00-05:00',
+                    'duration_min_minutes' => 30,
+                    'duration_max_minutes' => 60,
+                    'status' => 'confirmed',
+                ],
+            ],
+            'entries' => [],
+        ], JSON_PRETTY_PRINT));
+
+        try {
+            $this->artisan('seo:sab-admin-abuse-log', [
+                '--set-admin-abuse' => '2027-01-02T14:00:00-05:00',
+                '--set-taco-tuesday' => 'Tuesday@18:30',
+            ])->assertExitCode(0);
+
+            $stored = data_get($game->fresh()->settings_json, 'sab_wiki.admin_abuse', []);
+            $this->assertNull($stored['last_error'] ?? null);
+            $this->assertSame('manual', $stored['confidence'] ?? null);
+            $this->assertSame('14:00', data_get($stored, 'manual.admin_abuse.time'));
+            $this->assertSame('18:30', data_get($stored, 'manual.taco_tuesday.time'));
+
+            $page = app(SabWikiAdminAbuseScheduleService::class)->pageData(
+                $game->fresh(),
+                CarbonImmutable::parse('2026-12-27 12:00:00', 'America/New_York'),
+            );
+            $this->assertSame('Jan 2, 2027 at 2:00 PM EST', $page['admin_abuse']['eastern_time']);
+            $this->assertSame('Dec 29, 2026 at 6:30 PM EST', $page['taco_tuesday']['eastern_time']);
+
+            $this->artisan('seo:sab-admin-abuse-log', [
+                '--clear-manual' => true,
+                '--apply-snapshot' => true,
+                '--path' => $tmpPath,
+            ])->assertExitCode(0);
+
+            $restored = data_get($game->fresh()->settings_json, 'sab_wiki.admin_abuse', []);
+            $this->assertArrayNotHasKey('manual', $restored);
+            $this->assertSame('15:00', data_get($restored, 'admin_abuse.time'));
+            $this->assertSame('18:00', data_get($restored, 'taco_tuesday.time'));
+        } finally {
+            @unlink($tmpPath);
+        }
+    }
+
     /** @param array<string, mixed> $settings */
     private function seedGame(array $settings = []): SeoGame
     {

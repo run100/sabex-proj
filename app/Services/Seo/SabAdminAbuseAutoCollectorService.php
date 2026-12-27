@@ -32,6 +32,7 @@ final class SabAdminAbuseAutoCollectorService
      * @return array{
      *     dry_run: bool,
      *     schedule_changed: bool,
+     *     snapshot_changed: bool,
      *     entries_changed: bool,
      *     added_or_updated: list<string>,
      *     errors: list<string>,
@@ -121,8 +122,18 @@ final class SabAdminAbuseAutoCollectorService
         }
 
         $entriesChanged = $addedOrUpdated !== [];
-        if ($entriesChanged && ! $dryRun) {
+        $snapshot = null;
+        if ($scheduleResult['errors'] === [] && is_array($scheduleResult['data'] ?? null) && $scheduleResult['data'] !== []) {
+            $snapshot = $scheduleResult['data'];
+            $snapshot['last_error'] = null;
+        }
+        $snapshotChanged = $snapshot !== null && (($existingPayload['schedule_snapshot'] ?? null) !== $snapshot);
+
+        if (($entriesChanged || $snapshotChanged) && ! $dryRun) {
             $existingPayload['verified_at'] = CarbonImmutable::now(SabWikiAdminAbuseScheduleService::TIMEZONE)->toDateString();
+            if ($snapshot !== null) {
+                $existingPayload['schedule_snapshot'] = $snapshot;
+            }
             $existingPayload['entries'] = $entries;
             File::ensureDirectoryExists(dirname($path));
             $encoded = json_encode($existingPayload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -136,6 +147,7 @@ final class SabAdminAbuseAutoCollectorService
         return [
             'dry_run' => $dryRun,
             'schedule_changed' => (bool) $scheduleResult['changed'],
+            'snapshot_changed' => $snapshotChanged,
             'entries_changed' => $entriesChanged,
             'added_or_updated' => $addedOrUpdated,
             'errors' => $errors,
