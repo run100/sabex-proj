@@ -44,6 +44,19 @@ return Application::configure(basePath: dirname(__DIR__))
             ->everyFiveMinutes()
             ->withoutOverlapping(10)
             ->appendOutputTo(storage_path('logs/sab-trade-expire.log'));
+        $schedule->command('seo:sab-admin-abuse-log --auto-collect')
+            ->everySixHours()
+            ->when(fn (): bool => (bool) config('sab.admin_abuse_auto_sync_enabled', true))
+            ->withoutOverlapping(30)
+            ->appendOutputTo(storage_path('logs/sab-admin-abuse-sync.log'));
+        $schedule->command('seo:sab-admin-abuse-log --auto-collect')
+            ->cron('*/20 * * * *')
+            ->timezone('America/New_York')
+            ->days([Schedule::TUESDAY, Schedule::SATURDAY])
+            ->between('13:00', '20:30')
+            ->when(fn (): bool => (bool) config('sab.admin_abuse_auto_sync_enabled', true))
+            ->withoutOverlapping(15)
+            ->appendOutputTo(storage_path('logs/sab-admin-abuse-sync.log'));
     })
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustHosts(at: fn () => SabHost::trustedHosts());

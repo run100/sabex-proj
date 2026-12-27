@@ -11,18 +11,88 @@
 
   // Schedule cards are server-rendered first; local timezone and countdown
   // are progressive enhancements and never the only way to read the time.
+  var clockOffsetMs = 0;
   var localTimes = Array.from(root.querySelectorAll('[data-admin-abuse-local]'));
-  localTimes.forEach(function (time) {
-    var target = new Date(time.getAttribute('datetime') || '');
-    if (Number.isNaN(target.getTime())) return;
-    try {
-      time.textContent = new Intl.DateTimeFormat(undefined, {
-        dateStyle: 'medium', timeStyle: 'short'
-      }).format(target);
-    } catch (error) {
-      time.textContent = target.toLocaleString();
+  var verdictLocal = root.querySelector('[data-admin-verdict-local]');
+
+  function formatLocalNodes(overrideTimeZone) {
+    localTimes.forEach(function (time) {
+      var target = new Date(time.getAttribute('datetime') || '');
+      if (Number.isNaN(target.getTime())) return;
+      try {
+        var opts = { weekday: 'short', dateStyle: 'medium', timeStyle: 'short' };
+        if (overrideTimeZone) opts.timeZone = overrideTimeZone;
+        time.textContent = new Intl.DateTimeFormat(undefined, opts).format(target);
+      } catch (error) {
+        try {
+          var fallbackOpts = { dateStyle: 'medium', timeStyle: 'short' };
+          if (overrideTimeZone) fallbackOpts.timeZone = overrideTimeZone;
+          time.textContent = new Intl.DateTimeFormat(undefined, fallbackOpts).format(target);
+        } catch (innerError) {
+          time.textContent = target.toLocaleString();
+        }
+      }
+    });
+
+    if (verdictLocal) {
+      var verdictTarget = new Date(verdictLocal.getAttribute('data-target') || '');
+      var verdictLabel = verdictLocal.getAttribute('data-label') || 'Next window';
+      if (!Number.isNaN(verdictTarget.getTime())) {
+        try {
+          var displayTz = overrideTimeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+          var vOpts = { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
+          if (overrideTimeZone) vOpts.timeZone = overrideTimeZone;
+          var formatted = new Intl.DateTimeFormat(undefined, vOpts).format(verdictTarget);
+          verdictLocal.textContent = 'In your timezone' + (displayTz ? ' (' + displayTz + ')' : '') + ': ' + verdictLabel + ' is ' + formatted + '.';
+        } catch (error) {
+          verdictLocal.textContent = '';
+        }
+      }
     }
-  });
+  }
+
+  formatLocalNodes('');
+
+  function pad2(num) {
+    return num < 10 ? '0' + num : String(num);
+  }
+
+  function renderTimerBoxes(node, seconds, prefix) {
+    var d = Math.floor(seconds / 86400);
+    var rem = seconds % 86400;
+    var h = Math.floor(rem / 3600);
+    rem %= 3600;
+    var m = Math.floor(rem / 60);
+    var s = rem % 60;
+    var items = [
+      { v: String(d), l: 'd' },
+      { v: pad2(h), l: 'h' },
+      { v: pad2(m), l: 'm' },
+      { v: pad2(s), l: 's' }
+    ];
+    node.textContent = '';
+    if (prefix) {
+      var pre = document.createElement('span');
+      pre.className = 'sab-wiki-timer-prefix';
+      pre.textContent = prefix;
+      node.appendChild(pre);
+    }
+    var grid = document.createElement('span');
+    grid.className = 'sab-wiki-timer-grid';
+    items.forEach(function (part) {
+      var box = document.createElement('span');
+      box.className = 'sab-wiki-timer-box';
+      var val = document.createElement('strong');
+      val.textContent = part.v;
+      var unit = document.createElement('small');
+      unit.textContent = part.l;
+      box.appendChild(val);
+      box.appendChild(unit);
+      grid.appendChild(box);
+    });
+    node.appendChild(grid);
+  }
+
   var countdowns = Array.from(root.querySelectorAll('[data-admin-abuse-countdown]'));
   function renderCountdown(node) {
     var target = new Date(node.getAttribute('data-target') || '');
@@ -30,28 +100,267 @@
       node.textContent = 'Not confirmed';
       return;
     }
-    var seconds = Math.floor((target.getTime() - Date.now()) / 1000);
+    var endRaw = node.getAttribute('data-end-target') || '';
+    var endTarget = endRaw ? new Date(endRaw) : null;
+    var now = Date.now() + clockOffsetMs;
+    var card = node.closest('[data-admin-event-card]');
+    var progressWrap = card ? card.querySelector('[data-admin-progress]') : null;
+    var progressBar = card ? card.querySelector('[data-admin-progress-bar]') : null;
+
+    if (endTarget && !Number.isNaN(endTarget.getTime()) && now >= target.getTime() && now < endTarget.getTime()) {
+      var remainingSec = Math.max(0, Math.floor((endTarget.getTime() - now) / 1000));
+      var totalMs = Math.max(1, endTarget.getTime() - target.getTime());
+      var pct = Math.min(100, Math.max(0, ((now - target.getTime()) / totalMs) * 100));
+      renderTimerBoxes(node, remainingSec, 'LIVE · Ends in');
+      if (progressWrap && progressBar) {
+        progressWrap.hidden = false;
+        progressBar.style.width = pct.toFixed(1) + '%';
+      }
+      return;
+    }
+
+    if (progressWrap) progressWrap.hidden = true;
+    var seconds = Math.floor((target.getTime() - now) / 1000);
     if (seconds <= 0) {
       node.textContent = 'Live now or starting soon';
       return;
     }
-    var days = Math.floor(seconds / 86400);
-    seconds %= 86400;
-    var hours = Math.floor(seconds / 3600);
-    seconds %= 3600;
-    var minutes = Math.floor(seconds / 60);
-    var parts = [];
-    if (days) parts.push(days + 'd');
-    if (hours || days) parts.push(hours + 'h');
-    parts.push(minutes + 'm');
-    node.textContent = 'Starts in ' + parts.join(' ');
+    renderTimerBoxes(node, seconds, '');
   }
-  countdowns.forEach(renderCountdown);
-  if (countdowns.length) window.setInterval(function () { countdowns.forEach(renderCountdown); }, 30000);
+
+  if (countdowns.length) {
+    countdowns.forEach(renderCountdown);
+    window.setInterval(function () {
+      if (document.hidden) return;
+      countdowns.forEach(renderCountdown);
+    }, 1000);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) countdowns.forEach(renderCountdown);
+    });
+  }
+
+  var copyButtons = Array.from(root.querySelectorAll('[data-copy-discord]'));
+  copyButtons.forEach(function (btn) {
+    var orig = btn.textContent;
+    btn.addEventListener('click', function () {
+      var text = btn.getAttribute('data-copy-discord') || '';
+      if (!text) return;
+      function done() {
+        btn.textContent = 'Copied!';
+        btn.classList.add('is-copied');
+        window.setTimeout(function () {
+          btn.textContent = orig;
+          btn.classList.remove('is-copied');
+        }, 1800);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(function () {});
+      } else {
+        var area = document.createElement('textarea');
+        area.value = text;
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        try { document.execCommand('copy'); done(); } catch (error) {}
+        document.body.removeChild(area);
+      }
+    });
+  });
+
+  var updateFilters = Array.from(root.querySelectorAll('[data-update-filter]'));
+  var updateCards = Array.from(root.querySelectorAll('[data-update-log-list] [data-window-type]'));
+  if (updateFilters.length && updateCards.length) {
+    updateFilters.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var filter = btn.getAttribute('data-update-filter') || 'all';
+        updateFilters.forEach(function (b) { b.classList.toggle('is-active', b === btn); });
+        updateCards.forEach(function (card) {
+          var match = filter === 'all' || card.getAttribute('data-window-type') === filter;
+          card.hidden = !match;
+          card.classList.toggle('sab-wiki-hidden', !match);
+        });
+      });
+    });
+  }
+
+  var tzSelect = root.querySelector('[data-admin-tz-select]');
+  var tzBody = root.querySelector('[data-admin-tz-tbody]');
+  var tzHighlightApi = null;
+  var savedTz = '';
+  if (tzBody) {
+    var tzRows = Array.from(tzBody.querySelectorAll('tr[data-iana-tz]'));
+    var tzToggleBtn = root.querySelector('[data-admin-tz-toggle]');
+    var coreTzIds = { eastern: 1, pacific: 1, utc: 1, london: 1, india: 1 };
+    var tzExpanded = false;
+    var tzMobileQuery = window.matchMedia ? window.matchMedia('(max-width: 759px)') : null;
+    var tzStorageKey = 'sab_admin_abuse_tz';
+
+    function applyTzMobileCollapse() {
+      var isMobile = Boolean(tzMobileQuery && tzMobileQuery.matches);
+      var shouldCollapse = isMobile && !tzExpanded && tzRows.length > 6;
+      tzRows.forEach(function (row) {
+        var keep = !shouldCollapse
+          || row.classList.contains('is-user-tz')
+          || Boolean(coreTzIds[row.getAttribute('data-timezone-row') || '']);
+        row.classList.toggle('is-tz-collapsed', !keep);
+      });
+      if (tzToggleBtn) {
+        if (!isMobile || tzRows.length <= 6) {
+          tzToggleBtn.hidden = true;
+        } else {
+          tzToggleBtn.hidden = false;
+          tzToggleBtn.textContent = tzExpanded
+            ? 'Show fewer timezones'
+            : 'Show all ' + tzRows.length + ' timezones';
+        }
+      }
+    }
+
+    function highlightTz(selection) {
+      var targetTz = selection;
+      if (!targetTz || targetTz === 'auto') {
+        try {
+          targetTz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+        } catch (error) {
+          targetTz = '';
+        }
+      }
+      var matchedRow = null;
+      tzRows.forEach(function (row) {
+        var isMatch = Boolean(targetTz) && row.getAttribute('data-iana-tz') === targetTz;
+        row.classList.toggle('is-user-tz', isMatch);
+        var badge = row.querySelector('[data-tz-you]');
+        if (badge) badge.hidden = !isMatch;
+        if (isMatch) matchedRow = row;
+      });
+      if (matchedRow) {
+        tzBody.insertBefore(matchedRow, tzBody.firstChild);
+      }
+      applyTzMobileCollapse();
+      return Boolean(matchedRow);
+    }
+
+    if (tzToggleBtn) {
+      tzToggleBtn.addEventListener('click', function () {
+        tzExpanded = !tzExpanded;
+        applyTzMobileCollapse();
+      });
+    }
+    if (tzMobileQuery) {
+      if (tzMobileQuery.addEventListener) {
+        tzMobileQuery.addEventListener('change', applyTzMobileCollapse);
+      } else if (tzMobileQuery.addListener) {
+        tzMobileQuery.addListener(applyTzMobileCollapse);
+      }
+    }
+
+    tzHighlightApi = highlightTz;
+    try { savedTz = window.localStorage.getItem(tzStorageKey) || ''; } catch (error) {}
+    if (tzSelect) {
+      if (savedTz) tzSelect.value = savedTz;
+      highlightTz(tzSelect.value || 'auto');
+      tzSelect.addEventListener('change', function () {
+        savedTz = tzSelect.value;
+        try { window.localStorage.setItem(tzStorageKey, tzSelect.value); } catch (error) {}
+        highlightTz(tzSelect.value);
+      });
+    } else {
+      highlightTz('auto');
+    }
+  }
+
+  // Opportunistic Cloudflare /cdn-cgi/trace enrichment: zero-origin-hit edge
+  // endpoint providing loc, colo, and ts without busting page CDN caching.
+  if ((countdowns.length || tzBody || verdictLocal) && typeof window.fetch === 'function') {
+    var COLO_TO_TZ = {
+      HNL: 'Pacific/Honolulu',
+      LAX: 'America/Los_Angeles', SJC: 'America/Los_Angeles', SFO: 'America/Los_Angeles',
+      SEA: 'America/Los_Angeles', PDX: 'America/Los_Angeles', SAN: 'America/Los_Angeles',
+      SMF: 'America/Los_Angeles', LAS: 'America/Los_Angeles', YVR: 'America/Los_Angeles',
+      DEN: 'America/Denver', SLC: 'America/Denver', PHX: 'America/Denver',
+      ABQ: 'America/Denver', BOI: 'America/Denver', YYC: 'America/Denver', YEG: 'America/Denver',
+      DFW: 'America/Chicago', ORD: 'America/Chicago', IAH: 'America/Chicago',
+      MSP: 'America/Chicago', MCI: 'America/Chicago', STL: 'America/Chicago',
+      AUS: 'America/Chicago', SAT: 'America/Chicago', MEM: 'America/Chicago',
+      BNA: 'America/Chicago', OMA: 'America/Chicago', OKC: 'America/Chicago',
+      MSY: 'America/Chicago', MKE: 'America/Chicago', YWG: 'America/Chicago',
+      IAD: 'America/New_York', EWR: 'America/New_York', JFK: 'America/New_York',
+      BOS: 'America/New_York', ATL: 'America/New_York', MIA: 'America/New_York',
+      CLT: 'America/New_York', DTW: 'America/New_York', PHL: 'America/New_York',
+      TPA: 'America/New_York', MCO: 'America/New_York', PIT: 'America/New_York',
+      BUF: 'America/New_York', CMH: 'America/New_York', IND: 'America/New_York',
+      RDU: 'America/New_York', CLE: 'America/New_York', BWI: 'America/New_York',
+      YYZ: 'America/New_York', YUL: 'America/New_York', YOW: 'America/New_York',
+      SYD: 'Australia/Sydney', MEL: 'Australia/Sydney', BNE: 'Australia/Sydney',
+      ADL: 'Australia/Sydney', CBR: 'Australia/Sydney', AKL: 'Australia/Sydney',
+      PER: 'Asia/Singapore'
+    };
+    var LOC_TO_TZ = {
+      IN: 'Asia/Kolkata', LK: 'Asia/Kolkata', NP: 'Asia/Kolkata',
+      GB: 'Europe/London', IE: 'Europe/London', PT: 'Europe/London',
+      FR: 'Europe/Paris', DE: 'Europe/Paris', ES: 'Europe/Paris', IT: 'Europe/Paris',
+      NL: 'Europe/Paris', BE: 'Europe/Paris', CH: 'Europe/Paris', AT: 'Europe/Paris',
+      PL: 'Europe/Paris', SE: 'Europe/Paris', NO: 'Europe/Paris', DK: 'Europe/Paris',
+      CZ: 'Europe/Paris', HU: 'Europe/Paris',
+      AE: 'Asia/Dubai', SA: 'Asia/Dubai', QA: 'Asia/Dubai', KW: 'Asia/Dubai', BH: 'Asia/Dubai', OM: 'Asia/Dubai',
+      SG: 'Asia/Singapore', MY: 'Asia/Singapore', PH: 'Asia/Singapore', HK: 'Asia/Singapore',
+      TW: 'Asia/Singapore', CN: 'Asia/Singapore', ID: 'Asia/Singapore', TH: 'Asia/Singapore', VN: 'Asia/Singapore',
+      JP: 'Asia/Tokyo', KR: 'Asia/Tokyo',
+      AU: 'Australia/Sydney', NZ: 'Australia/Sydney',
+      US: 'America/New_York', CA: 'America/New_York'
+    };
+
+    window.fetch('/cdn-cgi/trace', { cache: 'no-store', credentials: 'same-origin' })
+      .then(function (resp) {
+        if (!resp.ok) return '';
+        return resp.text();
+      })
+      .then(function (raw) {
+        if (!raw) return;
+        var map = {};
+        raw.split('\n').forEach(function (line) {
+          var idx = line.indexOf('=');
+          if (idx > 0) map[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
+        });
+
+        var tsNum = Number(map.ts || '');
+        if (Number.isFinite(tsNum) && tsNum > 1700000000) {
+          var diff = Math.round(tsNum * 1000) - Date.now();
+          if (Math.abs(diff) >= 1500 && Math.abs(diff) <= 86400000 * 7) {
+            clockOffsetMs = diff;
+            if (countdowns.length) countdowns.forEach(renderCountdown);
+          }
+        }
+
+        var colo = String(map.colo || '').toUpperCase();
+        var loc = String(map.loc || '').toUpperCase();
+        var cfTz = COLO_TO_TZ[colo] || LOC_TO_TZ[loc] || '';
+        if (!cfTz) return;
+
+        var browserTz = '';
+        try { browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (error) {}
+        var utcLocations = ['GB', 'IE', 'PT', 'IS', 'GH'];
+        var browserLockedUtc = !browserTz || (browserTz === 'UTC' && utcLocations.indexOf(loc) === -1);
+        if (browserLockedUtc) {
+          formatLocalNodes(cfTz);
+        }
+
+        if (tzHighlightApi && (!savedTz || savedTz === 'auto')) {
+          var hasExactRow = tzBody && Boolean(tzBody.querySelector('tr[data-iana-tz="' + browserTz + '"]'));
+          if (browserLockedUtc || !hasExactRow || Boolean(COLO_TO_TZ[colo])) {
+            tzHighlightApi(cfTz);
+          }
+        }
+      })
+      .catch(function () {});
+  }
 
   if (!search || !sort || !result || sections.length === 0) return;
 
   var activeRarity = 'all';
+  var activeSupply = 'all';
+  var supplyButtons = Array.from(root.querySelectorAll('[data-admin-supply]'));
   var catalogPromise = null;
   var lastSortValue = sort.value || 'value-desc';
   var searchDebounceTimer = null;
@@ -347,7 +656,20 @@
 
       var sectionShown = 0;
       rows.forEach(function (row) {
-        var matches = rarityMatches && (!query || (row.dataset.search || '').includes(query));
+        var matchesQuery = !query || (row.dataset.search || '').includes(query);
+        var matchesSupply = true;
+        if (activeSupply !== 'all') {
+          var existVal = numeric(row, 'exist');
+          var haystack = ((row.dataset.name || '') + ' ' + (row.dataset.search || '')).toLowerCase();
+          if (activeSupply === 'low') {
+            matchesSupply = existVal !== null && existVal < 25000;
+          } else if (activeSupply === 'high') {
+            matchesSupply = existVal !== null && existVal >= 100000;
+          } else if (activeSupply === 'lucky-block') {
+            matchesSupply = haystack.indexOf('lucky block') !== -1;
+          }
+        }
+        var matches = rarityMatches && matchesQuery && matchesSupply;
         row.hidden = !matches;
         row.classList.toggle('sab-wiki-hidden', !matches);
         if (matches) {
@@ -445,6 +767,23 @@
       activeRarity = button.dataset.wikiRarity || 'all';
       buttons.forEach(function (candidate) { candidate.classList.toggle('is-active', candidate === button); });
       ensureCatalogHydrated(activeRarity).then(function (inserted) {
+        apply(inserted);
+      }).catch(function (err) {
+        console.error('SAB wiki catalog hydrate failed', err);
+        apply(false);
+      });
+    });
+  });
+
+  supplyButtons.forEach(function (button) {
+    button.addEventListener('click', function () {
+      activeSupply = button.getAttribute('data-admin-supply') || 'all';
+      supplyButtons.forEach(function (candidate) { candidate.classList.toggle('is-active', candidate === button); });
+      if (hydrated) {
+        apply(false);
+        return;
+      }
+      ensureCatalogHydrated('all').then(function (inserted) {
         apply(inserted);
       }).catch(function (err) {
         console.error('SAB wiki catalog hydrate failed', err);

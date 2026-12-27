@@ -21,4 +21,5 @@ return [
         'GEOFLOW_EXPORT_SCRIPT',
         dirname(base_path()).'/geo-ant-design-pro/scripts/export-sab-to-mysql.php'
     ),
+    'admin_abuse_auto_sync_enabled' => filter_var(env('SAB_ADMIN_ABUSE_AUTO_SYNC_ENABLED', true), FILTER_VALIDATE_BOOL),
 ];

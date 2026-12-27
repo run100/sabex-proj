@@ -630,10 +630,10 @@ final class SabWikiPageDefinitions
                 ],
             ],
             self::PAGE_WIKI_ADMIN_ABUSE => [
-                'title' => 'Steal a Brainrot Admin Abuse Time Today | Event Schedule',
-                'description' => 'Find the next Steal a Brainrot Admin Abuse time, Taco Tuesday schedule, timezone conversions, event countdown, rewards, and confirmed updates.',
+                'title' => 'SAB Admin Abuse Time Today ({month}) — Steal a Brainrot',
+                'description' => 'Is there SAB Admin Abuse today? Check the live Steal a Brainrot countdown timer, your local timezone, Taco Tuesday times & verified drop log ({month}).',
                 'h1' => 'Steal a Brainrot Admin Abuse Time Today',
-                'lead' => 'Check the next confirmed Admin Abuse and Taco Tuesday time for Steal a Brainrot, including Eastern Time, your local time, a timezone table, countdown, and what typically happens in the window. Admin Abuse is a developer-hosted event, not an exploit. Community schedule data is labeled and never guessed.',
+                'lead' => 'Live countdown, local timezone converter, and verified drop log for Steal a Brainrot Admin Abuse and Taco Tuesday.',
                 'og_alt' => 'Steal a Brainrot Admin Abuse time and Taco Tuesday event schedule.',
                 'faqs' => [
                     [

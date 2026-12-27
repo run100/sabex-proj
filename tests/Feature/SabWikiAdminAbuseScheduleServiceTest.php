@@ -203,6 +203,188 @@ class SabWikiAdminAbuseScheduleServiceTest extends TestCase
         $this->assertSame('EST', $page['admin_abuse']['timezone_label']);
     }
 
+    public function test_page_data_computes_next_up_verdict_and_special_window(): void
+    {
+        $game = $this->seedGame([
+            'sab_wiki' => [
+                'admin_abuse' => [
+                    'status' => 'confirmed',
+                    'admin_abuse' => [
+                        'weekday' => 'Saturday',
+                        'time' => '15:00',
+                        'duration_min_minutes' => 30,
+                        'duration_max_minutes' => 45,
+                        'status' => 'confirmed',
+                    ],
+                    'taco_tuesday' => [
+                        'weekday' => 'Tuesday',
+                        'time' => '18:00',
+                        'duration_min_minutes' => 30,
+                        'duration_max_minutes' => 60,
+                        'status' => 'confirmed',
+                    ],
+                ],
+            ],
+        ]);
+        $service = app(SabWikiAdminAbuseScheduleService::class);
+
+        // Sunday Dec 27, 2026: no scheduled window today, next up is Taco Tuesday Dec 29.
+        $sunday = $service->pageData(
+            $game,
+            CarbonImmutable::parse('2026-12-27 12:00:00', 'America/New_York'),
+        );
+        $this->assertSame('no_window_today', $sunday['today_verdict']);
+        $this->assertSame('taco_tuesday', $sunday['next_up']['key']);
+        $this->assertIsInt($sunday['next_up']['unix_ts']);
+        $this->assertNotEmpty($sunday['next_up']['ends_at']);
+        $this->assertNull($sunday['special_window']);
+
+        // Future special window overrides next_up.
+        $withSpecial = $service->pageData(
+            $game,
+            CarbonImmutable::parse('2026-12-27 12:00:00', 'America/New_York'),
+            [
+                'label' => 'New Year Bonus Window',
+                'start_at' => '2026-12-28T15:00:00-05:00',
+                'duration_min_minutes' => 30,
+                'duration_max_minutes' => 45,
+            ],
+        );
+        $this->assertNotNull($withSpecial['special_window']);
+        $this->assertSame('special_window', $withSpecial['next_up']['key']);
+        $this->assertSame('New Year Bonus Window', $withSpecial['next_up']['label']);
+
+        // Expired special window is ignored automatically.
+        $withExpired = $service->pageData(
+            $game,
+            CarbonImmutable::parse('2026-12-27 12:00:00', 'America/New_York'),
+            [
+                'label' => 'Expired Holiday Window',
+                'start_at' => '2026-12-25T15:00:00-05:00',
+                'duration_min_minutes' => 30,
+                'duration_max_minutes' => 45,
+            ],
+        );
+        $this->assertNull($withExpired['special_window']);
+        $this->assertSame('taco_tuesday', $withExpired['next_up']['key']);
+    }
+
+    public function test_admin_abuse_log_command_upserts_entry_in_override_file(): void
+    {
+        $tmpPath = storage_path('framework/testing-admin-abuse-updates.json');
+        @unlink($tmpPath);
+
+        try {
+            $this->artisan('seo:sab-admin-abuse-log', [
+                '--path' => $tmpPath,
+                '--date' => '2026-12-29',
+                '--type' => 'taco_tuesday',
+                '--title' => 'Taco Tuesday Dec 29 Test Window',
+                '--luck' => '10x Luck',
+                '--summary' => 'Logged test summary.',
+                '--highlight' => ['Bullet one', 'Bullet two'],
+                '--items' => 'garama-and-madundung,cerberus',
+                '--codes' => 'TESTCODE:Limited 50 stock',
+            ])->assertExitCode(0);
+
+            $decoded = json_decode((string) file_get_contents($tmpPath), true);
+            $this->assertSame('2026-12-29', $decoded['verified_at']);
+            $this->assertCount(1, $decoded['entries']);
+            $this->assertSame('taco_tuesday', $decoded['entries'][0]['window_type']);
+            $this->assertSame(['garama-and-madundung', 'cerberus'], $decoded['entries'][0]['featured_item_slugs']);
+            $this->assertSame('TESTCODE', $decoded['entries'][0]['codes_dropped'][0]['code']);
+        } finally {
+            @unlink($tmpPath);
+        }
+    }
+
+    public function test_auto_collect_preserves_manual_updates_and_is_idempotent(): void
+    {
+        $game = $this->seedGame();
+        \App\Models\SeoItem::query()->create([
+            'seo_game_id' => $game->id,
+            'slug' => 'festivora',
+            'name' => 'Festivora',
+            'display_name' => 'Festivora',
+            'rarity' => 'Secret',
+            'is_listed' => true,
+            'is_publish_html' => true,
+        ]);
+
+        Http::fake([
+            'https://stealabrainrot.fandom.com/api.php*' => function ($request) {
+                $page = (string) $request->data()['page'];
+                if ($page === 'Admin Abuse') {
+                    return Http::response([
+                        'parse' => ['wikitext' => ['*' => 'Every Saturday at 3PM EST. Admin Abuse lasts 30-45 minutes.']],
+                    ]);
+                }
+                if ($page === 'Taco Tuesday') {
+                    return Http::response([
+                        'parse' => ['wikitext' => ['*' => 'Every Tuesday at 6PM EST. Taco Tuesday lasts 30-60 minutes.']],
+                    ]);
+                }
+
+                return Http::response([
+                    'parse' => [
+                        'wikitext' => [
+                            '*' => "== Update 81 ==\nDecember 28, 2026\n* Peak '''45x Luck''' window with [[Festivora]] showcase drop.\n* Bonus event timer adjustments.\n\n== Update 80 ==\nDecember 19, 2026\n* Should be skipped because manual entry already covers Update 80.\n",
+                        ],
+                    ],
+                ]);
+            },
+        ]);
+
+        $tmpPath = storage_path('framework/testing-admin-abuse-auto.json');
+        file_put_contents($tmpPath, json_encode([
+            'verified_at' => '2026-12-27',
+            'special_window' => null,
+            'entries' => [
+                [
+                    'id' => '2026-12-25-update-80-manual',
+                    'date' => '2026-12-25',
+                    'window_type' => 'holiday_special',
+                    'badge' => 'Holiday 40x Peak',
+                    'title' => 'Update 80 Christmas Windows',
+                    'summary' => 'Manual curated entry.',
+                    'highlights' => [],
+                    'featured_item_slugs' => ['festivora'],
+                    'codes_dropped' => [],
+                    'news_slug' => '',
+                ],
+            ],
+        ], JSON_PRETTY_PRINT));
+
+        try {
+            $this->artisan('seo:sab-admin-abuse-log', [
+                '--auto-collect' => true,
+                '--path' => $tmpPath,
+            ])->assertExitCode(0);
+
+            $decoded = json_decode((string) file_get_contents($tmpPath), true);
+            $ids = array_column($decoded['entries'], 'id');
+            $this->assertContains('2026-12-25-update-80-manual', $ids);
+            $this->assertNotContains('auto-fandom-update-80', $ids);
+            $this->assertContains('auto-fandom-update-81', $ids);
+
+            $u81 = collect($decoded['entries'])->firstWhere('id', 'auto-fandom-update-81');
+            $this->assertSame('auto_fandom', $u81['source']);
+            $this->assertSame('45x Luck', $u81['luck_multiplier']);
+            $this->assertSame('2026-12-28', $u81['date']);
+            $this->assertContains('festivora', $u81['featured_item_slugs']);
+
+            // Second run must be idempotent.
+            $this->artisan('seo:sab-admin-abuse-log', [
+                '--auto-collect' => true,
+                '--path' => $tmpPath,
+            ])->assertExitCode(0);
+            $decodedAgain = json_decode((string) file_get_contents($tmpPath), true);
+            $this->assertCount(count($decoded['entries']), $decodedAgain['entries']);
+        } finally {
+            @unlink($tmpPath);
+        }
+    }
+
     /** @param array<string, mixed> $settings */
     private function seedGame(array $settings = []): SeoGame
     {

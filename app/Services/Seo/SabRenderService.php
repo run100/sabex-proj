@@ -1896,8 +1896,15 @@ class SabRenderService
         $fusionsGuide = $isFusions ? $this->fusionsGuideData() : null;
         $luckyBlocksGuide = $isLuckyBlocks ? $this->luckyBlocksGuideData() : null;
         $ritualsGuide = $isRituals ? $this->ritualsGuideData() : null;
+        $adminAbuseUpdates = $isAdminAbuse
+            ? $this->adminAbuseUpdatesData($catalog['rows'] ?? [], $urlPrefix)
+            : null;
         $adminAbuse = $isAdminAbuse && $game
-            ? app(SabWikiAdminAbuseScheduleService::class)->pageData($game)
+            ? app(SabWikiAdminAbuseScheduleService::class)->pageData(
+                $game,
+                null,
+                $adminAbuseUpdates['special_window'] ?? null,
+            )
             : null;
         if ($adminAbuse !== null) {
             $adminAbuse['related_items_count'] = $pageRows->count();
@@ -1910,6 +1917,13 @@ class SabRenderService
             $monthLabel = $rebirthsVerifiedAt->locale('en')->isoFormat('MMM YYYY');
             $copy['title'] = str_replace('{month}', $monthLabel, $copy['title']);
             $copy['description'] = str_replace('{month}', $monthLabel, $copy['description']);
+        }
+        if ($isAdminAbuse) {
+            $adminMonthLabel = \Carbon\CarbonImmutable::now(SabWikiAdminAbuseScheduleService::TIMEZONE)
+                ->locale('en')
+                ->isoFormat('MMM YYYY');
+            $copy['title'] = str_replace('{month}', $adminMonthLabel, $copy['title']);
+            $copy['description'] = str_replace('{month}', $adminMonthLabel, $copy['description']);
         }
         $t['meta_keywords'] = '';
         $wikiHref = $this->wikiPageHref($urlPrefix, self::PAGE_WIKI);
@@ -1953,9 +1967,16 @@ class SabRenderService
         $adminCheckedAt = $adminAbuse && ! empty($adminAbuse['source_checked_at'])
             ? Carbon::parse((string) $adminAbuse['source_checked_at'])
             : null;
+        $adminUpdatesAt = $adminAbuseUpdates && ! empty($adminAbuseUpdates['verified_at'])
+            ? Carbon::createFromFormat('!Y-m-d', (string) $adminAbuseUpdates['verified_at'])->startOfDay()
+            : null;
+        $adminLatestAt = $adminCheckedAt;
+        if ($adminUpdatesAt !== null && ($adminLatestAt === null || $adminUpdatesAt->greaterThan($adminLatestAt))) {
+            $adminLatestAt = $adminUpdatesAt;
+        }
         $wikiUpdatedAt = $isRebirthGuide
             ? $rebirthsVerifiedAt
-            : ($isAdminAbuse ? ($adminCheckedAt ?: $catalog['updatedAt']) : $catalog['updatedAt']);
+            : ($isAdminAbuse ? ($adminLatestAt ?: $catalog['updatedAt']) : $catalog['updatedAt']);
 
         $topics = array_map(function (array $topic) use ($urlPrefix): array {
             $topic['href'] = $this->wikiPageHref($urlPrefix, $topic['page']);
@@ -2049,6 +2070,7 @@ class SabRenderService
                 : [],
             'wikiFaqItems' => $faqItems,
             'adminAbuse' => $adminAbuse,
+            'adminAbuseUpdates' => $adminAbuseUpdates,
             'wikiHref' => $wikiHref,
             'allBrainrotsHref' => $allBrainrotsHref,
             'rebirthsHref' => $rebirthsHref,
@@ -2178,6 +2200,111 @@ class SabRenderService
         $haystack = mb_strtolower(trim($article->slug.' '.$article->title));
 
         return preg_match('/calculator|comparison|how-to|trade-watch|brand-guide|\bvs\b|vote/', $haystack) !== 1;
+    }
+
+    /**
+     * Load curated Admin Abuse & Taco Tuesday window update entries and attach
+     * live catalog metrics to referenced product slugs in memory.
+     *
+     * @param  iterable<int, array<string, mixed>>  $catalogRows
+     * @return array{verified_at: ?string, special_window: ?array<string, mixed>, entries: list<array<string, mixed>>}
+     */
+    private function adminAbuseUpdatesData(iterable $catalogRows, string $urlPrefix): array
+    {
+        $path = resource_path('seo/sab/admin-abuse-updates.json');
+        if (! is_file($path)) {
+            return ['verified_at' => null, 'special_window' => null, 'entries' => []];
+        }
+
+        $decoded = json_decode((string) file_get_contents($path), true);
+        if (! is_array($decoded)) {
+            return ['verified_at' => null, 'special_window' => null, 'entries' => []];
+        }
+
+        $bySlug = [];
+        foreach ($catalogRows as $row) {
+            if (is_array($row) && ! empty($row['slug'])) {
+                $bySlug[(string) $row['slug']] = $row;
+            }
+        }
+
+        $productPrefix = rtrim($this->productUrlPrefix($urlPrefix), '/');
+        $newsPrefix = rtrim($urlPrefix, '/').'/news/';
+        $entries = [];
+        foreach ((array) ($decoded['entries'] ?? []) as $entry) {
+            if (! is_array($entry) || empty($entry['title'])) {
+                continue;
+            }
+            $dateRaw = trim((string) ($entry['date'] ?? ''));
+            $dateLabel = $dateRaw;
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateRaw) === 1) {
+                try {
+                    $dateLabel = Carbon::createFromFormat('!Y-m-d', $dateRaw)->locale('en')->isoFormat('MMM D, YYYY');
+                } catch (\Throwable) {
+                    $dateLabel = $dateRaw;
+                }
+            }
+
+            $featuredItems = [];
+            foreach ((array) ($entry['featured_item_slugs'] ?? []) as $slugRaw) {
+                $slug = trim((string) $slugRaw);
+                if ($slug === '') {
+                    continue;
+                }
+                $match = $bySlug[$slug] ?? null;
+                if ($match !== null) {
+                    $featuredItems[] = [
+                        'slug' => $slug,
+                        'name' => (string) ($match['name'] ?? $slug),
+                        'productUrl' => (string) ($match['productUrl'] ?? $productPrefix.'/products/'.$slug),
+                        'imageSrc' => $match['imageSrc'] ?? null,
+                        'rarityKey' => (string) ($match['rarityKey'] ?? ''),
+                        'rarityLabel' => (string) ($match['rarityLabel'] ?? ''),
+                        'existCountLabel' => (string) ($match['existCountLabel'] ?? '—'),
+                        'incomeLabel' => (string) ($match['incomeLabel'] ?? '—'),
+                        'tradeValueLabel' => (string) ($match['tradeValueLabel'] ?? 'Pending'),
+                    ];
+                } else {
+                    $featuredItems[] = [
+                        'slug' => $slug,
+                        'name' => ucwords(str_replace('-', ' ', $slug)),
+                        'productUrl' => $productPrefix.'/products/'.$slug,
+                        'imageSrc' => null,
+                        'rarityKey' => '',
+                        'rarityLabel' => '',
+                        'existCountLabel' => '—',
+                        'incomeLabel' => '—',
+                        'tradeValueLabel' => 'Pending',
+                    ];
+                }
+            }
+
+            $newsSlug = trim((string) ($entry['news_slug'] ?? ''));
+            $entries[] = [
+                'id' => (string) ($entry['id'] ?? $dateRaw),
+                'date' => $dateRaw,
+                'date_label' => $dateLabel,
+                'window_type' => (string) ($entry['window_type'] ?? 'saturday'),
+                'badge' => (string) ($entry['badge'] ?? ''),
+                'luck_multiplier' => (string) ($entry['luck_multiplier'] ?? ''),
+                'title' => (string) $entry['title'],
+                'summary' => (string) ($entry['summary'] ?? ''),
+                'highlights' => array_values(array_filter(array_map('strval', (array) ($entry['highlights'] ?? [])))),
+                'codes_dropped' => array_values(array_filter((array) ($entry['codes_dropped'] ?? []), static fn ($c): bool => is_array($c) && ! empty($c['code']))),
+                'featured_items' => $featuredItems,
+                'news_href' => $newsSlug !== '' ? $newsPrefix.$newsSlug : null,
+            ];
+        }
+
+        $verifiedRaw = trim((string) ($decoded['verified_at'] ?? ''));
+        $verifiedAt = preg_match('/^\d{4}-\d{2}-\d{2}$/', $verifiedRaw) === 1 ? $verifiedRaw : null;
+        $special = is_array($decoded['special_window'] ?? null) ? $decoded['special_window'] : null;
+
+        return [
+            'verified_at' => $verifiedAt,
+            'special_window' => $special,
+            'entries' => $entries,
+        ];
     }
 
     /**

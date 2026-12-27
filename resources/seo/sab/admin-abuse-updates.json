@@ -1,0 +1,142 @@
+{
+    "verified_at": "2026-12-27",
+    "special_window": null,
+    "entries": [
+        {
+            "id": "2026-12-25-update-80-holiday-40x",
+            "date": "2026-12-25",
+            "window_type": "holiday_special",
+            "badge": "Holiday 40x Peak",
+            "luck_multiplier": "40x Luck",
+            "title": "Update 80 Christmas Windows — 40x Luck, Wish Token & Santa's Conveyor",
+            "summary": "Christmas Eve and Christmas Day rotations pushed server luck up to 40x while Santa's Conveyor, Candy Cane Shop caps, Ice Fishing, and the Krampus Merchant ran alongside holiday Admin Abuse snaps.",
+            "highlights": [
+                "Peak 40x Luck multiplier logged across holiday rotations, surpassing earlier 30x–35x seasonal highs.",
+                "Wish Token delivery unlocked on December 25 alongside limited-stock Candy Cane Shop caps (as tight as 500 copies on La Yummy Combinasion).",
+                "Ice Fishing and Krampus Merchant added new Secret supply alongside returning Star Lucky Block windows."
+            ],
+            "featured_item_slugs": [
+                "festivora",
+                "jolly-narwhal",
+                "la-yummy-combinasion",
+                "santa-santa-santa"
+            ],
+            "codes_dropped": [
+                {
+                    "code": "Orchidox7",
+                    "note": "Festivora · 25-stock cap (Exhausted)"
+                }
+            ],
+            "news_slug": "steal-a-brainrot-christmas-update-80-wish-token-krampus-merchant-candy-cane-shop-ice-fishing"
+        },
+        {
+            "id": "2026-12-23-december-riddle-stock-drops",
+            "date": "2026-12-23",
+            "window_type": "code_drop",
+            "badge": "Riddle Stock Drop",
+            "luck_multiplier": "Limited Cap",
+            "title": "December Admin Window Riddle Drops — Limited-Stock Code Exhaustion",
+            "summary": "Multiple Sammy riddle codes dropped live inside December Admin Abuse windows with hard redemption caps. Once each cap filled, codes immediately switched to expired.",
+            "highlights": [
+                "No permanent unlimited public Steal a Brainrot code remained active as of late December 2026.",
+                "Riddle codes behave as short-burst Admin Abuse window drops rather than reusable monthly promo codes.",
+                "Compare any redeemed drop's Exist Count and trade demand before accepting trade offers right after a window."
+            ],
+            "featured_item_slugs": [
+                "la-ginger-grande",
+                "festivora"
+            ],
+            "codes_dropped": [
+                {
+                    "code": "LAJOLLYGRANDE",
+                    "note": "La Ginger Grande (Expired)"
+                },
+                {
+                    "code": "RENITOCABINITO",
+                    "note": "Renito Cabinito (Expired)"
+                },
+                {
+                    "code": "6ft185lb",
+                    "note": "Rudo Frigo (Expired)"
+                }
+            ],
+            "news_slug": "steal-a-brainrot-codes-december-2026-riddle-codes-limited-stock-status"
+        },
+        {
+            "id": "2026-12-19-update-78-christmas-fuse-og-buffs",
+            "date": "2026-12-19",
+            "window_type": "saturday",
+            "badge": "Saturday Update 78",
+            "luck_multiplier": "OG Income Buffs",
+            "title": "Update 78 Window — Christmas Fuse Recipes, Krampus & OG Rebalance",
+            "summary": "The mid-December Saturday window paired 16 seasonal Christmas Fuse drops with notable base-income buffs across top OG Brainrots, shifting both cash farming and flex-tier trading benchmarks.",
+            "highlights": [
+                "Introduced seasonal Christmas Fuse combinations and limited Krampus drop pressure.",
+                "OG tier income adjustments raised base cash/s on flagship scarce collectibles including Strawberry Elephant and Skibidi Toilet.",
+                "High-supply Admin Lucky Block drops remain separate from scarce OG collectibles in trade valuation."
+            ],
+            "featured_item_slugs": [
+                "strawberry-elephant",
+                "skibidi-toilet"
+            ],
+            "codes_dropped": [],
+            "news_slug": "steal-a-brainrot-christmas-fuse-recipes-krampus-og-brainrot-buffs-update-78"
+        },
+        {
+            "id": "2026-11-15-bros-machine-red-carpet-caps",
+            "date": "2026-11-15",
+            "window_type": "saturday",
+            "badge": "Limited Machine",
+            "luck_multiplier": "Stock-Capped",
+            "title": "Update 74 & Bros Machine Windows — Red Carpet & Limited-Cap Secrets",
+            "summary": "November's capped code drops and machine rotations highlighted the gap between 500-cap flagship Secrets and high-supply trading staples.",
+            "highlights": [
+                "Limited-stock code drops briefly injected Dragon Cannelloni and Cerberus copies before hitting their redemption caps.",
+                "Vaulted machine pools prompted traders to recheck Exist Count and base income across 36 rebalanced Brainrots.",
+                "High-supply Secrets such as Garama and Madundung stayed common as small trade adds."
+            ],
+            "featured_item_slugs": [
+                "dragon-cannelloni",
+                "cerberus",
+                "garama-and-madundung"
+            ],
+            "codes_dropped": [
+                {
+                    "code": "SCARYBROS",
+                    "note": "Dragon Cannelloni · Limited stock"
+                },
+                {
+                    "code": "BROSMACHINE",
+                    "note": "Cerberus · Limited stock"
+                },
+                {
+                    "code": "BLINGBLINGBLING",
+                    "note": "Bling Luming · Red Carpet cap"
+                }
+            ],
+            "news_slug": "steal-a-brainrot-buffs-and-nerfs-tracker-bros-machine-vaulted-secrets-trading-impact"
+        },
+        {
+            "id": "2026-08-18-taco-tuesday-merchant-rotation",
+            "date": "2026-08-18",
+            "window_type": "taco_tuesday",
+            "badge": "Taco Tuesday",
+            "luck_multiplier": "Taco Merchant",
+            "title": "Taco Tuesday Merchant Window — Dated Exchange Drops",
+            "summary": "A dated Tuesday window opened the Taco Merchant rotation. These drops are recorded as Taco Merchant releases rather than guaranteed weekly rewards.",
+            "highlights": [
+                "Taco Tuesday runs as its own Tuesday window separate from Saturday Admin Abuse.",
+                "Dated exchange rotations introduced Sammyni Truckini, Nachorilla, Tacoturbo Tacorito, and Burrito Bat.",
+                "Always verify live Exist Count and SAB Values on each item page before assuming weekly availability."
+            ],
+            "featured_item_slugs": [
+                "sammyni-truckini",
+                "nachorilla",
+                "tacoturbo-tacorito",
+                "burrito-bat"
+            ],
+            "codes_dropped": [],
+            "news_slug": "steal-a-brainrot-august-18-2026-taco-tuesday-taco-merchant-sammyni-truckini"
+        }
+    ]
+}

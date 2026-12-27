@@ -8,9 +8,12 @@
   <header class="sab-wiki-hero">
     <h1 class="sab-wiki-title">{{ $wikiH1 }}</h1>
     <p class="sab-wiki-lead">{{ $wikiLead }}</p>
+    @if(($wikiPageSlug ?? '') !== \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_ADMIN_ABUSE)
     <p class="sab-wiki-meta" aria-label="Topic summary">{{ $wikiMeta ?? (number_format($wikiPageTotal).' confirmed items · Updated '.($wikiUpdatedDate ?? $wikiUpdatedLabel ?: 'Unknown')) }}</p>
+    @endif
   </header>
 
+  @if(($wikiPageSlug ?? '') !== \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_ADMIN_ABUSE)
   <div class="sab-wiki-tools">
     <a class="sab-wiki-tool" href="{{ $wikiHref }}">Wiki hub</a>
     <a class="sab-wiki-tool" href="{{ $allBrainrotsHref }}">All Brainrots</a>
@@ -18,6 +21,7 @@
     <a class="sab-wiki-tool" href="{{ $link['href'] }}">{{ $link['label'] }}</a>
     @endforeach
   </div>
+  @endif
 
   @php
     $hasRebirthsGuide = !empty($rebirthsGuide) && !empty($rebirths);
@@ -101,6 +105,14 @@
           <option value="exist-asc">Exist Count: lowest first</option>
         </select>
       </label>
+      @if(($wikiPageSlug ?? '') === \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_ADMIN_ABUSE)
+      <div class="sab-wiki-rarity-tabs" role="group" aria-label="Filter drops by supply tier">
+        <button type="button" class="sab-wiki-rarity is-active" data-admin-supply="all">All Confirmed</button>
+        <button type="button" class="sab-wiki-rarity" data-admin-supply="low">Low Supply (&lt;25K Exist)</button>
+        <button type="button" class="sab-wiki-rarity" data-admin-supply="high">High Supply (100K+ Exist)</button>
+        <button type="button" class="sab-wiki-rarity" data-admin-supply="lucky-block">Lucky Blocks</button>
+      </div>
+      @endif
       <div class="sab-wiki-result" aria-live="polite" data-wiki-result>{{ $wikiResultLabel }}</div>
     </div>
     @include('seo.sab.partials._wiki-table', ['wikiCatalogData' => $wikiCatalogData, 'wikiBelowFold' => $wikiBelowFold])

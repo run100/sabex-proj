@@ -178,22 +178,25 @@ final class SabWikiAdminAbuseScheduleService
      *
      * @return array<string, mixed>
      */
-    public function pageData(SeoGame $game, ?CarbonImmutable $now = null): array
+    public function pageData(SeoGame $game, ?CarbonImmutable $now = null, ?array $specialWindow = null): array
     {
         $now ??= CarbonImmutable::now(self::TIMEZONE);
         $stored = $this->stored($game);
         $admin = $this->displayEvent($this->applyOverride($stored, 'admin_abuse'), 'Admin Abuse', $now);
         $taco = $this->displayEvent($this->applyOverride($stored, 'taco_tuesday'), 'Taco Tuesday', $now);
+        $specialInput = is_array($specialWindow) ? $specialWindow : ($stored['special_window'] ?? null);
+        $special = $this->displaySpecialWindow($specialInput, $now);
         $sourceChecked = $this->parseDate($stored['source_checked_at'] ?? null, 'UTC');
         $sourceStatus = (string) ($stored['status'] ?? 'unconfirmed');
         $sourceStatus = in_array($sourceStatus, ['confirmed', 'active', 'community'], true) ? 'confirmed' : 'unconfirmed';
         if ($sourceStatus === 'unconfirmed'
-            && ($this->eventIsManual($stored, 'admin_abuse') || $this->eventIsManual($stored, 'taco_tuesday'))) {
+            && ($this->eventIsManual($stored, 'admin_abuse') || $this->eventIsManual($stored, 'taco_tuesday') || $special !== null)) {
             $sourceStatus = 'confirmed';
         }
         if (in_array(strtolower((string) ($stored['status'] ?? '')), ['cancelled', 'canceled'], true)) {
             $admin = null;
             $taco = null;
+            $special = null;
             $sourceStatus = 'unconfirmed';
         }
         $mechanics = array_values(array_filter(array_map(
@@ -201,19 +204,26 @@ final class SabWikiAdminAbuseScheduleService
             (array) ($stored['mechanics'] ?? []),
         )));
 
-        $events = array_values(array_filter([$admin, $taco], static fn (?array $event): bool => $event !== null));
+        $events = array_values(array_filter([$admin, $taco, $special], static fn (?array $event): bool => $event !== null));
         $statuses = array_values(array_filter(array_map(static fn (array $event): ?string => $event['status'] ?? null, $events)));
         $overall = $sourceStatus === 'unconfirmed' || $events === []
             ? 'not_confirmed'
             : (in_array('live', $statuses, true) ? 'live' : (in_array('today', $statuses, true) ? 'today' : 'upcoming'));
+        $nextUp = $this->resolveNextUp($events);
+        $todayVerdict = $sourceStatus === 'unconfirmed' || $events === []
+            ? 'not_confirmed'
+            : (in_array('live', $statuses, true) ? 'live' : (in_array('today', $statuses, true) ? 'today' : 'no_window_today'));
 
         return [
             'timezone' => self::TIMEZONE,
             'timezone_label' => $now->format('T'),
             'status' => $overall,
             'status_label' => $this->statusLabel($overall),
+            'today_verdict' => $todayVerdict,
+            'next_up' => $nextUp,
             'admin_abuse' => $admin,
             'taco_tuesday' => $taco,
+            'special_window' => $special,
             'events' => $events,
             'mechanics' => $mechanics,
             'source_status' => $sourceStatus,
@@ -485,6 +495,13 @@ final class SabWikiAdminAbuseScheduleService
             'eastern_time' => $start->format('M j, Y').' at '.$start->format('g:i A').' '.$tzLabel,
             'local_iso' => $start->toIso8601String(),
             'next_event_at' => $start->toIso8601String(),
+            'unix_ts' => $start->getTimestamp(),
+            'ends_at' => $end?->toIso8601String(),
+            'ends_unix_ts' => $end?->getTimestamp(),
+            'seconds_until' => max(0, $start->getTimestamp() - $now->getTimestamp()),
+            'seconds_remaining' => ($end !== null && $status === 'live')
+                ? max(0, $end->getTimestamp() - $now->getTimestamp())
+                : null,
             'date_label' => $start->format('l, F j, Y'),
             'duration_label' => $durationMin > 0 && $durationMax > 0
                 ? ($durationMin === $durationMax ? $durationMin.' minutes' : $durationMin.'–'.$durationMax.' minutes')
@@ -500,6 +517,95 @@ final class SabWikiAdminAbuseScheduleService
             'source' => $raw['source'] ?? 'community',
             'event_status' => strtolower((string) ($raw['status'] ?? 'confirmed')),
         ];
+    }
+
+    /**
+     * Build a one-off holiday or special window when a valid future (or live)
+     * timestamp is configured. Expired windows are ignored cleanly.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function displaySpecialWindow(mixed $raw, CarbonImmutable $now): ?array
+    {
+        if (! is_array($raw)) {
+            return null;
+        }
+        $label = trim((string) ($raw['label'] ?? ''));
+        $start = $this->parseDate($raw['start_at'] ?? null, self::TIMEZONE);
+        if ($label === '' || $start === null) {
+            return null;
+        }
+        if (in_array(strtolower((string) ($raw['status'] ?? '')), ['cancelled', 'canceled'], true)) {
+            return null;
+        }
+
+        $durationMin = max(0, (int) ($raw['duration_min_minutes'] ?? 0));
+        $durationMax = max(0, (int) ($raw['duration_max_minutes'] ?? 0));
+        $end = $durationMax > 0 ? $start->addMinutes($durationMax) : null;
+        $expiry = $end ?? $start;
+        if ($now->greaterThanOrEqualTo($expiry)) {
+            return null;
+        }
+
+        $status = 'upcoming';
+        if ($end !== null && $now->greaterThanOrEqualTo($start) && $now->lessThan($end)) {
+            $status = 'live';
+        } elseif ($start->isSameDay($now)) {
+            $status = 'today';
+        }
+        $tzLabel = $start->format('T');
+
+        return [
+            'key' => 'special_window',
+            'label' => $label,
+            'weekday' => $start->format('l'),
+            'time' => $start->format('H:i'),
+            'recurrence_label' => 'Special one-off window',
+            'eastern_time' => $start->format('M j, Y').' at '.$start->format('g:i A').' '.$tzLabel,
+            'local_iso' => $start->toIso8601String(),
+            'next_event_at' => $start->toIso8601String(),
+            'unix_ts' => $start->getTimestamp(),
+            'ends_at' => $end?->toIso8601String(),
+            'ends_unix_ts' => $end?->getTimestamp(),
+            'seconds_until' => max(0, $start->getTimestamp() - $now->getTimestamp()),
+            'seconds_remaining' => ($end !== null && $status === 'live')
+                ? max(0, $end->getTimestamp() - $now->getTimestamp())
+                : null,
+            'date_label' => $start->format('l, F j, Y'),
+            'duration_label' => $durationMin > 0 && $durationMax > 0
+                ? ($durationMin === $durationMax ? $durationMin.' minutes' : $durationMin.'–'.$durationMax.' minutes')
+                : 'Not confirmed',
+            'duration_min_minutes' => $durationMin > 0 ? $durationMin : null,
+            'duration_max_minutes' => $durationMax > 0 ? $durationMax : null,
+            'status' => $status,
+            'status_label' => $this->statusLabel($status),
+            'is_today' => $status === 'today' || $status === 'live',
+            'is_live' => $status === 'live',
+            'timezone' => self::TIMEZONE,
+            'timezone_label' => $tzLabel,
+            'note' => trim((string) ($raw['note'] ?? '')),
+            'source' => 'manual',
+            'event_status' => 'confirmed',
+        ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $events
+     * @return array<string, mixed>|null
+     */
+    private function resolveNextUp(array $events): ?array
+    {
+        if ($events === []) {
+            return null;
+        }
+        foreach ($events as $event) {
+            if (! empty($event['is_live'])) {
+                return $event;
+            }
+        }
+        usort($events, static fn (array $a, array $b): int => (int) ($a['unix_ts'] ?? PHP_INT_MAX) <=> (int) ($b['unix_ts'] ?? PHP_INT_MAX));
+
+        return $events[0] ?? null;
     }
 
     /**

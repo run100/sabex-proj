@@ -727,7 +727,7 @@ class SabWikiPageTest extends TestCase
         $page->assertDontSee('Fat Sammy', false);
         $page->assertDontSee('Tipi Topi Taco', false);
 
-        foreach (['/wiki/mutations', '/wiki/traits', '/wiki/all-fusions', '/wiki/all-lucky-blocks', '/wiki/rituals'] as $topicUrl) {
+        foreach (['/wiki/admin-abuse', '/wiki/mutations', '/wiki/traits', '/wiki/all-fusions', '/wiki/all-lucky-blocks', '/wiki/rituals'] as $topicUrl) {
             $resp = $this->get($topicUrl);
             $resp->assertOk();
             $html = (string) $resp->getContent();
@@ -834,8 +834,8 @@ class SabWikiPageTest extends TestCase
         try {
             $page = $this->get('/wiki/admin-abuse');
             $page->assertOk();
-            $page->assertSee('<title>Steal a Brainrot Admin Abuse Time Today | Event Schedule</title>', false);
-            $page->assertSee('<meta name="description" content="Find the next Steal a Brainrot Admin Abuse time, Taco Tuesday schedule, timezone conversions, event countdown, rewards, and confirmed updates." />', false);
+            $page->assertSee('<title>SAB Admin Abuse Time Today (Sep 2026) — Steal a Brainrot</title>', false);
+            $page->assertSee('<meta name="description" content="Is there SAB Admin Abuse today? Check the live Steal a Brainrot countdown timer, your local timezone, Taco Tuesday times &amp; verified drop log (Sep 2026)." />', false);
             $page->assertSee('<link rel="canonical" href="https://sabexistcount.com/wiki/admin-abuse" />', false);
             $page->assertSee('<h1 class="sab-wiki-title">Steal a Brainrot Admin Abuse Time Today</h1>', false);
             $page->assertSee('Quick Answer', false);
@@ -859,6 +859,17 @@ class SabWikiPageTest extends TestCase
             $page->assertDontSee('Fat Sammy', false);
             $page->assertDontSee('Tipi Topi Taco', false);
             $page->assertSee('data-admin-abuse-local', false);
+            $page->assertSee('data-copy-discord=', false);
+            $page->assertSee('is-next-up', false);
+            $page->assertSee('id="window-update-log"', false);
+            $page->assertSee('Recent Windows &amp; What Changed', false);
+            $page->assertSee('data-admin-tz-select', false);
+            $page->assertSee('data-admin-tz-toggle', false);
+            $page->assertSee('data-admin-supply="low"', false);
+            $page->assertDontSee('Usually Every', false);
+            $page->assertSee('Wiki hub', false);
+            $page->assertSee('All Brainrots', false);
+            $page->assertSee('Update 80 Christmas Windows', false);
             $page->assertSee('SAB Values', false);
             $page->assertSee('SAB Calculator', false);
             $page->assertSee('SAB Exist Count', false);
@@ -874,6 +885,13 @@ class SabWikiPageTest extends TestCase
             $page->assertSee('href="#saturday-updates"', false);
 
             $html = (string) $page->getContent();
+            $this->assertSame(14, substr_count($html, '<details>'));
+            preg_match_all('/<img\b[^>]*>/i', $html, $im);
+            foreach ($im[0] ?? [] as $imgTag) {
+                $this->assertMatchesRegularExpression('/\balt=/i', $imgTag);
+                $this->assertMatchesRegularExpression('/\bwidth=/i', $imgTag);
+                $this->assertMatchesRegularExpression('/\bheight=/i', $imgTag);
+            }
             $newerPos = strpos($html, 'saturday-update-newer');
             $olderPos = strpos($html, 'saturday-update-older');
             $this->assertNotFalse($newerPos);
