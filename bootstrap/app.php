@@ -71,6 +71,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(prepend: [
             FinalizeCachedSeo::class,
         ]);
+        $middleware->preventRequestForgery(except: [
+            'api/internal/admin-abuse/sync',
+        ]);
         $middleware->alias([
             'admin.ip' => AdminAllowIp::class,
             'admin.auth' => AdminAuthenticate::class,

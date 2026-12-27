@@ -53,5 +53,4 @@ Route::middleware([TradeApiNoIndex::class, 'cache.private'])->prefix('api/v1')->
 });
 
 Route::post('/api/internal/admin-abuse/sync', InternalAdminAbuseSyncController::class)
-    ->middleware([TradeApiNoIndex::class, 'cache.private', 'throttle:10,1'])
-    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+    ->middleware([TradeApiNoIndex::class, 'cache.private', 'throttle:10,1']);
