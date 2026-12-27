@@ -530,6 +530,130 @@ class SabWikiAdminAbuseScheduleServiceTest extends TestCase
         }
     }
 
+    public function test_internal_admin_abuse_sync_endpoint_enforces_token_and_updates_game_and_file(): void
+    {
+        $game = $this->seedGame([
+            'sab_wiki' => [
+                'admin_abuse' => [
+                    'status' => 'confirmed',
+                    'last_error' => 'HTTP 403',
+                    'manual' => [
+                        'taco_tuesday' => [
+                            'weekday' => 'Tuesday',
+                            'time' => '19:00',
+                            'status' => 'confirmed',
+                            'source' => 'manual',
+                            'manual' => true,
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+        $tmpPath = storage_path('framework/testing-internal-sync-updates.json');
+        @unlink($tmpPath);
+        config([
+            'sab.admin_abuse_sync_token' => '',
+            'sab.admin_abuse_updates_path' => $tmpPath,
+        ]);
+
+        $payload = [
+            'verified_at' => '2026-12-27',
+            'special_window' => null,
+            'schedule_snapshot' => [
+                'status' => 'confirmed',
+                'timezone' => 'America/New_York',
+                'source_checked_at' => '2026-12-27T11:30:00+00:00',
+                'last_error' => 'should be stripped',
+                'admin_abuse' => [
+                    'weekday' => 'Saturday',
+                    'time' => '15:00',
+                    'next_event_at' => '2027-01-02T15:00:00-05:00',
+                    'status' => 'confirmed',
+                ],
+                'taco_tuesday' => [
+                    'weekday' => 'Tuesday',
+                    'time' => '18:00',
+                    'next_event_at' => '2026-12-29T18:00:00-05:00',
+                    'status' => 'confirmed',
+                ],
+            ],
+            'entries' => [
+                [
+                    'id' => '2026-12-27-sync-test',
+                    'date' => '2026-12-27',
+                    'window_type' => 'saturday',
+                    'title' => 'Synced Window Entry',
+                ],
+            ],
+        ];
+
+        try {
+            $this->postJson('/api/internal/admin-abuse/sync', $payload)->assertStatus(503);
+
+            config(['sab.admin_abuse_sync_token' => 'secret-sync-token-123']);
+            $this->postJson('/api/internal/admin-abuse/sync', $payload)->assertStatus(401);
+            $this->withToken('wrong-token')->postJson('/api/internal/admin-abuse/sync', $payload)->assertStatus(401);
+
+            $resp = $this->withToken('secret-sync-token-123')
+                ->postJson('/api/internal/admin-abuse/sync', $payload)
+                ->assertOk()
+                ->assertJson([
+                    'ok' => true,
+                    'schedule_updated' => true,
+                    'entries_count' => 1,
+                    'source_checked_at' => '2026-12-27T11:30:00+00:00',
+                ]);
+            $this->assertNotNull($resp->json());
+
+            $stored = data_get($game->fresh()->settings_json, 'sab_wiki.admin_abuse', []);
+            $this->assertNull($stored['last_error'] ?? null);
+            $this->assertSame('2027-01-02T15:00:00-05:00', data_get($stored, 'admin_abuse.next_event_at'));
+            $this->assertSame('19:00', data_get($stored, 'manual.taco_tuesday.time'));
+
+            $written = json_decode((string) file_get_contents($tmpPath), true);
+            $this->assertSame('2026-12-27', $written['verified_at']);
+            $this->assertNull($written['schedule_snapshot']['last_error'] ?? null);
+            $this->assertSame('2026-12-27-sync-test', $written['entries'][0]['id']);
+        } finally {
+            @unlink($tmpPath);
+        }
+    }
+
+    public function test_admin_abuse_log_command_push_sends_bearer_payload(): void
+    {
+        $tmpPath = storage_path('framework/testing-push-updates.json');
+        file_put_contents($tmpPath, json_encode([
+            'verified_at' => '2026-12-27',
+            'schedule_snapshot' => [
+                'status' => 'confirmed',
+                'admin_abuse' => ['weekday' => 'Saturday', 'time' => '15:00', 'status' => 'confirmed'],
+            ],
+            'entries' => [['id' => 'entry-1', 'title' => 'Entry One']],
+        ], JSON_PRETTY_PRINT));
+
+        Http::fake([
+            'https://sabexistcount.com/api/internal/admin-abuse/sync' => Http::response(['ok' => true], 200),
+        ]);
+
+        try {
+            $this->artisan('seo:sab-admin-abuse-log', [
+                '--push' => true,
+                '--path' => $tmpPath,
+                '--push-url' => 'https://sabexistcount.com/api/internal/admin-abuse/sync',
+                '--push-token' => 'cli-push-token',
+            ])->assertExitCode(0);
+
+            Http::assertSent(function ($request) {
+                return $request->url() === 'https://sabexistcount.com/api/internal/admin-abuse/sync'
+                    && $request->hasHeader('Authorization', 'Bearer cli-push-token')
+                    && data_get($request->data(), 'verified_at') === '2026-12-27'
+                    && data_get($request->data(), 'entries.0.id') === 'entry-1';
+            });
+        } finally {
+            @unlink($tmpPath);
+        }
+    }
+
     /** @param array<string, mixed> $settings */
     private function seedGame(array $settings = []): SeoGame
     {

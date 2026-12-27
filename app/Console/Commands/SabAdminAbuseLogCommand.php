@@ -11,6 +11,7 @@ use App\Services\Seo\SabWikiAdminAbuseScheduleService;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
@@ -24,6 +25,9 @@ class SabAdminAbuseLogCommand extends Command
         {--set-admin-abuse= : Manually set Saturday Admin Abuse (ISO datetime e.g. 2027-01-02T15:00:00-05:00 or Weekday@HH:MM)}
         {--set-taco-tuesday= : Manually set Taco Tuesday (ISO datetime e.g. 2026-12-29T18:00:00-05:00 or Weekday@HH:MM)}
         {--clear-manual : Clear manual.admin_abuse and manual.taco_tuesday overrides in seo_games}
+        {--push : Push admin-abuse-updates.json (including schedule_snapshot) to SAB_ADMIN_ABUSE_PUSH_URL}
+        {--push-url= : Override remote sync endpoint URL}
+        {--push-token= : Override Bearer token for remote sync}
         {--dry-run : Preview changes without writing}
         {--id= : Optional entry ID (defaults to date + slugified title)}
         {--date= : Window date YYYY-MM-DD (defaults to today in America/New_York)}
@@ -64,6 +68,7 @@ class SabAdminAbuseLogCommand extends Command
         $setAdminAbuse = trim((string) $this->option('set-admin-abuse'));
         $setTacoTuesday = trim((string) $this->option('set-taco-tuesday'));
         $clearManual = (bool) $this->option('clear-manual');
+        $push = (bool) $this->option('push');
         $title = trim((string) $this->option('title'));
 
         if (! $autoCollect
@@ -73,8 +78,9 @@ class SabAdminAbuseLogCommand extends Command
             && $setAdminAbuse === ''
             && $setTacoTuesday === ''
             && ! $clearManual
+            && ! $push
             && $title === '') {
-            $this->error('Provide --auto-collect, --sync-schedule, --apply-snapshot, --from-json, --set-admin-abuse, --set-taco-tuesday, --clear-manual, or --title.');
+            $this->error('Provide --auto-collect, --sync-schedule, --apply-snapshot, --from-json, --set-admin-abuse, --set-taco-tuesday, --clear-manual, --push, or --title.');
 
             return self::INVALID;
         }
@@ -100,6 +106,10 @@ class SabAdminAbuseLogCommand extends Command
             }
             if ($result['errors'] !== []) {
                 $this->warn('Collector warnings: '.implode('; ', $result['errors']));
+            }
+
+            if ($push && ! $dryRun) {
+                return $this->pushSnapshot($overridePath !== '' ? $overridePath : resource_path('seo/sab/admin-abuse-updates.json'));
             }
 
             return self::SUCCESS;
@@ -158,6 +168,58 @@ class SabAdminAbuseLogCommand extends Command
         }
 
         SabSitemapBuilder::forgetCache();
+
+        if ($push && ! $dryRun) {
+            $overridePath = trim((string) $this->option('path'));
+
+            return $this->pushSnapshot($overridePath !== '' ? $overridePath : resource_path('seo/sab/admin-abuse-updates.json'));
+        }
+
+        return self::SUCCESS;
+    }
+
+    private function pushSnapshot(string $sourcePath): int
+    {
+        $url = trim((string) ($this->option('push-url') ?: config('sab.admin_abuse_push_url', '')));
+        $token = trim((string) ($this->option('push-token') ?: config('sab.admin_abuse_sync_token', '')));
+        if ($url === '' || $token === '') {
+            $this->error('Missing push URL or token. Configure SAB_ADMIN_ABUSE_PUSH_URL / SAB_ADMIN_ABUSE_SYNC_TOKEN or pass --push-url / --push-token.');
+
+            return self::INVALID;
+        }
+
+        if (! is_file($sourcePath) || ! is_readable($sourcePath)) {
+            $this->error('Snapshot file not readable: '.$sourcePath);
+
+            return self::FAILURE;
+        }
+
+        $payload = json_decode((string) File::get($sourcePath), true);
+        if (! is_array($payload)) {
+            $this->error('Invalid JSON in snapshot file: '.$sourcePath);
+
+            return self::FAILURE;
+        }
+
+        try {
+            $response = Http::acceptJson()
+                ->withToken($token)
+                ->timeout(20)
+                ->post($url, $payload);
+        } catch (\Throwable $e) {
+            $this->error('Push failed: '.$e->getMessage());
+
+            return self::FAILURE;
+        }
+
+        if (! $response->successful()) {
+            $snippet = mb_substr(trim(strip_tags($response->body())), 0, 200);
+            $this->error('Push rejected (HTTP '.$response->status().'): '.$snippet);
+
+            return self::FAILURE;
+        }
+
+        $this->info('Pushed admin-abuse snapshot to '.$url.' (HTTP '.$response->status().').');
 
         return self::SUCCESS;
     }
