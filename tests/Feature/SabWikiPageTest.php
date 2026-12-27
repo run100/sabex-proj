@@ -563,7 +563,7 @@ class SabWikiPageTest extends TestCase
         $this->assertSame(1, substr_count($sitemap, '<loc>'.$origin.'/products/rendered-brainrot</loc>'));
         $this->assertSame(1, substr_count($sitemap, '<loc>'.$origin.'/about-us</loc>'));
         $this->assertSame(1, substr_count($sitemap, '<loc>'.$origin.'/trading</loc>'));
-        $this->assertSame(1, substr_count($sitemap, '<loc>'.$origin.'/trading/new</loc>'));
+        $this->assertSame(0, substr_count($sitemap, '<loc>'.$origin.'/trading/new</loc>'));
         $this->assertSame(1, substr_count($sitemap, '<loc>'.$origin.'/trading/pending</loc>'));
         $this->assertSame(1, substr_count($sitemap, '<loc>'.$origin.'/trading/completed</loc>'));
         foreach (SabWikiPageDefinitions::shippingPageSlugs() as $slug) {

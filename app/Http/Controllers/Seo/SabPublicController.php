@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Seo;
 use App\Http\Controllers\Controller;
 use App\Services\Seo\SabRenderService;
 use App\Services\Seo\SabWikiPageDefinitions;
+use App\Support\SabCanonicalSlugs;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
@@ -79,10 +81,19 @@ class SabPublicController extends Controller
         return view('seo.sab.calculator', $sabRender->calculatorViewContext($this->locale($request, $locale)));
     }
 
-    public function itemPriceHistory(string $slug, SabRenderService $sabRender): JsonResponse
+    public function itemPriceHistory(string $slug, SabRenderService $sabRender): JsonResponse|RedirectResponse
     {
-        $slug = preg_replace('/\.html$/', '', $slug);
-        $payload = $sabRender->itemPriceHistoryApiPayload((string) $slug);
+        $hadHtml = str_ends_with(strtolower($slug), '.html');
+        $rawClean = trim((string) preg_replace('/\.html$/i', '', $slug));
+        $cleanSlug = strtolower($rawClean);
+        abort_if($cleanSlug === '', 404);
+
+        $canonical = SabCanonicalSlugs::canonicalSlug($cleanSlug);
+        if ($canonical !== $rawClean || $hadHtml) {
+            return redirect()->to('/products/'.$canonical.'/price-history.json', 301);
+        }
+
+        $payload = $sabRender->itemPriceHistoryApiPayload($canonical);
         abort_unless($payload['found'], 404);
 
         return response()->json([
@@ -93,11 +104,19 @@ class SabPublicController extends Controller
         ]);
     }
 
-    public function item(Request $request, string $slug, SabRenderService $sabRender): View
+    public function item(Request $request, string $slug, SabRenderService $sabRender): View|RedirectResponse
     {
-        $slug = preg_replace('/\.html$/', '', $slug);
+        $hadHtml = str_ends_with(strtolower($slug), '.html');
+        $rawClean = trim((string) preg_replace('/\.html$/i', '', $slug));
+        $cleanSlug = strtolower($rawClean);
+        abort_if($cleanSlug === '', 404);
 
-        return view('seo.sab.item', $sabRender->itemViewContext($slug, $this->locale($request)));
+        $canonical = SabCanonicalSlugs::canonicalSlug($cleanSlug);
+        if ($canonical !== $rawClean || $hadHtml) {
+            return redirect()->to('/products/'.$canonical, 301);
+        }
+
+        return view('seo.sab.item', $sabRender->itemViewContext($canonical, $this->locale($request)));
     }
 
     public function newsIndex(Request $request, SabRenderService $sabRender): View
@@ -122,7 +141,7 @@ class SabPublicController extends Controller
     public function robots(SabRenderService $sabRender): Response
     {
         $template = trim((string) file_get_contents(resource_path('seo/sab/robots.txt.stub')));
-        $body = str_replace('{{ base_url }}', $sabRender->publicWwwOrigin(), $template);
+        $body = str_replace('{{ base_url }}', rtrim($sabRender->publicWwwOrigin(), '/'), $template);
 
         return response($body, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
     }

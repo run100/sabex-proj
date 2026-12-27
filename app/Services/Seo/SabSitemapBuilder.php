@@ -7,11 +7,11 @@ use App\Models\SeoItem;
 use App\Models\SeoSite;
 use App\Models\TradeListing;
 use App\Models\TradeUser;
-use App\Support\TradeIndexEligibility;
+use App\Support\SabCanonicalSlugs;
 use App\Support\TradePaths;
 use App\Support\TradeProfileAccess;
 use App\Support\TradeSchema;
-use Illuminate\Support\Collection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
 class SabSitemapBuilder
@@ -155,53 +155,56 @@ class SabSitemapBuilder
             $staticPages = $site ? $this->render->loadPublishedStaticPagesForSitemap($site) : collect();
             $codesLastmod = null;
             try {
-                $codesLastmod = (string) $this->render->codesDataForSitemap()['verified_at'];
+                $codesLastmod = $this->extractDateString($this->render->codesDataForSitemap()['verified_at'] ?? null);
             } catch (\Throwable) {
                 $codesLastmod = null;
             }
 
+            $en = SabRenderService::sitemapDefaultLocale();
+            $renderableItems = $items->filter(
+                fn (SeoItem $item): bool => SabRenderService::sitemapShouldRenderProduct($item)
+                    && SabRenderService::sitemapShouldIndexProductSlug((string) $item->slug)
+                    && ! SabCanonicalSlugs::isDuplicateAliasSlug((string) $item->slug)
+                    && ! SabCanonicalSlugs::isUnlistedMiscOrShellSlug((string) $item->slug)
+            );
+            $latestItemLastmod = $renderableItems
+                ->map(fn (SeoItem $item): ?string => $item->updated_at?->toDateString())
+                ->filter()
+                ->max();
+
+            $calcLastmod = $this->extractDateString(SabCalculatorCatalogService::readManifest()['synced_at'] ?? null) ?? $latestItemLastmod;
+            $existLastmod = $this->extractDateString(SabExistCountCatalogService::read()['generated_at'] ?? null) ?? $latestItemLastmod;
+            $wikiLastmod = $this->extractDateString(SabWikiCatalogService::read()['generated_at'] ?? null) ?? $latestItemLastmod;
+            $newsLastmod = optional($news->where('locale', $en)->sortByDesc('updated_at')->first())->updated_at?->toDateString();
+            $homeCandidates = array_values(array_filter([$existLastmod, $calcLastmod, $wikiLastmod, $newsLastmod]));
+            $homeLastmod = $homeCandidates !== [] ? max($homeCandidates) : null;
+
             foreach (SabRenderService::HOME_LOCALES as $locale) {
-                $urls[] = ['loc' => $this->render->localePublicUrlForSitemap($baseUrl, $locale, 'index.html'), 'priority' => '1.0'];
-                $urls[] = ['loc' => $this->render->localePublicUrlForSitemap($baseUrl, $locale, SabRenderService::PAGE_EXIST_COUNTS_LIST), 'priority' => '0.85'];
-                $urls[] = ['loc' => $this->render->localePublicUrlForSitemap($baseUrl, $locale, SabRenderService::PAGE_VALUE_LIST), 'priority' => '0.85'];
-                $urls[] = ['loc' => $this->render->localePublicUrlForSitemap($baseUrl, $locale, SabRenderService::PAGE_TRADING_CALCULATOR), 'priority' => '0.85'];
-                $row = [
-                    'loc' => $this->render->localePublicUrlForSitemap($baseUrl, $locale, SabRenderService::PAGE_CODES),
-                    'priority' => '0.9',
-                ];
-                if ($codesLastmod) {
-                    $row['lastmod'] = $codesLastmod;
-                }
-                $urls[] = $row;
+                $urls[] = $this->urlEntry($this->render->localePublicUrlForSitemap($baseUrl, $locale, 'index.html'), '1.0', $homeLastmod);
+                $urls[] = $this->urlEntry($this->render->localePublicUrlForSitemap($baseUrl, $locale, SabRenderService::PAGE_EXIST_COUNTS_LIST), '0.85', $existLastmod);
+                $urls[] = $this->urlEntry($this->render->localePublicUrlForSitemap($baseUrl, $locale, SabRenderService::PAGE_VALUE_LIST), '0.85', $calcLastmod);
+                $urls[] = $this->urlEntry($this->render->localePublicUrlForSitemap($baseUrl, $locale, SabRenderService::PAGE_TRADING_CALCULATOR), '0.85', $calcLastmod);
+                $urls[] = $this->urlEntry($this->render->localePublicUrlForSitemap($baseUrl, $locale, SabRenderService::PAGE_CODES), '0.9', $codesLastmod);
                 $urls[] = ['loc' => $this->render->localePublicUrlForSitemap($baseUrl, $locale, SabRenderService::gamesIndexPublicPath()), 'priority' => '0.75'];
                 foreach (array_keys(SabRenderService::gamesCatalog()) as $gameSlug) {
                     $urls[] = ['loc' => $this->render->localePublicUrlForSitemap($baseUrl, $locale, SabRenderService::gamePublicPath($gameSlug)), 'priority' => '0.7'];
                 }
             }
 
-            $en = SabRenderService::sitemapDefaultLocale();
             $urls[] = ['loc' => $this->render->localePublicUrlForSitemap($baseUrl, $en, SabRenderService::PAGE_EXIST_COUNT_GALLERY), 'priority' => '0.8'];
-            $urls[] = ['loc' => $this->render->localePublicUrlForSitemap($baseUrl, $en, SabRenderService::PAGE_VALUE_CHANGES), 'priority' => '0.85'];
-            $urls[] = ['loc' => $this->render->localePublicUrlForSitemap($baseUrl, $en, SabRenderService::PAGE_WIKI), 'priority' => '0.85'];
+            $urls[] = $this->urlEntry($this->render->localePublicUrlForSitemap($baseUrl, $en, SabRenderService::PAGE_VALUE_CHANGES), '0.85', $calcLastmod);
+            $urls[] = $this->urlEntry($this->render->localePublicUrlForSitemap($baseUrl, $en, SabRenderService::PAGE_WIKI), '0.85', $wikiLastmod);
             foreach (SabWikiPageDefinitions::shippingPageSlugs() as $slug) {
-                $urls[] = ['loc' => $this->render->localePublicUrlForSitemap($baseUrl, $en, $slug), 'priority' => '0.8'];
+                $urls[] = $this->urlEntry($this->render->localePublicUrlForSitemap($baseUrl, $en, $slug), '0.8', $wikiLastmod);
             }
-            $newsLastmod = optional($news->where('locale', $en)->sortByDesc('updated_at')->first())->updated_at?->toDateString();
-            $newsRow = ['loc' => $this->render->localePublicUrlForSitemap($baseUrl, $en, 'news'), 'priority' => '0.75'];
-            if ($newsLastmod) {
-                $newsRow['lastmod'] = $newsLastmod;
-            }
-            $urls[] = $newsRow;
+            $urls[] = $this->urlEntry($this->render->localePublicUrlForSitemap($baseUrl, $en, 'news'), '0.75', $newsLastmod);
 
-            foreach ($items->filter(fn (SeoItem $item) => SabRenderService::sitemapShouldRenderProduct($item) && SabRenderService::sitemapShouldIndexProductSlug((string) $item->slug)) as $item) {
-                $row = [
-                    'loc' => $this->render->localePublicUrlForSitemap($baseUrl, $en, 'products/'.SabRenderService::productPublicSlug($item->slug)),
-                    'priority' => '0.8',
-                ];
-                if ($item->updated_at) {
-                    $row['lastmod'] = $item->updated_at->toDateString();
-                }
-                $urls[] = $row;
+            foreach ($renderableItems as $item) {
+                $urls[] = $this->urlEntry(
+                    $this->render->localePublicUrlForSitemap($baseUrl, $en, 'products/'.SabCanonicalSlugs::canonicalSlug((string) $item->slug)),
+                    '0.8',
+                    $item->updated_at?->toDateString(),
+                );
             }
 
             foreach ($news->where('locale', $en) as $article) {
@@ -234,7 +237,6 @@ class SabSitemapBuilder
 
         foreach ([
             TradePaths::marketplace(),
-            TradePaths::create(),
             TradePaths::pending(),
             TradePaths::completed(),
         ] as $path) {
@@ -290,16 +292,12 @@ class SabSitemapBuilder
         }
         $origin = rtrim($this->render->publicWwwOrigin(), '/');
         $offset = ($shard - 1) * self::SHARD_SIZE;
-        $users = TradeUser::query()
-            ->where('account_status', TradeUser::STATUS_ACTIVE)
-            ->where('profile_visibility', TradeUser::VISIBILITY_PUBLIC)
-            ->where('moderation_status', '!=', TradeUser::MODERATION_RESTRICTED)
+
+        return $this->eligibleProfilesQuery()
             ->orderBy('id')
             ->offset($offset)
             ->limit(self::SHARD_SIZE)
-            ->get();
-
-        return TradeIndexEligibility::filterEligible($users)
+            ->get(['id', 'profile_id'])
             ->map(fn (TradeUser $user): array => [
                 'loc' => $origin.$user->profilePath(),
                 'priority' => '0.5',
@@ -323,33 +321,83 @@ class SabSitemapBuilder
         if (! TradeSchema::ready()) {
             return 0;
         }
-        $eligible = 0;
-        TradeUser::query()
-            ->where('account_status', TradeUser::STATUS_ACTIVE)
-            ->where('profile_visibility', TradeUser::VISIBILITY_PUBLIC)
-            ->where('moderation_status', '!=', TradeUser::MODERATION_RESTRICTED)
-            ->orderBy('id')
-            ->chunkById(2000, function (Collection $users) use (&$eligible): void {
-                $eligible += TradeIndexEligibility::filterEligible($users)->count();
-            });
+        $eligible = $this->eligibleProfilesQuery()->count();
 
         return $eligible > 0 ? (int) ceil($eligible / self::SHARD_SIZE) : 0;
+    }
+
+    private function eligibleProfilesQuery()
+    {
+        $completedSql = '(select count(*) from seo_trade_listings as l_c where l_c.status = ? and (l_c.owner_user_id = seo_trade_users.id or l_c.counterparty_user_id = seo_trade_users.id))';
+        $openSql = '(select count(*) from seo_trade_listings as l_o where l_o.status = ? and l_o.owner_user_id = seo_trade_users.id)';
+
+        return TradeUser::query()
+            ->where('account_status', TradeUser::STATUS_ACTIVE)
+            ->where('profile_visibility', TradeUser::VISIBILITY_PUBLIC)
+            ->where(function ($q): void {
+                $q->where('moderation_status', '!=', TradeUser::MODERATION_RESTRICTED)
+                    ->orWhereNull('moderation_status');
+            })
+            ->where(function ($q) use ($completedSql, $openSql): void {
+                $q->whereRaw($completedSql.' >= 3', [TradeListing::STATUS_COMPLETED])
+                    ->orWhereRaw('('.$completedSql.' + '.$openSql.') >= 5', [
+                        TradeListing::STATUS_COMPLETED,
+                        TradeListing::STATUS_OPEN,
+                    ]);
+            });
     }
 
     private function indexableListingsQuery()
     {
         return TradeListing::query()
-            ->whereIn('status', [
-                TradeListing::STATUS_OPEN,
-                TradeListing::STATUS_PENDING,
-                TradeListing::STATUS_PENDING_CONFIRMATION,
-                TradeListing::STATUS_COMPLETED,
-            ])
+            ->where(function ($q): void {
+                $q->where(function ($open): void {
+                    $open->where('status', TradeListing::STATUS_OPEN)
+                        ->where(function ($exp): void {
+                            $exp->whereNull('expires_at')
+                                ->orWhere('expires_at', '>=', now());
+                        });
+                })->orWhereIn('status', [
+                    TradeListing::STATUS_PENDING,
+                    TradeListing::STATUS_PENDING_CONFIRMATION,
+                    TradeListing::STATUS_COMPLETED,
+                ]);
+            })
             ->whereHas('owner', fn ($q) => TradeProfileAccess::constrainPublicIdentity($q))
             ->where(function ($q): void {
                 $q->whereNull('counterparty_user_id')
                     ->orWhereHas('counterparty', fn ($inner) => TradeProfileAccess::constrainPublicIdentity($inner));
             });
+    }
+
+    /**
+     * @return array{loc: string, lastmod?: string, priority?: string}
+     */
+    private function urlEntry(string $loc, string $priority, ?string $lastmod = null): array
+    {
+        $row = ['loc' => $loc];
+        if ($lastmod !== null && $lastmod !== '') {
+            $row['lastmod'] = $lastmod;
+        }
+        $row['priority'] = $priority;
+
+        return $row;
+    }
+
+    private function extractDateString(mixed $timestamp): ?string
+    {
+        if (! is_string($timestamp) || trim($timestamp) === '') {
+            return null;
+        }
+        $trimmed = trim($timestamp);
+        if (preg_match('/^(\d{4}-\d{2}-\d{2})\b/', $trimmed, $m) === 1) {
+            return $m[1];
+        }
+        try {
+            return Carbon::parse($trimmed)->toDateString();
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /**

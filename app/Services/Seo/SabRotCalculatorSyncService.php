@@ -9,6 +9,7 @@ use App\Models\SeoItemObservation;
 use App\Models\SeoItemVariant;
 use App\Models\SeoSite;
 use App\Models\SeoValueSource;
+use App\Support\SabCanonicalSlugs;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
@@ -153,17 +154,36 @@ class SabRotCalculatorSyncService
         $total = $counts['remote_brainrots'];
         $this->reportProgress('Processing brainrots: 0/'.$total);
 
+        $nativeRemoteSlugs = [];
+        foreach ($brainrots as $candidateRow) {
+            if (! is_array($candidateRow) || trim((string) ($candidateRow['name'] ?? '')) === '') {
+                continue;
+            }
+            $candidateSlug = Str::slug((string) $candidateRow['name']);
+            if ($candidateSlug !== '') {
+                $nativeRemoteSlugs[$candidateSlug] = true;
+            }
+        }
+
         foreach ($brainrots as $row) {
             if (! is_array($row) || trim((string) ($row['name'] ?? '')) === '') {
                 continue;
             }
 
-            $slug = Str::slug((string) $row['name']);
+            $rawSlug = Str::slug((string) $row['name']);
+            if ($rawSlug === '') {
+                continue;
+            }
+            $slug = SabCanonicalSlugs::canonicalSlug($rawSlug);
+            if ($rawSlug !== $slug && isset($nativeRemoteSlugs[$slug])) {
+                continue;
+            }
+
             $existed = SeoItem::query()
                 ->where('seo_game_id', $game->id)
                 ->where('slug', $slug)
                 ->exists();
-            $item = $this->upsertItem($game, $row);
+            $item = $this->upsertItem($game, $row, $slug);
             if (! $existed) {
                 $counts['new_items']++;
                 if (count($counts['new_item_slugs']) < 20) {
@@ -509,10 +529,14 @@ class SabRotCalculatorSyncService
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 
-    private function upsertItem(SeoGame $game, array $row): SeoItem
+    private function upsertItem(SeoGame $game, array $row, ?string $resolvedSlug = null): SeoItem
     {
         $name = trim((string) $row['name']);
-        $slug = Str::slug($name);
+        $rawSlug = Str::slug($name);
+        $slug = $resolvedSlug ?? SabCanonicalSlugs::canonicalSlug($rawSlug);
+        $normalizedRarity = SabCanonicalSlugs::normalizeStoredRarity((string) ($row['rarity'] ?? ''));
+        $isUnlistedMisc = SabCanonicalSlugs::isUnlistedMiscOrShellSlug($slug)
+            || SabCanonicalSlugs::isUnlistedMiscOrShellSlug($rawSlug);
         $sourceUrl = $row['localImage'] ?? $row['imageUrl'] ?? null;
         $image = $this->ensureCalculatorImage('brainrots', $slug, $sourceUrl);
 
@@ -521,7 +545,7 @@ class SabRotCalculatorSyncService
         Arr::set($attributes, 'rot_rocks', [
             'rot_id' => $row['id'] ?? null,
             'name' => $name,
-            'rarity' => (string) ($row['rarity'] ?? ''),
+            'rarity' => $normalizedRarity,
             'base_income' => isset($row['baseIncome']) ? (float) $row['baseIncome'] : null,
             'base_price' => isset($row['robuxValue']) ? (float) $row['robuxValue'] : null,
             'robux_value' => $row['robuxValue'] ?? null,
@@ -533,12 +557,26 @@ class SabRotCalculatorSyncService
             'first_seen_at' => data_get($attributes, 'rot_rocks.first_seen_at') ?? now()->toIso8601String(),
         ]);
 
+        if ($rawSlug !== '' && $rawSlug !== $slug) {
+            $aliases = is_array($attributes['aliases'] ?? null) ? $attributes['aliases'] : [];
+            if (! in_array($rawSlug, $aliases, true)) {
+                $aliases[] = $rawSlug;
+                $attributes['aliases'] = array_values($aliases);
+            }
+        }
+
         if ($item) {
-            $item->fill([
-                'rarity' => $item->rarity ?: (string) ($row['rarity'] ?? ''),
+            $existingRarity = SabCanonicalSlugs::normalizeStoredRarity($item->rarity);
+            $updates = [
+                'rarity' => $existingRarity !== '' ? $existingRarity : $normalizedRarity,
                 'avg_coins_raw' => $item->avg_coins_raw ?: (string) ($row['baseIncome'] ?? ''),
                 'attributes_json' => $attributes,
-            ])->save();
+            ];
+            if ($isUnlistedMisc) {
+                $updates['is_listed'] = false;
+                $updates['is_publish_html'] = false;
+            }
+            $item->fill($updates)->save();
 
             return $item;
         }
@@ -547,11 +585,11 @@ class SabRotCalculatorSyncService
             'seo_game_id' => $game->id,
             'slug' => $slug,
             'name' => $name,
-            'rarity' => (string) ($row['rarity'] ?? ''),
+            'rarity' => $normalizedRarity,
             'description' => null,
             'summary' => null,
             'is_publish_html' => false,
-            'is_listed' => true,
+            'is_listed' => ! $isUnlistedMisc,
             'avg_coins_raw' => (string) ($row['baseIncome'] ?? ''),
             'image_url' => is_string($sourceUrl) ? $sourceUrl : '',
             'local_image_url' => '',
@@ -908,13 +946,22 @@ class SabRotCalculatorSyncService
         }
 
         $remoteItems = [];
+        $aliasCandidates = [];
         foreach ($this->namedRows($this->fetchJson('/api/brainrots')['brainrots'] ?? []) as $row) {
-            $slug = trim((string) ($row['slug'] ?? ''));
-            $slug = $slug !== '' ? Str::slug($slug) : Str::slug((string) $row['name']);
-            if ($slug === '') {
+            $rawSlug = trim((string) ($row['slug'] ?? ''));
+            $rawSlug = $rawSlug !== '' ? Str::slug($rawSlug) : Str::slug((string) $row['name']);
+            if ($rawSlug === '') {
                 continue;
             }
-            $remoteItems[$slug] = $row;
+            $canonicalSlug = SabCanonicalSlugs::canonicalSlug($rawSlug);
+            if ($canonicalSlug === $rawSlug) {
+                $remoteItems[$rawSlug] = $row;
+            } else {
+                $aliasCandidates[$canonicalSlug] ??= $row;
+            }
+        }
+        foreach ($aliasCandidates as $canonicalSlug => $row) {
+            $remoteItems[$canonicalSlug] ??= $row;
         }
 
         return $this->remoteItemsBySlugCache = collect($remoteItems);

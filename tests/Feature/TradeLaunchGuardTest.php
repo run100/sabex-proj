@@ -175,9 +175,9 @@ class TradeLaunchGuardTest extends TestCase
             ->assertSee('Pending Steal a Brainrot Trades');
         $this->get('http://www.sabex.lab/trading/new')
             ->assertOk()
-            ->assertSee('name="robots" content="index,follow"', false)
-            ->assertSee('Post a Steal a Brainrot trade ad on SABExistCount. Add I Have and I Want items with mutations and traits, compare SAB values, income, exist counts, and W/F/L, then publish. Finish the swap in Roblox.', false)
-            ->assertSee('mutations and traits')
+            ->assertSee('name="robots" content="noindex,follow"', false)
+            ->assertSee('Post a free Steal a Brainrot trade ad on SABExistCount. Add items, mutations, and traits, check W/F/L fairness, and complete the swap in Roblox.', false)
+            ->assertSee('mutations, and traits')
             ->assertSee('W/F/L')
             ->assertSee('trades-show__back', false)
             ->assertSee('All Trades')
@@ -194,7 +194,7 @@ class TradeLaunchGuardTest extends TestCase
 
         $this->get('http://www.sabex.lab/sitemaps/main.xml')
             ->assertOk()
-            ->assertSee('https://sabexistcount.com/trading/new');
+            ->assertDontSee('https://sabexistcount.com/trading/new');
     }
 
     public function test_trade_create_exposes_listing_note_and_builder_payload(): void

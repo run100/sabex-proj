@@ -1,0 +1,657 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\SeoGame;
+use App\Models\SeoItem;
+use App\Models\SeoItemVariant;
+use App\Models\SeoSite;
+use App\Models\SeoValueSource;
+use App\Models\TradeListing;
+use App\Models\TradeUser;
+use App\Services\Seo\SabCalculatorCatalogService;
+use App\Services\Seo\SabExistCountCatalogService;
+use App\Services\Seo\SabRenderService;
+use App\Services\Seo\SabRotCalculatorSyncService;
+use App\Services\Seo\SabSitemapBuilder;
+use App\Services\Seo\SabWikiCatalogService;
+use App\Services\Seo\SabWikiMissingItemsService;
+use App\Services\Seo\SabWikiPageDefinitions;
+use App\Support\SabCanonicalSlugs;
+use Illuminate\Http\Client\Request as HttpClientRequest;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
+use Tests\Concerns\CreatesSabWikiTables;
+use Tests\Concerns\CreatesTradeTables;
+use Tests\TestCase;
+
+class SabSeoAndCatalogCleanTest extends TestCase
+{
+    use CreatesSabWikiTables;
+    use CreatesTradeTables;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config([
+            'sab.hosts.www' => 'www.sabex.lab',
+            'sab.sitemap_cache_ttl' => 0,
+        ]);
+        $this->createSeoTables();
+        $this->createTradeTables();
+        SabSitemapBuilder::forgetCache();
+        File::delete(SabWikiCatalogService::path());
+        File::delete(SabExistCountCatalogService::path());
+        File::deleteDirectory(SabCalculatorCatalogService::rootPath());
+    }
+
+    protected function tearDown(): void
+    {
+        SabSitemapBuilder::forgetCache();
+        File::delete(SabWikiCatalogService::path());
+        File::delete(SabExistCountCatalogService::path());
+        File::deleteDirectory(SabCalculatorCatalogService::rootPath());
+        foreach ([
+            'vampira-cappucina',
+            'trenotubo-axolotrico-9000',
+            'noo-my-examen',
+            'og-test-brainrot',
+            'flying-bee',
+            'conetto-morsetto',
+        ] as $slug) {
+            File::delete(storage_path('app/seo/sab-price-history/'.$slug.'.json'));
+        }
+        parent::tearDown();
+    }
+
+    public function test_clean_items_command_supports_dry_run_merges_16_pairs_unlists_12_misc_and_is_idempotent(): void
+    {
+        $game = $this->seedSabSiteAndGame();
+
+        // Seed all 16 duplicate pairs with representative real-world attributes
+        foreach (SabCanonicalSlugs::DUPLICATE_SLUG_MAP as $legacySlug => $canonicalSlug) {
+            $legacyOverrides = match ($legacySlug) {
+                'liril-laril' => [
+                    'wiki_page_id' => 169,
+                    'is_listed' => false,
+                    'is_publish_html' => false,
+                ],
+                'cornetto-morsetto' => [
+                    'wiki_page_id' => 26686,
+                    'summary' => 'Cornetto summary migrated to Conetto.',
+                    'description' => 'Cornetto description migrated to Conetto.',
+                ],
+                'noo-my-examine' => [
+                    'wiki_page_id' => 3442,
+                    'total_exists' => 99999,
+                    'attributes_json' => ['rot_rocks' => ['rot_id' => 'legacy-frozen-rot', 'robux_value' => 999]],
+                ],
+                'trenoturbo-axolotrico-9000' => [
+                    'attributes_json' => ['rot_rocks' => ['rot_id' => 'rot-trenoturbo-9000']],
+                ],
+                'beluga-beluga' => [
+                    'rarity' => '',
+                    'total_exists' => 9_500_000,
+                ],
+                'ganganzelli-turlala' => [
+                    'name' => 'Ganganzelli Turlala',
+                    'total_exists' => 271_300,
+                ],
+                'burguro-and-fryuro-outdated' => [
+                    'name' => 'Burguro And Fryuro (Outdated',
+                ],
+                default => [
+                    'wiki_page_id' => null,
+                ],
+            };
+
+            $canonicalOverrides = match ($canonicalSlug) {
+                'lirili-larila' => [
+                    'wiki_page_id' => null,
+                    'rarity' => 'common',
+                    'is_listed' => false,
+                    'is_publish_html' => false,
+                ],
+                'conetto-morsetto' => [
+                    'wiki_page_id' => null,
+                    'summary' => '',
+                    'description' => '',
+                ],
+                'noo-my-examen' => [
+                    'wiki_page_id' => null,
+                    'total_exists' => 8_970,
+                    'attributes_json' => ['rot_rocks' => ['rot_id' => 'active-examen-rot', 'robux_value' => 129]],
+                ],
+                'trenotubo-axolotrico-9000' => [
+                    'wiki_page_id' => 18635,
+                    'attributes_json' => ['rot_rocks' => ['base_income' => 255000]],
+                ],
+                'belula-beluga' => [
+                    'wiki_page_id' => 2173,
+                    'rarity' => 'brainrot god',
+                    'total_exists' => 14_000_089,
+                ],
+                'ganganzelli-trulala' => [
+                    'name' => 'Ganganzelli Trulala',
+                    'wiki_page_id' => 511,
+                    'total_exists' => 271_280,
+                ],
+                default => [
+                    'rarity' => 'secret',
+                ],
+            };
+
+            $this->seedItem($game, array_merge([
+                'slug' => $legacySlug,
+                'name' => ucwords(str_replace('-', ' ', $legacySlug)),
+                'is_listed' => true,
+                'is_publish_html' => true,
+            ], $legacyOverrides));
+
+            $this->seedItem($game, array_merge([
+                'slug' => $canonicalSlug,
+                'name' => ucwords(str_replace('-', ' ', $canonicalSlug)),
+                'is_listed' => true,
+                'is_publish_html' => true,
+            ], $canonicalOverrides));
+        }
+
+        // Seed distinct characters that MUST NOT be touched
+        $distinctProtected = [
+            'jelly-moby' => 7001,
+            'jolly-moby' => 7002,
+            'piccione-macchina' => 7003,
+            'chillin-chili' => 7004,
+            'chill-chili' => 7005,
+            'agarrini-la-palini' => 7006,
+            'agarrini-la-coalini' => 7007,
+        ];
+        foreach ($distinctProtected as $slug => $wikiId) {
+            $this->seedItem($game, [
+                'slug' => $slug,
+                'name' => ucwords(str_replace('-', ' ', $slug)),
+                'rarity' => 'Secret',
+                'wiki_page_id' => $wikiId,
+                'is_listed' => true,
+                'is_publish_html' => true,
+            ]);
+        }
+
+        // Seed all 12 misc & empty-shell items
+        foreach (SabCanonicalSlugs::UNLISTED_MISC_AND_SHELL_SLUGS as $miscSlug) {
+            $this->seedItem($game, [
+                'slug' => $miscSlug,
+                'name' => ucwords(str_replace('-', ' ', $miscSlug)),
+                'rarity' => $miscSlug === 'flying-bee' ? 'Gear' : ($miscSlug === 'bee-emperor-base' ? 'Base Skin' : ''),
+                'is_listed' => true,
+                'is_publish_html' => true,
+            ]);
+        }
+
+        // Seed #471 frogo-clovero (retained item with missing rarity)
+        $this->seedItem($game, [
+            'slug' => 'frogo-clovero',
+            'name' => 'Frogo Clovero',
+            'rarity' => '',
+            'total_exists' => 450,
+            'is_listed' => true,
+            'is_publish_html' => true,
+            'attributes_json' => ['rot_rocks' => ['rarity' => '']],
+        ]);
+
+        // Seed lowercase dirty rarities + event Lucky Block rarity that must stay untouched
+        $dirtyRarities = [
+            'dirty-secret' => ['secret', 'Secret'],
+            'dirty-god' => ['brainrot god', 'Brainrot God'],
+            'dirty-og' => ['og', 'OG'],
+            'dirty-mythic' => ['mythic', 'Mythic'],
+            'dirty-epic' => ['epic', 'Epic'],
+            'dirty-common' => ['common', 'Common'],
+        ];
+        foreach ($dirtyRarities as $slug => [$raw, $expected]) {
+            $this->seedItem($game, [
+                'slug' => $slug,
+                'name' => $slug,
+                'rarity' => $raw,
+                'attributes_json' => ['rot_rocks' => ['rarity' => $raw]],
+            ]);
+        }
+        $this->seedItem($game, [
+            'slug' => 'festive-lucky-block',
+            'name' => 'Festive Lucky Block',
+            'rarity' => 'Festive',
+            'is_listed' => true,
+            'is_publish_html' => true,
+        ]);
+
+        $totalRowsBefore = SeoItem::query()->count();
+
+        // 1. Dry-run must not write any changes
+        $this->artisan('seo:sab-clean-items --dry-run')
+            ->expectsOutput('SAB catalog cleanup dry-run completed.')
+            ->expectsOutput('Duplicates merged: 16')
+            ->expectsOutput('Misc/shell items unlisted: 12')
+            ->expectsOutput('Curated rarity backfilled: 1')
+            ->assertSuccessful();
+
+        $this->assertTrue((bool) SeoItem::query()->where('slug', 'flying-bee')->value('is_listed'));
+        $this->assertTrue((bool) SeoItem::query()->where('slug', 'noo-my-examine')->value('is_listed'));
+        $this->assertSame('', (string) SeoItem::query()->where('slug', 'frogo-clovero')->value('rarity'));
+        $this->assertSame('og', (string) SeoItem::query()->where('slug', 'dirty-og')->value('rarity'));
+
+        // 2. Live execution applies all merges, unlistings, backfills, and casing normalizations without deleting rows
+        $this->artisan('seo:sab-clean-items')
+            ->expectsOutput('SAB catalog cleanup completed.')
+            ->expectsOutput('Duplicates merged: 16')
+            ->expectsOutput('Misc/shell items unlisted: 12')
+            ->expectsOutput('Curated rarity backfilled: 1')
+            ->assertSuccessful();
+
+        $this->assertSame($totalRowsBefore, SeoItem::query()->count(), 'No rows may be physically deleted.');
+
+        foreach (SabCanonicalSlugs::DUPLICATE_SLUG_MAP as $legacySlug => $canonicalSlug) {
+            $legacy = SeoItem::query()->where('slug', $legacySlug)->firstOrFail();
+            $this->assertFalse((bool) $legacy->is_listed, "{$legacySlug} should be unlisted");
+            $this->assertFalse((bool) $legacy->is_publish_html, "{$legacySlug} should be unpublished");
+            $this->assertNull($legacy->wiki_page_id, "{$legacySlug} wiki_page_id should be cleared");
+        }
+
+        $lirili = SeoItem::query()->where('slug', 'lirili-larila')->firstOrFail();
+        $this->assertSame(169, $lirili->wiki_page_id);
+        $this->assertSame('Common', $lirili->rarity);
+
+        $conetto = SeoItem::query()->where('slug', 'conetto-morsetto')->firstOrFail();
+        $this->assertSame(26686, $conetto->wiki_page_id);
+        $this->assertSame('Cornetto summary migrated to Conetto.', $conetto->summary);
+        $this->assertSame('Cornetto description migrated to Conetto.', $conetto->description);
+
+        $examen = SeoItem::query()->where('slug', 'noo-my-examen')->firstOrFail();
+        $this->assertSame(3442, $examen->wiki_page_id);
+        $this->assertSame(8_970, $examen->total_exists, 'Frozen legacy total_exists must not overwrite active canonical item.');
+        $this->assertSame('active-examen-rot', data_get($examen->attributes_json, 'rot_rocks.rot_id'));
+
+        $trenotubo = SeoItem::query()->where('slug', 'trenotubo-axolotrico-9000')->firstOrFail();
+        $this->assertSame('rot-trenoturbo-9000', data_get($trenotubo->attributes_json, 'rot_rocks.rot_id'));
+
+        $belula = SeoItem::query()->where('slug', 'belula-beluga')->firstOrFail();
+        $this->assertSame(14_000_089, $belula->total_exists);
+        $this->assertSame('Brainrot God', $belula->rarity);
+
+        $ganganzelli = SeoItem::query()->where('slug', 'ganganzelli-trulala')->firstOrFail();
+        $this->assertSame(271_300, $ganganzelli->total_exists);
+        $this->assertContains('ganganzelli-turlala', data_get($ganganzelli->attributes_json, 'aliases', []));
+        $this->assertContains('Ganganzelli Turlala', data_get($ganganzelli->attributes_json, 'aliases', []));
+
+        foreach ($distinctProtected as $slug => $wikiId) {
+            $protected = SeoItem::query()->where('slug', $slug)->firstOrFail();
+            $this->assertTrue((bool) $protected->is_listed, "Distinct character {$slug} must remain listed");
+            $this->assertTrue((bool) $protected->is_publish_html, "Distinct character {$slug} must remain published");
+            $this->assertSame($wikiId, $protected->wiki_page_id);
+        }
+
+        foreach (SabCanonicalSlugs::UNLISTED_MISC_AND_SHELL_SLUGS as $miscSlug) {
+            $misc = SeoItem::query()->where('slug', $miscSlug)->firstOrFail();
+            $this->assertFalse((bool) $misc->is_listed, "{$miscSlug} must be unlisted");
+            $this->assertFalse((bool) $misc->is_publish_html, "{$miscSlug} must be unpublished");
+        }
+
+        $frogo = SeoItem::query()->where('slug', 'frogo-clovero')->firstOrFail();
+        $this->assertTrue((bool) $frogo->is_listed);
+        $this->assertSame('Secret', $frogo->rarity);
+        $this->assertSame('Secret', data_get($frogo->attributes_json, 'rot_rocks.rarity'));
+
+        foreach ($dirtyRarities as $slug => [$raw, $expected]) {
+            $item = SeoItem::query()->where('slug', $slug)->firstOrFail();
+            $this->assertSame($expected, $item->rarity);
+            $this->assertSame($expected, data_get($item->attributes_json, 'rot_rocks.rarity'));
+        }
+
+        $festive = SeoItem::query()->where('slug', 'festive-lucky-block')->firstOrFail();
+        $this->assertSame('Festive', $festive->rarity);
+        $this->assertTrue((bool) $festive->is_listed);
+
+        // 3. Re-running is strictly idempotent with zero mutations
+        $this->artisan('seo:sab-clean-items')
+            ->expectsOutput('Duplicates merged: 0')
+            ->expectsOutput('Misc/shell items unlisted: 0')
+            ->expectsOutput('Curated rarity backfilled: 0')
+            ->expectsOutput('Rarity casing normalized: 0')
+            ->assertSuccessful();
+    }
+
+    public function test_sync_services_converge_misspelled_slugs_and_normalize_rarity_casing(): void
+    {
+        $game = $this->seedSabSiteAndGame();
+        SeoValueSource::query()->create([
+            'slug' => SabRotCalculatorSyncService::SOURCE_SLUG,
+            'name' => 'Rot Rocks Calculator',
+            'url' => 'https://rot.rocks/trading/calculator',
+            'parser_type' => 'json_api',
+            'priority' => 80,
+            'is_primary_source' => false,
+            'enabled' => true,
+        ]);
+
+        $this->seedItem($game, [
+            'slug' => 'vampira-cappucina',
+            'name' => 'Vampira Cappucina',
+            'rarity' => 'epic',
+            'is_listed' => true,
+            'is_publish_html' => true,
+        ]);
+
+        Http::preventStrayRequests();
+        Http::fake(function (HttpClientRequest $request) {
+            $url = $request->url();
+            if (str_starts_with($url, 'https://rot.rocks/api/brainrots')) {
+                return Http::response([
+                    'brainrots' => [
+                        [
+                            'id' => 'rot-vampira',
+                            'name' => 'Vampira Cappuccina',
+                            'rarity' => 'epic',
+                            'robuxValue' => 45,
+                            'baseIncome' => 125000,
+                        ],
+                        [
+                            'id' => 'rot-trenoturbo',
+                            'name' => 'Trenoturbo Axolotrico 9000',
+                            'rarity' => 'brainrot god',
+                            'robuxValue' => 80,
+                            'baseIncome' => 255000,
+                        ],
+                        [
+                            'id' => 'rot-examine-old',
+                            'name' => 'Noo My Examine',
+                            'rarity' => 'secret',
+                            'robuxValue' => 999,
+                            'baseIncome' => 1750000,
+                        ],
+                        [
+                            'id' => 'rot-examen-active',
+                            'name' => 'Noo My Examen',
+                            'rarity' => 'secret',
+                            'robuxValue' => 129,
+                            'baseIncome' => 32500000,
+                        ],
+                        [
+                            'id' => 'rot-og',
+                            'name' => 'OG Test Brainrot',
+                            'rarity' => 'og',
+                            'robuxValue' => 5000,
+                            'baseIncome' => 900000000,
+                        ],
+                        [
+                            'id' => 'rot-gear',
+                            'name' => 'Flying Bee',
+                            'rarity' => 'Gear',
+                            'robuxValue' => 10,
+                            'baseIncome' => 0,
+                        ],
+                    ],
+                ]);
+            }
+            if (str_starts_with($url, 'https://rot.rocks/api/mutations')) {
+                return Http::response(['mutations' => []]);
+            }
+            if (str_starts_with($url, 'https://rot.rocks/api/traits')) {
+                return Http::response(['traits' => [], 'streakMultipliers' => ['3' => 2, '6' => 3]]);
+            }
+            if (str_starts_with($url, SabWikiMissingItemsService::API)) {
+                parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+                if (($query['list'] ?? '') === 'categorymembers') {
+                    return Http::response([
+                        'query' => [
+                            'categorymembers' => [
+                                ['title' => 'Cornetto Morsetto'],
+                                ['title' => 'Los Losers'],
+                            ],
+                        ],
+                    ]);
+                }
+                if (($query['page'] ?? '') === 'Cornetto Morsetto') {
+                    return Http::response([
+                        'parse' => [
+                            'title' => 'Cornetto Morsetto',
+                            'pageid' => 26686,
+                            'wikitext' => [
+                                '*' => "{{Brainrot Infobox|income=10M|cost=5B|rarity=secret}}\n",
+                            ],
+                        ],
+                    ]);
+                }
+            }
+
+            return Http::response([], 404);
+        });
+
+        app(SabRotCalculatorSyncService::class)->refresh();
+
+        $this->assertNull(SeoItem::query()->where('slug', 'vampira-cappuccina')->first());
+        $this->assertNull(SeoItem::query()->where('slug', 'trenoturbo-axolotrico-9000')->first());
+        $this->assertNull(SeoItem::query()->where('slug', 'noo-my-examine')->first());
+
+        $vampira = SeoItem::query()->where('slug', 'vampira-cappucina')->firstOrFail();
+        $this->assertSame('Epic', $vampira->rarity);
+        $this->assertSame('Epic', data_get($vampira->attributes_json, 'rot_rocks.rarity'));
+
+        $trenotubo = SeoItem::query()->where('slug', 'trenotubo-axolotrico-9000')->firstOrFail();
+        $this->assertSame('Brainrot God', $trenotubo->rarity);
+        $this->assertSame('Brainrot God', data_get($trenotubo->attributes_json, 'rot_rocks.rarity'));
+
+        $examen = SeoItem::query()->where('slug', 'noo-my-examen')->firstOrFail();
+        $this->assertSame('Secret', $examen->rarity);
+        $this->assertSame(129.0, (float) data_get($examen->attributes_json, 'rot_rocks.robux_value'));
+
+        $ogItem = SeoItem::query()->where('slug', 'og-test-brainrot')->firstOrFail();
+        $this->assertSame('OG', $ogItem->rarity);
+        $this->assertSame('OG', data_get($ogItem->attributes_json, 'rot_rocks.rarity'));
+
+        $flyingBee = SeoItem::query()->where('slug', 'flying-bee')->firstOrFail();
+        $this->assertFalse((bool) $flyingBee->is_listed);
+        $this->assertFalse((bool) $flyingBee->is_publish_html);
+
+        app(SabWikiMissingItemsService::class)->sync(false, 10, 0, 0);
+
+        $this->assertNull(SeoItem::query()->where('slug', 'cornetto-morsetto')->first());
+        $this->assertNull(SeoItem::query()->where('slug', 'los-losers')->first());
+        $conetto = SeoItem::query()->where('slug', 'conetto-morsetto')->firstOrFail();
+        $this->assertSame('Secret', $conetto->rarity);
+        $this->assertSame('Secret', data_get($conetto->attributes_json, 'rot_rocks.rarity'));
+    }
+
+    public function test_all_16_duplicate_slugs_and_html_suffix_301_redirect_on_item_and_price_history(): void
+    {
+        $game = $this->seedSabSiteAndGame();
+
+        foreach (SabCanonicalSlugs::DUPLICATE_SLUG_MAP as $legacySlug => $canonicalSlug) {
+            $item = $this->seedItem($game, [
+                'slug' => $canonicalSlug,
+                'name' => ucwords(str_replace('-', ' ', $canonicalSlug)),
+                'rarity' => 'Secret',
+                'is_listed' => true,
+                'is_publish_html' => true,
+            ]);
+            SeoItemVariant::query()->create([
+                'seo_item_id' => $item->id,
+                'variant_key' => 'base',
+                'variant_name' => 'Base',
+                'variant_type' => 'base',
+                'multiplier' => 1,
+            ]);
+
+            $this->get('http://www.sabex.lab/products/'.$legacySlug)
+                ->assertStatus(301)
+                ->assertRedirect('/products/'.$canonicalSlug);
+
+            $this->get('http://www.sabex.lab/products/'.$legacySlug.'.html')
+                ->assertStatus(301)
+                ->assertRedirect('/products/'.$canonicalSlug);
+
+            $this->get('http://www.sabex.lab/products/'.$canonicalSlug.'.html')
+                ->assertStatus(301)
+                ->assertRedirect('/products/'.$canonicalSlug);
+
+            $this->get('http://www.sabex.lab/products/'.$legacySlug.'/price-history.json')
+                ->assertStatus(301)
+                ->assertRedirect('/products/'.$canonicalSlug.'/price-history.json');
+
+            $this->get('http://www.sabex.lab/products/'.$canonicalSlug.'.html/price-history.json')
+                ->assertStatus(301)
+                ->assertRedirect('/products/'.$canonicalSlug.'/price-history.json');
+        }
+
+        $this->get('http://www.sabex.lab/products/noo-my-examen')->assertOk();
+        $this->get('http://www.sabex.lab/products/noo-my-examen/price-history.json')
+            ->assertOk()
+            ->assertJsonPath('slug', 'noo-my-examen');
+    }
+
+    public function test_sitemap_lastmod_expired_open_listings_profile_sql_pagination_and_robots_alignment(): void
+    {
+        $game = $this->seedSabSiteAndGame();
+        $this->seedItem($game, [
+            'slug' => 'krampus',
+            'name' => 'Krampus',
+            'rarity' => 'Secret',
+            'is_listed' => true,
+            'is_publish_html' => true,
+        ]);
+
+        // Seed snapshot files with distinct dates to verify exact <lastmod> extraction
+        File::ensureDirectoryExists(dirname(SabExistCountCatalogService::path()));
+        File::put(SabExistCountCatalogService::path(), json_encode([
+            'schema_version' => 1,
+            'generated_at' => '2026-12-20T08:00:00+00:00',
+            'rows' => [['n' => 'Krampus']],
+            'home' => ['stats' => ['total' => 1]],
+        ], JSON_UNESCAPED_SLASHES));
+
+        File::ensureDirectoryExists(dirname(SabCalculatorCatalogService::manifestPath()));
+        File::put(SabCalculatorCatalogService::manifestPath(), json_encode([
+            'schema_version' => 1,
+            'version' => '20261222-test',
+            'synced_at' => '2026-12-22T10:30:00+00:00',
+        ], JSON_UNESCAPED_SLASHES));
+
+        File::ensureDirectoryExists(dirname(SabWikiCatalogService::path()));
+        File::put(SabWikiCatalogService::path(), json_encode([
+            'schema_version' => 1,
+            'generated_at' => '2026-12-24T15:45:00+00:00',
+            'rows' => [['slug' => 'krampus', 'name' => 'Krampus', 'rarity' => 'Secret']],
+            'summary' => ['total' => 1],
+        ], JSON_UNESCAPED_SLASHES));
+
+        $mainEntries = collect(app(SabSitemapBuilder::class)->mainUrls())->keyBy('loc');
+        $origin = 'https://sabexistcount.com';
+
+        $this->assertArrayNotHasKey($origin.'/trading/new', $mainEntries->all());
+        $this->assertSame('2026-12-24', $mainEntries[$origin]['lastmod'] ?? null);
+        $this->assertSame('2026-12-20', $mainEntries[$origin.'/sab-exist-count-list']['lastmod'] ?? null);
+        $this->assertSame('2026-12-22', $mainEntries[$origin.'/sab-value-list']['lastmod'] ?? null);
+        $this->assertSame('2026-12-22', $mainEntries[$origin.'/steal-a-brainrot-trading-calculator']['lastmod'] ?? null);
+        $this->assertSame('2026-12-24', $mainEntries[$origin.'/wiki']['lastmod'] ?? null);
+        foreach (SabWikiPageDefinitions::shippingPageSlugs() as $wikiSlug) {
+            $this->assertSame('2026-12-24', $mainEntries[$origin.'/'.$wikiSlug]['lastmod'] ?? null, "Missing lastmod for {$wikiSlug}");
+        }
+
+        // Verify expired STATUS_OPEN listings are excluded while active open & completed listings remain
+        $ineligibleUser = $this->createTradeUser('101', 'ineligible_one');
+        $eligibleUser = $this->createTradeUser('102', 'eligible_trader');
+
+        $activeOpen = TradeListing::query()->create([
+            'owner_user_id' => $ineligibleUser->id,
+            'status' => TradeListing::STATUS_OPEN,
+            'expires_at' => now()->addHours(12),
+        ]);
+        $expiredOpen = TradeListing::query()->create([
+            'owner_user_id' => $ineligibleUser->id,
+            'status' => TradeListing::STATUS_OPEN,
+            'expires_at' => now()->subMinute(),
+        ]);
+        for ($i = 0; $i < 3; $i++) {
+            TradeListing::query()->create([
+                'owner_user_id' => $eligibleUser->id,
+                'status' => TradeListing::STATUS_COMPLETED,
+                'completed_at' => now()->subHour(),
+                'expires_at' => now()->subDay(),
+            ]);
+        }
+
+        $tradingXml = $this->get('http://www.sabex.lab/sitemaps/trading-1.xml')->assertOk()->getContent();
+        $this->assertStringContainsString('/trading/'.$activeOpen->public_id, (string) $tradingXml);
+        $this->assertStringNotContainsString('/trading/'.$expiredOpen->public_id, (string) $tradingXml);
+
+        $profilesXml = $this->get('http://www.sabex.lab/sitemaps/profiles-1.xml')->assertOk()->getContent();
+        $this->assertStringContainsString($eligibleUser->profilePath(), (string) $profilesXml);
+        $this->assertStringNotContainsString($ineligibleUser->profilePath(), (string) $profilesXml);
+
+        // Verify robots.txt dynamic output matches static public/robots/www.txt rules
+        $robotsResponse = $this->get('http://www.sabex.lab/robots.txt')->assertOk();
+        $dynamicRobots = trim((string) $robotsResponse->getContent());
+        $staticRobots = trim((string) file_get_contents(public_path('robots/www.txt')));
+
+        $this->assertSame($staticRobots, $dynamicRobots);
+        $this->assertStringContainsString('Disallow: /api/', $dynamicRobots);
+        foreach (['pt', 'es', 'de', 'ru', 'fr', 'tr', 'pl'] as $locale) {
+            $this->assertStringContainsString("Disallow: /{$locale}/products/", $dynamicRobots);
+            $this->assertStringContainsString("Disallow: /{$locale}/news/", $dynamicRobots);
+        }
+        $this->assertStringNotContainsString('Disallow: /post', $dynamicRobots);
+        $this->assertStringNotContainsString('Disallow: /auth/', $dynamicRobots);
+    }
+
+    private function seedSabSiteAndGame(): SeoGame
+    {
+        $site = SeoSite::query()->create([
+            'slug' => SabRenderService::SITE_SLUG,
+            'name' => 'SAB Exist Count',
+            'domain' => 'sabexistcount.com',
+            'base_url' => 'https://sabexistcount.com',
+            'output_path' => '',
+            'settings_json' => SabRenderService::defaultSiteSettings(),
+        ]);
+
+        return SeoGame::query()->create([
+            'seo_site_id' => $site->id,
+            'slug' => 'steal-a-brainrot',
+            'name' => 'Steal a Brainrot',
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     */
+    private function seedItem(SeoGame $game, array $overrides): SeoItem
+    {
+        return SeoItem::query()->create(array_merge([
+            'seo_game_id' => $game->id,
+            'slug' => 'brainrot',
+            'name' => 'Brainrot',
+            'rarity' => 'Common',
+            'description' => '',
+            'summary' => '',
+            'is_publish_html' => true,
+            'is_listed' => true,
+            'image_url' => '',
+            'local_image_url' => '',
+            'avg_coins_raw' => '100',
+            'attributes_json' => [],
+            'sort_order' => 0,
+        ], $overrides));
+    }
+
+    private function createTradeUser(string $sub, string $username): TradeUser
+    {
+        return TradeUser::query()->create([
+            'roblox_sub' => $sub,
+            'roblox_user_id' => $sub,
+            'username' => $username,
+            'display_name' => ucfirst($username),
+            'avatar_url' => '',
+            'account_status' => TradeUser::STATUS_ACTIVE,
+            'profile_visibility' => TradeUser::VISIBILITY_PUBLIC,
+            'moderation_status' => TradeUser::MODERATION_CLEAR,
+        ]);
+    }
+}

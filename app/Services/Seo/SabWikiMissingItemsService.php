@@ -6,6 +6,7 @@ use App\Models\SeoGame;
 use App\Models\SeoItem;
 use App\Models\SeoItemVariant;
 use App\Models\SeoSite;
+use App\Support\SabCanonicalSlugs;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -120,6 +121,9 @@ class SabWikiMissingItemsService
                 continue;
             }
             $candidateSlug = $this->slugify($title);
+            if ($candidateSlug !== '' && SabCanonicalSlugs::isUnlistedMiscOrShellSlug($candidateSlug)) {
+                continue;
+            }
             if ($this->matchesPresent($title, $present['folded']) || ($candidateSlug !== '' && isset($seenSlugs[$candidateSlug]))) {
                 $alreadyPresent++;
 
@@ -167,7 +171,7 @@ class SabWikiMissingItemsService
             }
 
             $slug = $this->slugify($name);
-            if ($slug === '' || isset($seenSlugs[$slug])) {
+            if ($slug === '' || isset($seenSlugs[$slug]) || SabCanonicalSlugs::isUnlistedMiscOrShellSlug($slug)) {
                 $alreadyPresent++;
                 $this->pause($delayMs);
 
@@ -311,6 +315,9 @@ class SabWikiMissingItemsService
         $extraTitles = [];
         foreach ($existingItems as $item) {
             $bySlug[$item->slug] = $item;
+            if (SabCanonicalSlugs::isDuplicateAliasSlug((string) $item->slug)) {
+                continue;
+            }
             $foldName = $this->foldName((string) $item->name);
             if ($foldName !== '' && ! isset($byFolded[$foldName])) {
                 $byFolded[$foldName] = $item;
@@ -385,7 +392,7 @@ class SabWikiMissingItemsService
             }
 
             $isExcluded = $this->shouldExcludeItem($wikitext, $infobox, $categories);
-            if ($matchedItem === null && $isExcluded) {
+            if ($matchedItem === null && ($isExcluded || SabCanonicalSlugs::isUnlistedMiscOrShellSlug($slug))) {
                 continue;
             }
 
@@ -610,11 +617,22 @@ class SabWikiMissingItemsService
             }
         }
 
-        // 3. Rarity backfill when missing
-        if (trim((string) $item->rarity) === '' && $parsed['rarity'] !== '') {
+        // 3. Rarity backfill when missing + normalize existing lowercase rarity values
+        $normalizedExistingRarity = SabCanonicalSlugs::normalizeStoredRarity($item->rarity);
+        if ($normalizedExistingRarity === '' && $parsed['rarity'] !== '') {
             $item->rarity = $parsed['rarity'];
             $rot['rarity'] = $parsed['rarity'];
             $dirty = true;
+        } elseif ($normalizedExistingRarity !== '' && $normalizedExistingRarity !== (string) $item->rarity) {
+            $item->rarity = $normalizedExistingRarity;
+            $dirty = true;
+        }
+        if (isset($rot['rarity']) && is_string($rot['rarity']) && $rot['rarity'] !== '') {
+            $normalizedRotRarity = SabCanonicalSlugs::normalizeStoredRarity($rot['rarity']);
+            if ($normalizedRotRarity !== $rot['rarity']) {
+                $rot['rarity'] = $normalizedRotRarity;
+                $dirty = true;
+            }
         }
 
         // 4. Obtain method backfill (preserve existing manual_update.obtain_method)
@@ -691,6 +709,8 @@ class SabWikiMissingItemsService
             && (bool) $item->is_listed
             && ! $isExcluded
             && ! in_array($item->slug, self::NEVER_AUTO_PUBLISH_SLUGS, true)
+            && ! SabCanonicalSlugs::isDuplicateAliasSlug($item->slug)
+            && ! SabCanonicalSlugs::isUnlistedMiscOrShellSlug($item->slug)
             && SabRenderService::productPublicSlug($item->slug) === $item->slug) {
             $probe = clone $item;
             $probe->is_publish_html = true;
@@ -1075,7 +1095,7 @@ class SabWikiMissingItemsService
         bool $isLuckyBlock,
     ): string {
         $cleanName = trim(preg_replace('/[^\x20-\x7E\x{00A0}-\x{024F}]+/u', '', $name) ?? $name) ?: $name;
-        $rarityLabel = $rarity !== '' ? SabRenderService::canonicalRarityLabel($rarity) : ($isLuckyBlock ? 'Event' : 'Listed');
+        $rarityLabel = $rarity !== '' ? SabCanonicalSlugs::normalizeStoredRarity($rarity) : ($isLuckyBlock ? 'Event' : 'Listed');
         $costFmt = SabRenderService::formatItemGameMoney($cost, false);
         $incFmt = SabRenderService::formatItemGameMoney($income, true);
 
@@ -1115,7 +1135,7 @@ class SabWikiMissingItemsService
         bool $isLuckyBlock,
     ): string {
         $cleanName = trim(preg_replace('/[^\x20-\x7E\x{00A0}-\x{024F}]+/u', '', $name) ?? $name) ?: $name;
-        $rarityLabel = $rarity !== '' ? SabRenderService::canonicalRarityLabel($rarity) : ($isLuckyBlock ? 'Special' : 'Listed');
+        $rarityLabel = $rarity !== '' ? SabCanonicalSlugs::normalizeStoredRarity($rarity) : ($isLuckyBlock ? 'Special' : 'Listed');
         $costFmt = SabRenderService::formatItemGameMoney($cost, false);
         $incFmt = SabRenderService::formatItemGameMoney($income, true);
 
@@ -1481,14 +1501,14 @@ class SabWikiMissingItemsService
         $normalized = str_replace(["'", '’', '`', '´'], '', trim($name));
         $slug = Str::slug($normalized);
         if ($slug !== '') {
-            return $slug;
+            return SabCanonicalSlugs::canonicalSlug($slug);
         }
 
         $ascii = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $normalized);
         $fallback = strtolower(is_string($ascii) ? $ascii : $normalized);
         $fallback = preg_replace('/[^a-z0-9]+/', '-', $fallback) ?? '';
 
-        return trim($fallback, '-');
+        return SabCanonicalSlugs::canonicalSlug(trim($fallback, '-'));
     }
 
     public function parseAmount(string $raw): ?int
@@ -1770,26 +1790,7 @@ class SabWikiMissingItemsService
 
     private function rarityKey(string $raw): string
     {
-        $key = SabRenderService::canonicalRarityKey($raw);
-        $known = [
-            'brainrot god',
-            'legendary',
-            'mythic',
-            'uncommon',
-            'secret',
-            'epic',
-            'rare',
-            'common',
-            'og',
-            'christmas',
-            'festive',
-            'spooky',
-            'admin',
-            'taco',
-            'honey',
-        ];
-
-        return in_array($key, $known, true) ? $key : '';
+        return SabCanonicalSlugs::normalizeWikiRarity($raw);
     }
 
     private function cleanWiki(string $value): string
