@@ -1340,26 +1340,14 @@ class SabMarketValuationService
                     'updated_at' => Carbon::now()->toIso8601String(),
                 ];
 
-                $fandomNote = (string) ($attrs['fandom']['note'] ?? '');
-                if ($fandomNote !== '' && stripos($fandomNote, 'pending market observation') !== false) {
-                    $attrs['fandom']['note'] = 'Income and cost verified from Fandom infobox.';
-                }
-
                 $item->attributes_json = $attrs;
+                $this->clearStalePendingObservationCopy($item);
+                $item->save();
+            }
+        }
 
-                $description = (string) ($item->description ?? '');
-                if ($description !== '' && stripos($description, 'pending market observation') !== false) {
-                    $cleaned = preg_replace(
-                        '/\s*[^.!?\n]*\bpending\s+market\s+observation\.?/i',
-                        '',
-                        $description
-                    );
-                    if (is_string($cleaned)) {
-                        $cleaned = trim((string) preg_replace('/\s{2,}/', ' ', $cleaned));
-                        $item->description = $cleaned;
-                    }
-                }
-
+        if (! $dryRun && $effectiveBaseVal > 0.0 && ! $writeBaseMarketCv) {
+            if ($this->clearStalePendingObservationCopy($item)) {
                 $item->save();
             }
         }
@@ -1376,6 +1364,36 @@ class SabMarketValuationService
             'observations_created' => $observationsCreated,
             'history_updated' => $historyUpdated,
         ];
+    }
+
+    private function clearStalePendingObservationCopy(SeoItem $item): bool
+    {
+        $changed = false;
+        $attrs = is_array($item->attributes_json) ? $item->attributes_json : [];
+        $fandomNote = (string) ($attrs['fandom']['note'] ?? '');
+        if ($fandomNote !== '' && stripos($fandomNote, 'pending market observation') !== false) {
+            $attrs['fandom']['note'] = 'Income and cost verified from Fandom infobox.';
+            $item->attributes_json = $attrs;
+            $changed = true;
+        }
+
+        $description = (string) ($item->description ?? '');
+        if ($description !== '' && stripos($description, 'pending market observation') !== false) {
+            $cleaned = preg_replace(
+                '/\s*[^.!?\n]*\bpending\s+market\s+observation\.?/i',
+                '',
+                $description
+            );
+            if (is_string($cleaned)) {
+                $cleaned = trim((string) preg_replace('/\s{2,}/', ' ', $cleaned));
+                if ($cleaned !== $description) {
+                    $item->description = $cleaned;
+                    $changed = true;
+                }
+            }
+        }
+
+        return $changed;
     }
 
     /**

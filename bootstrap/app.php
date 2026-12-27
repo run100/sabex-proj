@@ -7,6 +7,7 @@ use App\Http\Middleware\CachePublicSeo;
 use App\Http\Middleware\EnsurePublicHost;
 use App\Http\Middleware\FinalizeCachedSeo;
 use App\Http\Middleware\PrivateNoStore;
+use App\Http\Middleware\RedirectTrailingSlash;
 use App\Http\Middleware\RedirectWwwToApex;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\TradesAuthenticate;
@@ -50,6 +51,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'trim',
             explode(',', (string) env('TRUSTED_PROXIES', '127.0.0.1,::1'))
         ))));
+        // Order matters: prepend() pushes to the front, so apex redirect runs before trailing-slash normalization.
+        $middleware->prepend(RedirectTrailingSlash::class);
         $middleware->prepend(RedirectWwwToApex::class);
         $middleware->append(SecurityHeaders::class);
         $middleware->web(prepend: [

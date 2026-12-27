@@ -629,7 +629,7 @@ class SabRenderService
             ['Why do some exist counts or images change?', 'Counts and images can change after game updates, new public leaks, source corrections, spawns, deletions, fusing, or community page edits. Treat the gallery as a current reference, not an official Roblox database.'],
         ],
 
-        'value_list_meta_title'       => 'Steal a Brainrot Value List ({month}) – Live Values & Rarity',
+        'value_list_meta_title'       => 'Steal a Brainrot Value List ({month}) – Live Values',
         'value_list_meta_description' => 'Check the latest Steal a Brainrot Value List (updated {month}) — Brainrot values, rarity rankings, mutation notes, and demand trends before you trade.',
         'value_list_h1'               => 'Steal a Brainrot Value List (Updated {month})',
         'value_list_intro'            => 'This page shows current value, previous value, change, demand, and trend for each tracked Brainrot. All data comes from the SAB Trading Calculator on this site. Previous values and movement are shown when history is available. These are community references — not official prices or guaranteed trade outcomes.',
@@ -4612,7 +4612,7 @@ class SabRenderService
             'inlinePriceHistory' => $mutationPriceData,
             'calculatorBrainrot' => $calculatorBrainrot,
             'websiteJsonLd'  => $this->websiteJsonLd($baseUrl, $seoDescription),
-            'jsonLd'         => $this->itemJsonLd($seoTitle, $seoDescription, $itemUrl, $homeUrl, $breadcrumbCurrent, $t),
+            'jsonLd'         => $this->itemJsonLd($seoTitle, $seoDescription, $itemUrl, $homeUrl, $breadcrumbCurrent, $t, $this->itemRarityBreadcrumb($item, $baseUrl, $locale)),
             'cssHref'        => self::CSS_HREF_LARAVEL,
             'playRobBrainrotHref' => $urlPrefix . '/' . self::gamePublicPath(self::PAGE_GAME_ROB),
         ];
@@ -4679,7 +4679,7 @@ class SabRenderService
             'recentObservations' => $recentObservations,
             'dataStatus'         => $dataStatus,
             'websiteJsonLd'      => $this->websiteJsonLd($baseUrl, $seoDescription),
-            'jsonLd'             => $this->itemJsonLd($seoTitle, $seoDescription, $itemUrl, $homeUrl, $breadcrumbCurrent, $t),
+            'jsonLd'             => $this->itemJsonLd($seoTitle, $seoDescription, $itemUrl, $homeUrl, $breadcrumbCurrent, $t, $this->itemRarityBreadcrumb($item, $baseUrl, $locale)),
             'cssHref'            => self::CSS_HREF_LARAVEL,
         ];
     }
@@ -7550,7 +7550,7 @@ class SabRenderService
             'inlinePriceHistory' => $mutationPriceData,
             'calculatorBrainrot' => $calculatorBrainrot,
             'websiteJsonLd'  => $this->websiteJsonLd($baseUrl, $seoDescription),
-            'jsonLd'         => $this->itemJsonLd($seoTitle, $seoDescription, $itemUrl, $homeUrl, $breadcrumbCurrent, $t),
+            'jsonLd'         => $this->itemJsonLd($seoTitle, $seoDescription, $itemUrl, $homeUrl, $breadcrumbCurrent, $t, $this->itemRarityBreadcrumb($item, $baseUrl, $locale)),
             'cssHref'        => self::CSS_HREF_STATIC_PRODUCT,
             'playRobBrainrotHref' => rtrim($urlPrefix, '/') . '/' . self::gamePublicPath(self::PAGE_GAME_ROB),
         ])->render();
@@ -8908,10 +8908,53 @@ class SabRenderService
         }
 
         if (! $hasValue) {
-            return "Check {$displayName} in Steal a Brainrot: " . implode(', ', $details) . '. Valuation pending market observation.';
+            return $this->constrainMetaDescription($displayName, $details, '. Valuation pending market observation.');
         }
 
-        return "Check {$displayName} in Steal a Brainrot: " . implode(', ', $details) . ', and whether it is worth trading or collecting.';
+        return $this->constrainMetaDescription($displayName, $details, ', and whether it is worth trading or collecting.');
+    }
+
+    /**
+     * Keep generated item meta descriptions within 155 characters by dropping optional tail terms first,
+     * then trimming cleanly on a word boundary when the base stats alone exceed the budget.
+     *
+     * @param  list<string>  $details
+     */
+    private function constrainMetaDescription(string $displayName, array $details, string $suffix): string
+    {
+        $prefix = "Check {$displayName} in Steal a Brainrot: ";
+        $build = static fn (array $parts): string => $prefix . implode(', ', $parts) . $suffix;
+
+        $candidate = $build($details);
+        if (mb_strlen($candidate) <= 155) {
+            return $candidate;
+        }
+
+        $droppable = ['traits', 'mutations', 'image', 'obtain method'];
+        $trimmedDetails = $details;
+        foreach ($droppable as $term) {
+            $next = array_values(array_filter(
+                $trimmedDetails,
+                static fn (string $item): bool => $item !== $term
+            ));
+            if (count($next) === count($trimmedDetails) || $next === []) {
+                continue;
+            }
+            $trimmedDetails = $next;
+            $candidate = $build($trimmedDetails);
+            if (mb_strlen($candidate) <= 155) {
+                return $candidate;
+            }
+        }
+
+        $maxBody = 154;
+        $cut = mb_substr($candidate, 0, $maxBody);
+        $lastSpace = mb_strrpos($cut, ' ');
+        if ($lastSpace !== false && $lastSpace >= 80) {
+            $cut = mb_substr($cut, 0, $lastSpace);
+        }
+
+        return rtrim($cut, " ,;:-.") . '.';
     }
 
     private function calculatorItemSeoTitle(string $displayName, ?array $brainrotData): string
@@ -9601,19 +9644,75 @@ class SabRenderService
         ));
     }
 
-    private function itemJsonLd(string $title, string $desc, string $pageUrl, string $homePageUrl, string $breadcrumbCurrentName, array $t): string
+    /**
+     * @return array{name: string, url: string}|null
+     */
+    private function itemRarityBreadcrumb(SeoItem $item, string $baseUrl, string $locale): ?array
     {
+        $rarityKey = self::canonicalRarityKey($item->rarity ?? null);
+        $slug = SabWikiPageDefinitions::RARITY_PAGE_SLUGS[$rarityKey] ?? null;
+        if ($slug === null || $slug === '') {
+            return null;
+        }
+
+        $label = self::canonicalRarityLabel($rarityKey);
+        if ($label === '') {
+            return null;
+        }
+
+        return [
+            'name' => "All {$label} Brainrots",
+            'url' => $this->localePublicUrl($baseUrl, $locale, $slug),
+        ];
+    }
+
+    /**
+     * @param  array{name: string, url: string}|null  $rarityCrumb
+     */
+    private function itemJsonLd(
+        string $title,
+        string $desc,
+        string $pageUrl,
+        string $homePageUrl,
+        string $breadcrumbCurrentName,
+        array $t,
+        ?array $rarityCrumb = null,
+    ): string {
+        $breadcrumbItems = [
+            ['@type' => 'ListItem', 'position' => 1, 'name' => $t['breadcrumb_home'], 'item' => $homePageUrl],
+        ];
+        $position = 2;
+        if ($rarityCrumb !== null && $rarityCrumb['name'] !== '' && $rarityCrumb['url'] !== '') {
+            $breadcrumbItems[] = [
+                '@type' => 'ListItem',
+                'position' => $position++,
+                'name' => $rarityCrumb['name'],
+                'item' => $rarityCrumb['url'],
+            ];
+        }
+        $breadcrumbItems[] = [
+            '@type' => 'ListItem',
+            'position' => $position,
+            'name' => $breadcrumbCurrentName,
+            'item' => $pageUrl,
+        ];
+
+        $breadcrumbId = $pageUrl . '#breadcrumb';
         $schema = [
-            '@context'    => 'https://schema.org',
-            '@type'       => 'WebPage',
-            'name'        => $title,
-            'description' => $desc,
-            'url'         => $pageUrl,
-            'breadcrumb'  => [
-                '@type'           => 'BreadcrumbList',
-                'itemListElement' => [
-                    ['@type' => 'ListItem', 'position' => 1, 'name' => $t['breadcrumb_home'], 'item' => $homePageUrl],
-                    ['@type' => 'ListItem', 'position' => 2, 'name' => $breadcrumbCurrentName, 'item' => $pageUrl],
+            '@context' => 'https://schema.org',
+            '@graph' => [
+                [
+                    '@type' => 'WebPage',
+                    '@id' => $pageUrl . '#webpage',
+                    'name' => $title,
+                    'description' => $desc,
+                    'url' => $pageUrl,
+                    'breadcrumb' => ['@id' => $breadcrumbId],
+                ],
+                [
+                    '@type' => 'BreadcrumbList',
+                    '@id' => $breadcrumbId,
+                    'itemListElement' => $breadcrumbItems,
                 ],
             ],
         ];
@@ -9702,15 +9801,67 @@ class SabRenderService
         return '<script type="application/ld+json">' . json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . '</script>';
     }
 
-    private function newsIndexWebPageJsonLd(string $title, string $description, string $url, string $locale): string
-    {
+    /**
+     * @param  Collection<int, SeoNewsArticle>  $articles
+     */
+    private function newsIndexWebPageJsonLd(
+        string $title,
+        string $description,
+        string $url,
+        string $locale,
+        Collection $articles,
+        string $baseUrl,
+        array $t,
+    ): string {
+        $breadcrumbId = $url . '#breadcrumb';
+        $homeUrl = $this->localePublicUrl($baseUrl, $locale, 'index.html');
+        $itemListElements = [];
+        $pos = 1;
+        foreach ($articles->take(30) as $article) {
+            $slug = trim((string) ($article->slug ?? ''));
+            $name = trim((string) ($article->title ?? ''));
+            if ($slug === '' || $name === '') {
+                continue;
+            }
+            $itemListElements[] = [
+                '@type' => 'ListItem',
+                'position' => $pos++,
+                'name' => $name,
+                'url' => $this->localePublicUrl($baseUrl, $locale, "news/{$slug}.html"),
+            ];
+        }
+
+        $graph = [
+            [
+                '@type' => 'CollectionPage',
+                '@id' => $url . '#collectionpage',
+                'name' => $title,
+                'url' => $url,
+                'description' => $description,
+                'inLanguage' => $locale,
+                'breadcrumb' => ['@id' => $breadcrumbId],
+            ],
+            [
+                '@type' => 'BreadcrumbList',
+                '@id' => $breadcrumbId,
+                'itemListElement' => [
+                    ['@type' => 'ListItem', 'position' => 1, 'name' => (string) ($t['breadcrumb_home'] ?? 'Home'), 'item' => $homeUrl],
+                    ['@type' => 'ListItem', 'position' => 2, 'name' => (string) ($t['nav_news'] ?? 'News'), 'item' => $url],
+                ],
+            ],
+        ];
+        if ($itemListElements !== []) {
+            $graph[] = [
+                '@type' => 'ItemList',
+                '@id' => $url . '#itemlist',
+                'numberOfItems' => count($itemListElements),
+                'itemListElement' => $itemListElements,
+            ];
+        }
+
         $schema = [
             '@context' => 'https://schema.org',
-            '@type' => 'WebPage',
-            'name' => $title,
-            'url' => $url,
-            'description' => $description,
-            'inLanguage' => $locale,
+            '@graph' => $graph,
         ];
 
         return '<script type="application/ld+json">' . json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . '</script>';
@@ -9738,7 +9889,7 @@ class SabRenderService
             'seoTitle' => $seoTitle,
             'seoDescription' => $seoDescription,
             'websiteJsonLd' => $this->websiteJsonLd($baseUrl, $seoDescription),
-            'jsonLd' => $this->newsIndexWebPageJsonLd($seoTitle, $seoDescription, $listUrl, $locale),
+            'jsonLd' => $this->newsIndexWebPageJsonLd($seoTitle, $seoDescription, $listUrl, $locale, $articles, $baseUrl, $t),
             'cssHref' => $cssHref,
             'htmlNewsLinks' => ! str_starts_with($urlPrefix, '/seo/sab/preview'),
         ];

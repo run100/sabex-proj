@@ -194,6 +194,13 @@ class SabMarketValuationServiceTest extends TestCase
 
         // Existing item with only 2 rot.rocks mutations (Gold=1234, Rainbow=5555) -> must keep them untouched and add 14 missing
         $oldItem = $this->createPricedAnchor('burguro-and-fryuro', 'Burguro and Fryuro', 'Secret', 200, 15_000_000, $rotSource);
+        $oldItem->description = 'Burguro and Fryuro is a Secret Brainrot. Community ROBUX trade valuation is currently pending market observation.';
+        $oldItem->attributes_json = array_merge((array) $oldItem->attributes_json, [
+            'fandom' => [
+                'note' => 'Pending market observation.',
+            ],
+        ]);
+        $oldItem->save();
         $goldVar = SeoItemVariant::query()->create([
             'seo_item_id' => $oldItem->id,
             'variant_key' => 'mutation-gold',
@@ -297,6 +304,8 @@ class SabMarketValuationServiceTest extends TestCase
         $this->assertNotNull($hackerVar);
         $this->assertSame('sabex-market-model', data_get($hackerVar->attributes_json, 'catalog_source'));
         $this->assertEqualsWithDelta(1400.0, (float) $hackerVar->currentValues->first()->value_normalized, 0.01);
+        $this->assertStringNotContainsString('pending market observation', (string) $oldItem->description);
+        $this->assertStringNotContainsString('pending market observation', strtolower((string) data_get($oldItem->attributes_json, 'fandom.note')));
 
         // Verify Kitsune got base + 16 standard mutations = 17 variants, high DLC valuation, price history JSON, and observations
         $kitsune->refresh()->load('variants.currentValues.source');

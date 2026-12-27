@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\SeoGame;
 use App\Models\SeoItem;
 use App\Models\SeoItemVariant;
+use App\Models\SeoNewsArticle;
 use App\Models\SeoSite;
 use App\Models\SeoValueSource;
 use App\Models\TradeListing;
@@ -599,6 +600,121 @@ class SabSeoAndCatalogCleanTest extends TestCase
         }
         $this->assertStringNotContainsString('Disallow: /post', $dynamicRobots);
         $this->assertStringNotContainsString('Disallow: /auth/', $dynamicRobots);
+    }
+
+    public function test_p0_trailing_slash_redirects_json_ld_and_meta_lengths(): void
+    {
+        $game = $this->seedSabSiteAndGame();
+        $site = $game->site;
+
+        $secretItem = $this->seedItem($game, [
+            'slug' => 'noobini-pizzanini',
+            'name' => 'Noobini Pizzanini',
+            'rarity' => 'Secret',
+            'total_exists' => 123,
+            'image_url' => '/uploads/images/sab/noobini.webp',
+            'attributes_json' => [
+                'fandom' => [
+                    'cost_raw' => '$1,000,000',
+                    'income_raw' => '$100,000/s',
+                    'obtain_raw' => 'Christmas Fuse Event',
+                ],
+            ],
+        ]);
+        $secretItem->variants()->create([
+            'variant_key' => 'base',
+            'variant_name' => 'Base',
+            'variant_type' => 'base',
+        ]);
+        $secretItem->variants()->create([
+            'variant_key' => 'mutation-gold',
+            'variant_name' => 'Gold',
+            'variant_type' => 'mutation',
+            'mutation' => 'Gold',
+        ]);
+        $secretItem->variants()->create([
+            'variant_key' => 'trait-fire',
+            'variant_name' => 'Fire',
+            'variant_type' => 'trait',
+        ]);
+
+        $customRarityItem = $this->seedItem($game, [
+            'slug' => 'holiday-mystery',
+            'name' => 'Holiday Mystery',
+            'rarity' => 'Festive',
+        ]);
+
+        // Trailing slash redirects through the real HTTP kernel (MakesHttpRequests::get strips trailing slashes)
+        $kernel = $this->app->make(\Illuminate\Contracts\Http\Kernel::class);
+        $r1 = $kernel->handle(\Illuminate\Http\Request::create('http://sabexistcount.com/products/noobini-pizzanini/', 'GET'));
+        $this->assertSame(301, $r1->getStatusCode());
+        $this->assertSame('http://sabexistcount.com/products/noobini-pizzanini', $r1->headers->get('Location'));
+
+        $r2 = $kernel->handle(\Illuminate\Http\Request::create('http://sabexistcount.com/wiki/', 'GET'));
+        $this->assertSame(301, $r2->getStatusCode());
+        $this->assertSame('http://sabexistcount.com/wiki', $r2->headers->get('Location'));
+
+        $r3 = $kernel->handle(\Illuminate\Http\Request::create('http://sabexistcount.com/sab-value-list/?q=1&sort=val', 'GET'));
+        $this->assertSame(301, $r3->getStatusCode());
+        $this->assertSame('http://sabexistcount.com/sab-value-list?q=1&sort=val', $r3->headers->get('Location'));
+
+        $rRoot = $kernel->handle(\Illuminate\Http\Request::create('http://sabexistcount.com/', 'GET'));
+        $this->assertSame(200, $rRoot->getStatusCode());
+
+        $rPost = $kernel->handle(\Illuminate\Http\Request::create('http://sabexistcount.com/api/v1/logout/', 'POST'));
+        $this->assertNotSame(301, $rPost->getStatusCode());
+
+        $rWww = $kernel->handle(\Illuminate\Http\Request::create('https://www.sabexistcount.com/wiki/', 'GET'));
+        $this->assertSame(301, $rWww->getStatusCode());
+        $this->assertSame('https://sabexistcount.com/wiki/', $rWww->headers->get('Location'));
+
+        // Product JSON-LD @graph with 3-level BreadcrumbList (Home -> All Secret Brainrots -> Item)
+        $ctx3 = app(SabRenderService::class)->itemViewContext('noobini-pizzanini');
+        $this->assertLessThanOrEqual(155, mb_strlen($ctx3['seoDescription']));
+        preg_match('/<script[^>]*>(.*)<\/script>/s', $ctx3['jsonLd'], $m3);
+        $ld3 = json_decode($m3[1] ?? '', true);
+        $graph3 = $ld3['@graph'] ?? [];
+        $types3 = array_column($graph3, '@type');
+        $this->assertContains('WebPage', $types3);
+        $this->assertContains('BreadcrumbList', $types3);
+        $bc3 = collect($graph3)->firstWhere('@type', 'BreadcrumbList');
+        $this->assertCount(3, $bc3['itemListElement']);
+        $this->assertSame('All Secret Brainrots', $bc3['itemListElement'][1]['name']);
+        $this->assertStringEndsWith('/wiki/all-secret-brainrots', $bc3['itemListElement'][1]['item']);
+
+        // Product without dedicated rarity wiki page falls back to 2-level BreadcrumbList
+        $ctx2 = app(SabRenderService::class)->itemViewContext('holiday-mystery');
+        preg_match('/<script[^>]*>(.*)<\/script>/s', $ctx2['jsonLd'], $m2);
+        $ld2 = json_decode($m2[1] ?? '', true);
+        $bc2 = collect($ld2['@graph'] ?? [])->firstWhere('@type', 'BreadcrumbList');
+        $this->assertCount(2, $bc2['itemListElement']);
+
+        // /sab-value-list title length <= 60 (even for longest month)
+        $vlCtx = app(SabRenderService::class)->valueListViewContext('en');
+        $this->assertLessThanOrEqual(60, mb_strlen($vlCtx['seoTitle']));
+
+        // /news JSON-LD @graph with CollectionPage, BreadcrumbList, and ItemList
+        SeoNewsArticle::query()->create([
+            'seo_site_id' => $site->id,
+            'locale' => 'en',
+            'type' => SeoNewsArticle::TYPE_NEWS,
+            'slug' => 'update-80-notes',
+            'title' => 'Update 80 Notes',
+            'excerpt' => 'Latest update summary.',
+            'body_html' => '<p>Details.</p>',
+            'status' => 'published',
+            'published_at' => now(),
+        ]);
+        $newsCtx = app(SabRenderService::class)->newsListViewContext('en');
+        preg_match('/<script[^>]*>(.*)<\/script>/s', $newsCtx['jsonLd'], $mn);
+        $ldNews = json_decode($mn[1] ?? '', true);
+        $newsTypes = array_column($ldNews['@graph'] ?? [], '@type');
+        $this->assertContains('CollectionPage', $newsTypes);
+        $this->assertContains('BreadcrumbList', $newsTypes);
+        $this->assertContains('ItemList', $newsTypes);
+        $itemList = collect($ldNews['@graph'] ?? [])->firstWhere('@type', 'ItemList');
+        $this->assertSame(1, $itemList['numberOfItems']);
+        $this->assertSame('Update 80 Notes', $itemList['itemListElement'][0]['name']);
     }
 
     private function seedSabSiteAndGame(): SeoGame
