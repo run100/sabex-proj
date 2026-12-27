@@ -1339,7 +1339,27 @@ class SabMarketValuationService
                     'history' => $historyMap,
                     'updated_at' => Carbon::now()->toIso8601String(),
                 ];
+
+                $fandomNote = (string) ($attrs['fandom']['note'] ?? '');
+                if ($fandomNote !== '' && stripos($fandomNote, 'pending market observation') !== false) {
+                    $attrs['fandom']['note'] = 'Income and cost verified from Fandom infobox.';
+                }
+
                 $item->attributes_json = $attrs;
+
+                $description = (string) ($item->description ?? '');
+                if ($description !== '' && stripos($description, 'pending market observation') !== false) {
+                    $cleaned = preg_replace(
+                        '/\s*[^.!?\n]*\bpending\s+market\s+observation\.?/i',
+                        '',
+                        $description
+                    );
+                    if (is_string($cleaned)) {
+                        $cleaned = trim((string) preg_replace('/\s{2,}/', ' ', $cleaned));
+                        $item->description = $cleaned;
+                    }
+                }
+
                 $item->save();
             }
         }

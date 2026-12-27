@@ -25,13 +25,27 @@ class SabMarketValuationServiceTest extends TestCase
     use CreatesSabWikiTables;
     use RefreshDatabase;
 
-    /** @var list<string> */
-    private array $touchedHistorySlugs = [];
+    private string $historyDir;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->createSeoTables();
+
+        $this->historyDir = storage_path('framework/testing/sab-price-history-market-test');
+        File::deleteDirectory($this->historyDir);
+        File::ensureDirectoryExists($this->historyDir);
+
+        $dir = $this->historyDir;
+        $this->app->instance(SabPriceHistoryWriter::class, new class($dir) extends SabPriceHistoryWriter
+        {
+            public function __construct(private readonly string $customDir) {}
+
+            public function directory(): string
+            {
+                return $this->customDir;
+            }
+        });
 
         SeoSite::query()->create([
             'slug' => SabRenderService::SITE_SLUG,
@@ -49,10 +63,7 @@ class SabMarketValuationServiceTest extends TestCase
 
     protected function tearDown(): void
     {
-        $dir = app(SabPriceHistoryWriter::class)->directory();
-        foreach (array_unique($this->touchedHistorySlugs) as $slug) {
-            File::delete($dir.'/'.$slug.'.json');
-        }
+        File::deleteDirectory($this->historyDir);
         parent::tearDown();
     }
 
@@ -216,15 +227,23 @@ class SabMarketValuationServiceTest extends TestCase
             'currency' => 'ROBUX',
         ]);
 
-        // Unpriced Tier-1 DLC item: Kitsune
+        // Unpriced Tier-1 DLC item: Kitsune (with legacy pending market observation copy that should be cleared on pricing)
         $kitsune = $this->makeUnpricedItem('kitsune', 'Kitsune', 'Secret', 240_000_000, null, [
-            'fandom' => ['obtain_raw' => 'Limited DLC Merch Code', 'status_raw' => 'Unobtainable'],
+            'fandom' => [
+                'obtain_raw' => 'Limited DLC Merch Code',
+                'status_raw' => 'Unobtainable',
+                'note' => 'Income and cost verified from Fandom infobox. Community trade value is pending market observation.',
+            ],
         ]);
+        $kitsune->description = 'Kitsune is a Secret Brainrot earning $240M/s. Community trade value is pending market observation.';
+        $kitsune->save();
 
         // Unpriced Tier-1 high-turnover lowering item: Krampus
         $krampus = $this->makeUnpricedItem('krampus', 'Krampus', 'Secret', 450_000_000, null, [
             'fandom' => ['obtain_raw' => 'Christmas Fuse'],
         ]);
+        $krampus->description = 'Krampus generates $450M/s. Community ROBUX trade valuation is currently pending market observation.';
+        $krampus->save();
 
         // Unpriced Tier-4 official Robux item (no shop signal override when we pass custom subset or test Tier-4 item)
         $robuxPet = $this->makeUnpricedItem('ginger-reindeer-test', 'Ginger Reindeer Test', 'Secret', 120_000_000, 3000, [
@@ -285,14 +304,17 @@ class SabMarketValuationServiceTest extends TestCase
         $kitsuneBaseVal = (float) data_get($kitsune->attributes_json, 'market_model.robux_value');
         $this->assertGreaterThan(25000, $kitsuneBaseVal);
         $this->assertSame('shop_calibrated', data_get($kitsune->attributes_json, 'market_model.mode'));
+        $this->assertStringNotContainsString('pending market observation', (string) data_get($kitsune->attributes_json, 'fandom.note'));
+        $this->assertStringNotContainsString('pending market observation', (string) $kitsune->description);
 
         $kitsuneHistory = app(SabPriceHistoryWriter::class)->read('kitsune');
         $this->assertCount(17, $kitsuneHistory['variants']);
 
-        // Verify Krampus decoupled HIGH demand + LOWERING trend
+        // Verify Krampus decoupled HIGH demand + LOWERING trend and cleared pending copy
         $krampus->refresh();
         $this->assertSame('HIGH', data_get($krampus->attributes_json, 'market_model.demand'));
         $this->assertSame('LOWERING', data_get($krampus->attributes_json, 'market_model.trend'));
+        $this->assertStringNotContainsString('pending market observation', (string) $krampus->description);
 
         // Verify Star Lucky Block = 150 R$ & Official Robux discounted item priced
         $starLb->refresh();
@@ -468,8 +490,6 @@ class SabMarketValuationServiceTest extends TestCase
         string $demand = 'NORMAL',
         string $trend = 'STABLE',
     ): SeoItem {
-        $this->touchedHistorySlugs[] = $slug;
-
         $item = SeoItem::query()->create([
             'seo_game_id' => 1,
             'slug' => $slug,
@@ -518,8 +538,6 @@ class SabMarketValuationServiceTest extends TestCase
         ?int $totalExists = null,
         array $attributesJson = [],
     ): SeoItem {
-        $this->touchedHistorySlugs[] = $slug;
-
         if ($baseIncome > 0 && ! isset($attributesJson['rot_rocks']['base_income'])) {
             $attributesJson['rot_rocks']['base_income'] = $baseIncome;
         }
