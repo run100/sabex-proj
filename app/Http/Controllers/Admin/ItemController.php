@@ -10,6 +10,7 @@ use App\Models\SeoItemObservation;
 use App\Models\SeoItemTranslation;
 use App\Models\SeoItemVariant;
 use App\Models\SeoValueSource;
+use App\Services\Seo\SabMarketValuationService;
 use App\Services\Seo\SabRenderService;
 use App\Support\SabHost;
 use Illuminate\Http\JsonResponse;
@@ -17,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ItemController extends Controller
 {
@@ -163,11 +165,59 @@ class ItemController extends Controller
             }
         }
 
+        $rules['manual_valuation'] = ['sometimes', 'array'];
+        $rules['manual_valuation.clear'] = ['sometimes', 'boolean'];
+        $rules['manual_valuation.robux_value'] = ['sometimes', 'nullable', 'numeric', 'min:1', 'max:100000000'];
+        $rules['manual_valuation.demand'] = ['sometimes', 'nullable', 'string', Rule::in([
+            'TERRIBLE', 'LOW', 'NORMAL', 'HIGH', 'AMAZING',
+            'terrible', 'low', 'normal', 'high', 'amazing',
+        ])];
+        $rules['manual_valuation.trend'] = ['sometimes', 'nullable', 'string', Rule::in([
+            'RISING', 'STABLE', 'LOWERING',
+            'rising', 'stable', 'lowering',
+        ])];
+        $rules['manual_valuation.note'] = ['sometimes', 'nullable', 'string', 'max:500'];
+        $rules['manual_valuation.mutations'] = ['sometimes', 'array'];
+        $rules['manual_valuation.mutations.*'] = ['nullable', 'numeric', 'min:1', 'max:100000000'];
+
+        $rules['shop_signals'] = ['sometimes', 'array', 'min:1'];
+        $rules['shop_signals.*.shop'] = ['required_with:shop_signals', 'string', 'max:64'];
+        $rules['shop_signals.*.price_usd'] = ['sometimes', 'nullable', 'numeric', 'min:0.01', 'max:100000'];
+        $rules['shop_signals.*.usd'] = ['sometimes', 'nullable', 'numeric', 'min:0.01', 'max:100000'];
+        $rules['shop_signals.*.compare_at_usd'] = ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100000'];
+        $rules['shop_signals.*.in_stock'] = ['sometimes', 'boolean'];
+        $rules['shop_signals.*.out_days'] = ['sometimes', 'integer', 'min:0', 'max:365'];
+        $rules['shop_signals.*.low_stock'] = ['sometimes', 'boolean'];
+        $rules['shop_signals.*.stock_count'] = ['sometimes', 'nullable', 'integer', 'min:0', 'max:1000000'];
+        $rules['shop_signals.*.sold_count_24h'] = ['sometimes', 'nullable', 'integer', 'min:0', 'max:1000000'];
+        $rules['shop_signals.*.sold_7d'] = ['sometimes', 'nullable', 'integer', 'min:0', 'max:1000000'];
+        $rules['shop_signals.*.stale_days'] = ['sometimes', 'integer', 'min:0', 'max:365'];
+        $rules['shop_signals.*.discount_eff'] = ['sometimes', 'numeric', 'min:0', 'max:1'];
+        $rules['shop_signals.*.mutation'] = ['sometimes', 'nullable', 'string', 'max:64'];
+        $rules['shop_signals.*.income'] = ['sometimes', 'nullable', 'string', 'max:64'];
+        $rules['shop_signals.*.game'] = ['sometimes', 'nullable', 'string', 'max:128'];
+        $rules['shop_signals.*.note'] = ['sometimes', 'nullable', 'string', 'max:500'];
+
         $data = $request->validate($rules);
         if ($data === []) {
             return response()->json([
                 'message' => 'At least one field is required.',
             ], 422);
+        }
+
+        $manualValuation = $data['manual_valuation'] ?? null;
+        $shopSignals = $data['shop_signals'] ?? null;
+        unset($data['manual_valuation'], $data['shop_signals']);
+
+        if (is_array($shopSignals)) {
+            foreach ($shopSignals as $signalRow) {
+                $usd = $signalRow['price_usd'] ?? $signalRow['usd'] ?? null;
+                if (! is_numeric($usd) || (float) $usd <= 0.0) {
+                    return response()->json([
+                        'message' => 'Each shop signal requires a positive price_usd or usd value.',
+                    ], 422);
+                }
+            }
         }
 
         foreach (['rarity', 'rarest_mutation_name', 'rarest_trait_name', 'avg_coins_raw', 'image_url', 'local_image_url', 'wiki_page_url', 'wiki_page_title', 'wiki_page_status'] as $field) {
@@ -176,10 +226,34 @@ class ItemController extends Controller
             }
         }
 
-        $item->fill($data);
-        $item->save();
+        if ($data !== []) {
+            $item->fill($data);
+            $item->save();
+        }
 
-        $listOnly = array_diff(array_keys($data), ['is_listed', 'is_publish_html', 'is_hot', 'sort_order', 'name', 'rarity']) === [];
+        if (is_array($manualValuation)) {
+            $item = app(SabMarketValuationService::class)->applyManualValuation($item, $manualValuation);
+        }
+
+        if (is_array($shopSignals)) {
+            $importResult = app(SabMarketValuationService::class)->importSignals([
+                [
+                    'item_slug' => $item->slug,
+                    'shops' => $shopSignals,
+                ],
+            ]);
+            if ($importResult['signals_accepted'] === 0 && $importResult['signals_rejected'] > 0) {
+                return response()->json([
+                    'message' => 'Shop signals rejected by market filter: '.implode(', ', $importResult['rejected_reasons']),
+                    'rejected_reasons' => $importResult['rejected_reasons'],
+                ], 422);
+            }
+            $item = $item->fresh();
+        }
+
+        $listOnly = $manualValuation === null
+            && $shopSignals === null
+            && array_diff(array_keys($data), ['is_listed', 'is_publish_html', 'is_hot', 'sort_order', 'name', 'rarity']) === [];
 
         return response()->json([
             'item' => $listOnly
@@ -348,11 +422,27 @@ class ItemController extends Controller
     public function bulk(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'ids' => ['required', 'array', 'min:1'],
+            'ids' => ['sometimes', 'array', 'min:1'],
             'ids.*' => ['integer'],
             'is_listed' => ['sometimes', 'boolean'],
             'is_publish_html' => ['sometimes', 'boolean'],
+            'market_signals' => ['sometimes', 'array', 'min:1'],
+            'signals_csv' => ['sometimes', 'string'],
+            'signals_html' => ['sometimes', 'string'],
+            'signals_format' => ['sometimes', 'nullable', 'string', Rule::in(['json', 'csv', 'bloxboom_html', 'lolga_html'])],
+            'dry_run' => ['sometimes', 'boolean'],
+            'day0_lock' => ['sometimes', 'boolean'],
         ]);
+
+        $hasSignals = array_key_exists('market_signals', $data)
+            || array_key_exists('signals_csv', $data)
+            || array_key_exists('signals_html', $data);
+
+        if (! $hasSignals && empty($data['ids'])) {
+            throw ValidationException::withMessages([
+                'ids' => ['The ids field is required when market_signals is not present.'],
+            ]);
+        }
 
         $payload = [];
         if (array_key_exists('is_listed', $data)) {
@@ -361,18 +451,41 @@ class ItemController extends Controller
         if (array_key_exists('is_publish_html', $data)) {
             $payload['is_publish_html'] = (bool) $data['is_publish_html'];
         }
-        if ($payload === []) {
+        if ($payload === [] && ! $hasSignals) {
             return response()->json([
                 'message' => 'At least one field is required.',
             ], 422);
         }
 
-        $updated = SeoItem::query()
-            ->whereIn('id', $data['ids'])
-            ->update($payload);
+        $updated = 0;
+        if ($payload !== [] && ! empty($data['ids'])) {
+            $updated = SeoItem::query()
+                ->whereIn('id', $data['ids'])
+                ->update($payload);
+        }
+
+        if (! $hasSignals) {
+            return response()->json([
+                'updated' => $updated,
+            ]);
+        }
+
+        $rawSignals = $data['market_signals'] ?? $data['signals_csv'] ?? $data['signals_html'];
+        $format = $data['signals_format'] ?? (isset($data['signals_csv']) ? 'csv' : null);
+        $importResult = app(SabMarketValuationService::class)->importSignals(
+            $rawSignals,
+            $format,
+            (bool) ($data['dry_run'] ?? false),
+            (bool) ($data['day0_lock'] ?? false),
+        );
 
         return response()->json([
-            'updated' => $updated,
+            'updated' => $updated + $importResult['items_updated'],
+            'items_valuated' => $importResult['items_updated'],
+            'signals_accepted' => $importResult['signals_accepted'],
+            'signals_rejected' => $importResult['signals_rejected'],
+            'rejected_reasons' => $importResult['rejected_reasons'],
+            'items' => $importResult['items'],
         ]);
     }
 
@@ -402,6 +515,10 @@ class ItemController extends Controller
         $rot = is_array($rot) ? $rot : [];
         $basePrice = $rot['base_price'] ?? $rot['base_cost'] ?? null;
         $primary = $item->getAttribute('primary_value');
+        if (is_string($primary) && is_numeric($primary)) {
+            $numericPrimary = (float) $primary;
+            $primary = $numericPrimary == (int) $numericPrimary ? (int) $numericPrimary : $numericPrimary;
+        }
         if ($primary === null && Schema::hasColumn('seo_items', 'supreme_value') && $item->supreme_value !== null && $item->supreme_value !== '') {
             $primary = $item->supreme_value;
         }
@@ -547,8 +664,23 @@ class ItemController extends Controller
         return function ($query): void {
             $query->from('seo_item_current_values')
                 ->join('seo_item_variants', 'seo_item_variants.id', '=', 'seo_item_current_values.seo_item_variant_id')
+                ->leftJoin('seo_value_sources', 'seo_value_sources.id', '=', 'seo_item_current_values.seo_value_source_id')
                 ->whereColumn('seo_item_variants.seo_item_id', 'seo_items.id')
-                ->selectRaw('max(seo_item_current_values.value_normalized)');
+                ->whereNotNull('seo_item_current_values.value_normalized')
+                ->where(function ($variantQuery): void {
+                    $variantQuery->whereIn('seo_item_variants.variant_key', ['base', 'normal'])
+                        ->orWhere('seo_item_variants.variant_type', 'base');
+                })
+                ->where(function ($sourceQuery): void {
+                    $sourceQuery->whereNull('seo_value_sources.id')
+                        ->orWhere('seo_value_sources.enabled', true);
+                })
+                ->orderByRaw("CASE WHEN seo_item_variants.variant_key = 'base' THEN 0 ELSE 1 END ASC")
+                ->orderByRaw('COALESCE(seo_value_sources.priority, 0) DESC')
+                ->orderByDesc('seo_item_current_values.changed_at')
+                ->orderByDesc('seo_item_current_values.id')
+                ->limit(1)
+                ->select('seo_item_current_values.value_normalized');
         };
     }
 

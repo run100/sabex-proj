@@ -1,0 +1,133 @@
+{
+    "version": 1,
+    "calibrated_at": "2026-12-27T00:00:00Z",
+    "exchange_rate_basis": "1.00 USD = 100 ROBUX (affine fee/eta adjusted)",
+    "signals": {
+        "meowl": {
+            "shops": [
+                {"shop": "lolga", "usd": 239.99, "in_stock": true, "out_days": 0, "low_stock": false, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 3},
+                {"shop": "p2p", "usd": 238.00, "in_stock": true, "out_days": 0, "low_stock": false, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 4}
+            ],
+            "note": "LOLGA $239.99 / P2P $238 (折算 23,648 R$ vs 线上 23,750 R$，偏差 -0.43% 落入 ±1.5% 死区 -> 0% 不动)"
+        },
+        "skibidi-toilet": {
+            "shops": [
+                {"shop": "lolga", "usd": 199.99, "in_stock": false, "out_days": 2, "low_stock": true, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 6},
+                {"shop": "p2p", "usd": 208.00, "in_stock": true, "out_days": 0, "low_stock": true, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 5}
+            ],
+            "note": "Update 78 绝版后 LOLGA 缺货 + P2P $208 低库存 -> 缺货温和上调 +1.75%"
+        },
+        "john-pork": {
+            "shops": [
+                {"shop": "lolga", "usd": 213.99, "in_stock": true, "out_days": 0, "low_stock": false, "stale_days": 6, "discount_eff": 0.06, "sold_7d": 0},
+                {"shop": "p2p", "usd": 195.00, "in_stock": true, "out_days": 0, "low_stock": false, "stale_days": 5, "discount_eff": 0.06, "sold_7d": 0}
+            ],
+            "note": "LOLGA $213.99 在售连续滞销 / P2P 降至 $195 -> 滞销温和下调 -2.04%"
+        },
+        "los-dragons": {
+            "shops": [
+                {"shop": "lolga", "usd": 129.99, "in_stock": true, "out_days": 0, "low_stock": false, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 3}
+            ],
+            "note": "LOLGA $129.99 正常在售 (折算 12,715 R$，混合偏差 <1.5% 死区 -> 0% 不动)"
+        },
+        "garama-and-madundung": {
+            "shops": [
+                {"shop": "lolga", "usd": 0.95, "in_stock": true, "out_days": 0, "low_stock": false, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 15},
+                {"shop": "p2p", "usd": 0.67, "in_stock": true, "out_days": 0, "low_stock": false, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 20}
+            ],
+            "note": "LOLGA $0.95 / StarPets 充足现货 (在售走量仅拉高 Demand，不虚抬单价 -> 保持 67 R$ 0% 不动)"
+        },
+        "burguro-and-fryuro": {
+            "shops": [
+                {"shop": "lolga", "usd": 2.29, "in_stock": true, "out_days": 0, "low_stock": false, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 5}
+            ],
+            "note": "LOLGA $2.29 充足在售 (折算 200 R$ vs 线上 200 R$ -> 0% 不动)"
+        },
+        "kitsune": {
+            "shops": [
+                {"shop": "p2p", "usd": 325.00, "in_stock": true, "out_days": 1, "low_stock": true, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 4}
+            ],
+            "note": "限量实体 DLC 码，头部 RMT 实盘 $325~$650+（已拦截 GAG 同名 $3.99 脏数据）"
+        },
+        "dragon-frostini": {
+            "shops": [
+                {"shop": "lolga", "usd": 249.99, "in_stock": true, "out_days": 0, "low_stock": true, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 5},
+                {"shop": "bloxboom", "usd": 199.99, "in_stock": false, "out_days": 3, "low_stock": true, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 0},
+                {"shop": "p2p", "usd": 165.00, "in_stock": true, "out_days": 0, "low_stock": true, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 6}
+            ],
+            "note": "Star Lucky Block 0.1% 全服 500 编号上限，LOLGA $249.99 低库存 / BloxBoom 售罄 / P2P $150+"
+        },
+        "jolly-narwhal": {
+            "shops": [
+                {"shop": "lolga", "usd": 99.99, "in_stock": false, "out_days": 3, "low_stock": true, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 7},
+                {"shop": "p2p", "usd": 75.00, "in_stock": true, "out_days": 0, "low_stock": true, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 5}
+            ],
+            "note": "Ice Fishing ~1%，LOLGA $99.99 高频 Sold Out / Notify Me（已拦截 PS99 同名 $1.50）"
+        },
+        "festivora": {
+            "shops": [
+                {"shop": "lolga", "usd": 99.99, "in_stock": false, "out_days": 2, "low_stock": true, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 5},
+                {"shop": "p2p", "usd": 68.00, "in_stock": true, "out_days": 0, "low_stock": false, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 4}
+            ],
+            "note": "Santa Conveyor 稀有掉落，LOLGA $99.99 频繁断货 / P2P A-Tier"
+        },
+        "narwhal-bros": {
+            "shops": [
+                {"shop": "p2p", "usd": 22.50, "in_stock": true, "out_days": 0, "low_stock": false, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 9}
+            ],
+            "note": "400M/s Christmas Fuse 双人鱼，P2P 原版实盘 $20.00~$25.00"
+        },
+        "jolly-moby": {
+            "shops": [
+                {"shop": "p2p", "usd": 15.50, "in_stock": true, "out_days": 0, "low_stock": false, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 7},
+                {"shop": "lolga", "usd": 18.99, "in_stock": true, "out_days": 0, "low_stock": false, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 5}
+            ],
+            "note": "195M/s Christmas Fuse，Eldorado $13.96 / Cheaper.gg $18.99"
+        },
+        "dragon-skeletonini": {
+            "shops": [
+                {"shop": "lolga", "usd": 13.49, "in_stock": true, "out_days": 0, "low_stock": false, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 4},
+                {"shop": "p2p", "usd": 17.50, "in_stock": true, "out_days": 0, "low_stock": false, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 5}
+            ],
+            "note": "325M/s 万圣节绝版 Skull Lucky Block，LOLGA $13.49 在售 / Eldorado $19.87"
+        },
+        "santatron": {
+            "shops": [
+                {"shop": "p2p", "usd": 14.50, "in_stock": true, "out_days": 0, "low_stock": true, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 9},
+                {"shop": "lolga", "usd": 19.99, "in_stock": false, "out_days": 2, "low_stock": true, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 0}
+            ],
+            "note": "Krampus Merchant 7,999 R$ (限量 2,500 已售罄)，P2P 原版 $10~$18 / B2C 间歇缺货"
+        },
+        "krampus": {
+            "shops": [
+                {"shop": "lolga", "usd": 8.99, "in_stock": true, "out_days": 0, "low_stock": false, "stale_days": 3, "discount_eff": 0.15, "sold_7d": 16},
+                {"shop": "p2p", "usd": 10.50, "in_stock": true, "out_days": 0, "low_stock": false, "stale_days": 2, "discount_eff": 0.12, "sold_7d": 18}
+            ],
+            "note": "450M/s Christmas Fuse 虽高走量 (Demand=HIGH) 但活动合成供给充足降价中 (LOLGA $5~$10.49 -> Trend=LOWERING)"
+        },
+        "hydra-reindeer": {
+            "shops": [
+                {"shop": "p2p", "usd": 8.50, "in_stock": true, "out_days": 1, "low_stock": true, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 8}
+            ],
+            "note": "Krampus Merchant 4,999 R$ (限量 3,500 已售罄)，FunPay/Eldorado 原版 $5~$12"
+        },
+        "bravestone-and-mouse": {
+            "shops": [
+                {"shop": "p2p", "usd": 2.75, "in_stock": true, "out_days": 0, "low_stock": false, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 5}
+            ],
+            "note": "Jumanji 活动款（曾用名 Rock and Kevin），P2P 商店实盘 $2.50~$3.00"
+        },
+        "professor-and-ruby": {
+            "shops": [
+                {"shop": "p2p", "usd": 2.25, "in_stock": true, "out_days": 0, "low_stock": false, "stale_days": 0, "discount_eff": 0.0, "sold_7d": 5}
+            ],
+            "note": "Jumanji 活动款（曾用名 Jack and Karen），P2P 商店实盘 $2.00~$2.50"
+        },
+        "noelito-spinito": {
+            "shops": [
+                {"shop": "p2p", "usd": 1.75, "in_stock": true, "out_days": 0, "low_stock": false, "stale_days": 4, "discount_eff": 0.12, "sold_7d": 6}
+            ],
+            "note": "Krampus Merchant 1,299 R$ (限量 15,000 盘子大)，StarPets/FunPay $1.00~$2.50"
+        }
+    }
+}
