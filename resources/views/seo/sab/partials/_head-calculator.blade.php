@@ -33,6 +33,7 @@
 <link rel="apple-touch-icon" href="{{ \App\Services\Seo\SabSiteContext::APPLE_TOUCH_SAB_CALCULATOR }}" />
 
 <meta property="og:type" content="website" />
+<meta property="og:locale" content="{{ \App\Services\Seo\SabRenderService::ogLocaleCode($locale ?? 'en') }}" />
 <meta property="og:title" content="{{ $seoTitle }}" />
 <meta property="og:description" content="{{ $seoDescription }}" />
 <meta property="og:url" content="{{ $canonical }}" />

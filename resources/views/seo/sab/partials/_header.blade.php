@@ -15,7 +15,7 @@
   $tradingPath = '/'.trim(request()->path(), '/');
   $tradingNavActive = $tradingPath === \App\Support\TradePaths::marketplace()
     || str_starts_with($tradingPath, \App\Support\TradePaths::marketplace().'/');
-  $valuesHref = rtrim((string) $englishPrefix, '/').'/'.\App\Services\Seo\SabRenderService::PAGE_VALUE_LIST;
+  $valuesHref = rtrim((string) $urlPrefix, '/').'/'.\App\Services\Seo\SabRenderService::PAGE_VALUE_LIST;
   $calcHref = rtrim((string) $urlPrefix, '/').'/'.\App\Services\Seo\SabRenderService::PAGE_TRADING_CALCULATOR;
   $guidesHref = rtrim((string) ($englishPrefix !== '' ? $englishPrefix : $urlPrefix), '/').'/'.\App\Services\Seo\SabRenderService::PAGE_WIKI;
   $navCodesHref = rtrim((string) $urlPrefix, '/').'/'.\App\Services\Seo\SabRenderService::PAGE_CODES;

@@ -54,7 +54,7 @@
         'label' => $t['exist_counts_list_tool_calculator'] ?? 'Calculator',
       ],
       [
-        'href' => $relatedEnglish . '/' . \App\Services\Seo\SabRenderService::PAGE_VALUE_LIST,
+        'href' => $relatedPrefix . '/' . \App\Services\Seo\SabRenderService::PAGE_VALUE_LIST,
         'label' => $t['exist_counts_list_tool_value_list'] ?? 'Value List',
       ],
       [

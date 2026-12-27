@@ -12,7 +12,7 @@
 
 @php
   $existCountListHref = $urlPrefix . '/' . \App\Services\Seo\SabRenderService::PAGE_EXIST_COUNTS_LIST;
-  $valueListHref = ($productUrlPrefix ?? '') . '/' . \App\Services\Seo\SabRenderService::PAGE_VALUE_LIST;
+  $valueListHref = rtrim((string) ($urlPrefix ?? ''), '/') . '/' . \App\Services\Seo\SabRenderService::PAGE_VALUE_LIST;
   $wikiShortcutPrefix = rtrim((string) ($productUrlPrefix ?? $urlPrefix ?? ''), '/');
   $adminAbuseHref = $wikiShortcutPrefix . '/' . \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_ADMIN_ABUSE;
   $wikiHubHref = $wikiShortcutPrefix . '/' . \App\Services\Seo\SabRenderService::PAGE_WIKI;

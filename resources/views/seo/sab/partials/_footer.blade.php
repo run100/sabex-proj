@@ -22,7 +22,7 @@
         @endphp
         <a href="{{ $sabFooterHomeHref }}" class="hover:text-cyan-300">{{ $t['footer_home'] }}</a>
         <a href="{{ $urlPrefix }}/{{ \App\Services\Seo\SabRenderService::PAGE_TRADING_CALCULATOR }}" class="hover:text-cyan-300">{{ $t['nav_calculator'] ?? ($t['footer_calculator'] ?? 'Calculator') }}</a>
-        <a href="{{ $englishPrefix }}/{{ \App\Services\Seo\SabRenderService::PAGE_VALUE_LIST }}" class="hover:text-cyan-300" style="display:inline-flex;align-items:center;gap:.2rem">{{ $t['nav_value_list'] ?? 'SAB Values' }} <span aria-hidden="true">🔥</span></a>
+        <a href="{{ rtrim((string) ($urlPrefix ?? ''), '/') }}/{{ \App\Services\Seo\SabRenderService::PAGE_VALUE_LIST }}" class="hover:text-cyan-300" style="display:inline-flex;align-items:center;gap:.2rem">{{ $t['nav_value_list'] ?? 'SAB Values' }} <span aria-hidden="true">🔥</span></a>
         <a href="{{ rtrim((string) $englishPrefix, '/') }}/{{ \App\Services\Seo\SabRenderService::PAGE_WIKI }}" class="hover:text-cyan-300">Wiki</a>
         <a href="{{ $footerCodesHref }}" class="hover:text-cyan-300" style="display:inline-flex;align-items:flex-start;gap:.25rem">
           {{ $t['nav_codes'] ?? 'Codes' }}

@@ -152,7 +152,7 @@
       <section id="more-codes" class="sab-codes-section">
         <h2>{{ $c['more_codes_title'] }}</h2>
         <p class="sab-codes-lede">{{ $c['more_codes_before_wiki'] }}<a href="{{ $wikiUrl }}" target="_blank" rel="nofollow noopener noreferrer">{{ $wikiLabel }}</a>{{ $c['more_codes_after_wiki'] }}</p>
-        <p class="sab-codes-lede">{{ $c['trading_before_calculator'] }}<a href="{{ $pageHref(\App\Services\Seo\SabRenderService::PAGE_TRADING_CALCULATOR) }}">{{ $c['sidebar_calculator'] }}</a>{{ $c['trading_between_calculator_exist'] }}<a href="{{ $pageHref(\App\Services\Seo\SabRenderService::PAGE_EXIST_COUNTS_LIST) }}">{{ $c['sidebar_exist'] }}</a>{{ $c['trading_between_exist_value'] }}<a href="{{ $englishPageHref(\App\Services\Seo\SabRenderService::PAGE_VALUE_LIST) }}">{{ $c['sidebar_value'] }}</a>{{ $c['trading_after_value'] }}</p>
+        <p class="sab-codes-lede">{{ $c['trading_before_calculator'] }}<a href="{{ $pageHref(\App\Services\Seo\SabRenderService::PAGE_TRADING_CALCULATOR) }}">{{ $c['sidebar_calculator'] }}</a>{{ $c['trading_between_calculator_exist'] }}<a href="{{ $pageHref(\App\Services\Seo\SabRenderService::PAGE_EXIST_COUNTS_LIST) }}">{{ $c['sidebar_exist'] }}</a>{{ $c['trading_between_exist_value'] }}<a href="{{ $pageHref(\App\Services\Seo\SabRenderService::PAGE_VALUE_LIST) }}">{{ $c['sidebar_value'] }}</a>{{ $c['trading_after_value'] }}</p>
       </section>
 
       <section id="faq" class="sab-codes-section">
@@ -186,7 +186,7 @@
         <nav>
           <a href="{{ $pageHref(\App\Services\Seo\SabRenderService::PAGE_TRADING_CALCULATOR) }}"><span>{{ $c['sidebar_calculator'] }}</span></a>
           <a href="{{ $pageHref(\App\Services\Seo\SabRenderService::PAGE_EXIST_COUNTS_LIST) }}"><span>{{ $c['sidebar_exist'] }}</span></a>
-          <a href="{{ $englishPageHref(\App\Services\Seo\SabRenderService::PAGE_VALUE_LIST) }}"><span>{{ $c['sidebar_value'] }}</span></a>
+          <a href="{{ $pageHref(\App\Services\Seo\SabRenderService::PAGE_VALUE_LIST) }}"><span>{{ $c['sidebar_value'] }}</span></a>
           <a href="{{ $newsHref('steal-a-brainrot-july-25-2026-crystal-mutation-5-new-brainrots') }}"><span>{{ $c['sidebar_news'] }}</span></a>
         </nav>
       </section>

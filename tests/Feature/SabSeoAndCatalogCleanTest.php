@@ -732,6 +732,23 @@ class SabSeoAndCatalogCleanTest extends TestCase
         $homeNodes = $xml->xpath('//sm:url[sm:loc="https://sabexistcount.com"]');
         $this->assertCount(1, $homeNodes);
         $this->assertCount(9, $homeNodes[0]->xpath('xhtml:link'));
+
+        // Multilingual SAB Values links keep locale prefix + og:locale + rob-brainrot desc length
+        $enHome = $this->get('http://sabexistcount.com/')->assertOk();
+        $enHome->assertSee('<meta property="og:locale" content="en_US" />', false);
+
+        $esHome = $this->get('http://sabexistcount.com/es')->assertOk();
+        $esHome->assertSee('<meta property="og:locale" content="es_ES" />', false);
+        $esHome->assertSee('href="/es/sab-value-list"', false);
+        $esHome->assertDontSee('href="/sab-value-list"', false);
+
+        $ptHome = $this->get('http://sabexistcount.com/pt')->assertOk();
+        $ptHome->assertSee('<meta property="og:locale" content="pt_BR" />', false);
+        $ptHome->assertSee('href="/pt/sab-value-list"', false);
+        $ptHome->assertDontSee('href="/sab-value-list"', false);
+
+        $robDesc = SabRenderService::gamesCatalog()[SabRenderService::PAGE_GAME_ROB]['description'] ?? '';
+        $this->assertLessThanOrEqual(155, mb_strlen($robDesc));
     }
 
     private function seedSabSiteAndGame(): SeoGame

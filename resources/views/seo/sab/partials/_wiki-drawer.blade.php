@@ -52,7 +52,7 @@
   $wikiDrawerCopy = $t ?? [];
   $wikiDrawerToolItems = [
     ['href' => $wikiDrawerLocaleHref(\App\Services\Seo\SabRenderService::PAGE_TRADING_CALCULATOR), 'label' => $wikiDrawerCopy['nav_calculator'] ?? 'Calculator', 'icon' => 'calculator', 'active' => $wikiDrawerPathActive(\App\Services\Seo\SabRenderService::PAGE_TRADING_CALCULATOR)],
-    ['href' => $wikiDrawerHref(\App\Services\Seo\SabRenderService::PAGE_VALUE_LIST), 'label' => $wikiDrawerCopy['nav_value_list'] ?? 'SAB Values', 'icon' => 'values', 'active' => $wikiDrawerPathActive(\App\Services\Seo\SabRenderService::PAGE_VALUE_LIST)],
+    ['href' => $wikiDrawerLocaleHref(\App\Services\Seo\SabRenderService::PAGE_VALUE_LIST), 'label' => $wikiDrawerCopy['nav_value_list'] ?? 'SAB Values', 'icon' => 'values', 'active' => $wikiDrawerPathActive(\App\Services\Seo\SabRenderService::PAGE_VALUE_LIST)],
     ['href' => $wikiDrawerLocaleHref(\App\Services\Seo\SabRenderService::PAGE_CODES), 'label' => $wikiDrawerCopy['nav_codes'] ?? 'Codes', 'icon' => 'codes', 'active' => $wikiDrawerPathActive(\App\Services\Seo\SabRenderService::PAGE_CODES)],
     ['href' => $wikiDrawerNewsHref, 'label' => $wikiDrawerCopy['nav_news'] ?? 'News', 'icon' => 'news', 'active' => str_contains($wikiDrawerCanonicalPath, '/news')],
     ['href' => $wikiDrawerLocaleHref(\App\Services\Seo\SabRenderService::PAGE_EXIST_COUNTS_LIST), 'label' => 'Exist Count', 'icon' => 'list', 'active' => $wikiDrawerPathActive(\App\Services\Seo\SabRenderService::PAGE_EXIST_COUNTS_LIST)],

@@ -1024,6 +1024,20 @@ class SabRenderService
         return $locale === 'pt' ? 'pt-BR' : $locale;
     }
 
+    public static function ogLocaleCode(?string $locale): string
+    {
+        return match (self::normalizeLocale($locale)) {
+            'pt' => 'pt_BR',
+            'es' => 'es_ES',
+            'de' => 'de_DE',
+            'ru' => 'ru_RU',
+            'fr' => 'fr_FR',
+            'tr' => 'tr_TR',
+            'pl' => 'pl_PL',
+            default => 'en_US',
+        };
+    }
+
     public static function localizedPreviewPath(string $locale, string $pageSlug = 'index'): string
     {
         $locale = self::normalizeLocale($locale);
@@ -1093,7 +1107,7 @@ class SabRenderService
                 'embedUrl' => self::GAME_ROB_EMBED_URL,
                 'coverSrc' => self::GAME_ROB_COVER_SRC,
                 'title' => 'Rob Brainrot 2 – Play Online Free | SABExistCount',
-                'description' => 'Play Rob Brainrot 2 online free. Rob meme brainrots, spend cash in the shop, then check exist counts, codes, and rarity on SAB Exist Count. No download, instant play.',
+                'description' => 'Play Rob Brainrot 2 online free. Rob meme brainrots, upgrade in the shop, and check exist counts, codes, and rarity with instant browser play.',
                 'h1' => 'Rob Brainrot 2',
             ],
         ];

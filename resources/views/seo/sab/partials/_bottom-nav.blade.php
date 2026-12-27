@@ -7,7 +7,7 @@
   $tradeBase = $onWwwHost ? '' : $wwwOrigin;
   $path = '/'.trim(request()->path(), '/');
   $homeHref = $urlPrefix === '' ? '/' : $urlPrefix;
-  $valuesHref = rtrim((string) $englishPrefix, '/').'/'.\App\Services\Seo\SabRenderService::PAGE_VALUE_LIST;
+  $valuesHref = rtrim((string) $urlPrefix, '/').'/'.\App\Services\Seo\SabRenderService::PAGE_VALUE_LIST;
   $tradesHref = $tradeBase.\App\Support\TradePaths::marketplace();
   $guidesHref = rtrim((string) ($englishPrefix !== '' ? $englishPrefix : $urlPrefix), '/').'/wiki';
   $tradesActive = $path === \App\Support\TradePaths::marketplace()

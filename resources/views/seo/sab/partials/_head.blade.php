@@ -23,6 +23,7 @@
 <link rel="apple-touch-icon" href="/uploads/images/sab/apple-touch-icon.png" />
 
 <meta property="og:type" content="{{ $ogType ?? 'website' }}" />
+<meta property="og:locale" content="{{ \App\Services\Seo\SabRenderService::ogLocaleCode($locale ?? 'en') }}" />
 @if(!empty($articlePublishedTime))
 <meta property="article:published_time" content="{{ $articlePublishedTime }}" />
 @endif
