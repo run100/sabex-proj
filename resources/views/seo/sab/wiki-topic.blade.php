@@ -22,7 +22,11 @@
   @php
     $hasRebirthsGuide = !empty($rebirthsGuide) && !empty($rebirths);
     $hasAdminAbuseGuide = !empty($adminAbuseGuide) || (($wikiPageSlug ?? '') === \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_ADMIN_ABUSE);
-    $wikiBelowFold = $hasRebirthsGuide || $hasAdminAbuseGuide;
+    $hasMutationsGuide = !empty($mutationsGuide);
+    $hasTraitsGuide = !empty($traitsGuide);
+    $hasFusionsGuide = !empty($fusionsGuide);
+    $wikiBelowFold = $hasRebirthsGuide || $hasAdminAbuseGuide || $hasMutationsGuide || $hasTraitsGuide || $hasFusionsGuide;
+    $hideEmptyCatalog = ($hasMutationsGuide || $hasTraitsGuide || $hasFusionsGuide || !empty($rebirthsGuide)) && (int) ($wikiPageTotal ?? 0) === 0;
   @endphp
 
   @if($hasRebirthsGuide)
@@ -33,7 +37,19 @@
   @include('seo.sab.partials._wiki-admin-abuse-guide')
   @endif
 
-  @if(empty($rebirthsGuide) || $wikiPageTotal > 0)
+  @if($hasMutationsGuide)
+  @include('seo.sab.partials._wiki-mutations-guide')
+  @endif
+
+  @if($hasTraitsGuide)
+  @include('seo.sab.partials._wiki-traits-guide')
+  @endif
+
+  @if($hasFusionsGuide)
+  @include('seo.sab.partials._wiki-fusions-guide')
+  @endif
+
+  @if(!$hideEmptyCatalog)
   <section class="sab-wiki-catalog" id="topic-list" aria-labelledby="topic-list-title">
     <div class="sab-wiki-section-head">
       <div>

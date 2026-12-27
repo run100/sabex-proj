@@ -18,6 +18,9 @@
       <a href="{{ $allBrainrotsHref }}"><strong>All Brainrots</strong><span>{{ number_format($wikiTotal) }} published items by rarity</span></a>
       <a href="{{ $rebirthsHref }}"><strong>Rebirth List</strong><span>All 19 Rebirth requirements, rewards, and max Rebirth</span></a>
       <a href="{{ $urlPrefix }}/wiki/admin-abuse"><strong>Admin Abuse &amp; Taco Tuesday</strong><span>Next confirmed time, timezone conversion, countdown, and event FAQ</span></a>
+      <a href="{{ $urlPrefix }}/wiki/mutations"><strong>Mutations List</strong><span>All 17 mutations comparing income (1x–14x) and trade value multipliers</span></a>
+      <a href="{{ $urlPrefix }}/wiki/traits"><strong>Traits List</strong><span>Searchable traits table with income and trade value multipliers</span></a>
+      <a href="{{ $urlPrefix }}/wiki/all-fusions"><strong>Fusions &amp; Machines</strong><span>Fuse Machine, Christmas Fuse, Bros Machine, and Craft Machine items</span></a>
       <a href="#recent-updates"><strong>Recent updates</strong><span>{{ number_format(count($wikiNews ?? [])) }} published tracker notes</span></a>
     </div>
   </nav>

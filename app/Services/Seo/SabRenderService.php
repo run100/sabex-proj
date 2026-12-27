@@ -1854,6 +1854,9 @@ class SabRenderService
         $isHub = $pageSlug === self::PAGE_WIKI;
         $isCatalog = in_array($pageSlug, SabWikiPageDefinitions::catalogPageSlugs(), true);
         $isAdminAbuse = $pageSlug === SabWikiPageDefinitions::PAGE_WIKI_ADMIN_ABUSE;
+        $isMutations = $pageSlug === SabWikiPageDefinitions::PAGE_WIKI_MUTATIONS;
+        $isTraits = $pageSlug === SabWikiPageDefinitions::PAGE_WIKI_TRAITS;
+        $isFusions = $pageSlug === SabWikiPageDefinitions::PAGE_WIKI_FUSIONS;
         $pageRows = collect($catalog['rows']);
         if ($rarityKey !== null) {
             $pageRows = $pageRows->where('rarityKey', $rarityKey)->values();
@@ -1872,6 +1875,9 @@ class SabRenderService
             $catalog['knownRarest']['existCountLabel'] ?? null,
         );
         $isRebirthGuide = $pageSlug === SabWikiPageDefinitions::PAGE_WIKI_REBIRTHS;
+        $mutationsGuide = $isMutations ? $this->mutationsGuideData() : null;
+        $traitsGuide = $isTraits ? $this->traitsGuideData() : null;
+        $fusionsGuide = $isFusions ? $this->fusionsGuideData() : null;
         $adminAbuse = $isAdminAbuse && $game
             ? app(SabWikiAdminAbuseScheduleService::class)->pageData($game)
             : null;
@@ -1913,7 +1919,19 @@ class SabRenderService
                     'slug' => 'rebirth-'.$level['level'],
                     'url' => $canonical.'#rebirth-'.$level['level'],
                 ], $rebirths['levels'] ?? [])
-                : $pageRows->all());
+                : ($isMutations
+                    ? array_map(fn (array $row): array => [
+                        'name' => $row['name'].' Mutation ('.$row['incomeMultiplierLabel'].')',
+                        'slug' => $row['slug'],
+                        'url' => $canonical.'#mutation-'.$row['slug'],
+                    ], $mutationsGuide['rows'] ?? [])
+                    : ($isTraits
+                        ? array_map(fn (array $row): array => [
+                            'name' => $row['name'].' Trait ('.$row['incomeMultiplierLabel'].')',
+                            'slug' => $row['slug'],
+                            'url' => $canonical.'#trait-'.$row['slug'],
+                        ], array_slice($traitsGuide['rows'] ?? [], 0, 50))
+                        : $pageRows->all())));
         $adminCheckedAt = $adminAbuse && ! empty($adminAbuse['source_checked_at'])
             ? Carbon::parse((string) $adminAbuse['source_checked_at'])
             : null;
@@ -1926,15 +1944,17 @@ class SabRenderService
 
             return $topic;
         }, $catalog['topics']);
-        $topicLinks = $isHub
-            ? array_values(array_map(
-                fn (array $topic): array => [
-                    'href' => $this->wikiPageHref($urlPrefix, $topic['page']),
-                    'label' => $topic['label'],
-                ],
-                array_filter($topics, static fn (array $topic): bool => $topic['key'] === 'admin-abuse'),
-            ))
-            : [];
+        $topicLinks = array_values(array_map(
+            fn (array $topic): array => [
+                'href' => $this->wikiPageHref($urlPrefix, $topic['page']),
+                'label' => $topic['label'],
+            ],
+            array_filter(
+                $topics,
+                static fn (array $topic): bool => in_array($topic['key'], ['mutations', 'traits', 'fusions', 'rebirths', 'admin-abuse'], true)
+                    && $topic['page'] !== $pageSlug
+            ),
+        ));
 
         return [
             'locale' => self::DEFAULT_LOCALE,
@@ -1984,9 +2004,16 @@ class SabRenderService
                 ? number_format((int) ($rebirths['max_level'] ?? 0)).' Rebirth levels · Updated '.($wikiUpdatedAt?->locale('en')->isoFormat('MMM D, YYYY') ?: 'Unknown')
                 : ($isAdminAbuse
                     ? (($adminAbuse['status_label'] ?? 'Not Confirmed').' · Source checked '.($adminAbuse['source_checked_label'] ?? 'Unknown'))
-                    : number_format($pageRows->count()).' confirmed items · Updated '.($wikiUpdatedAt?->copy()->setTimezone('America/Los_Angeles')->locale('en')->isoFormat('MMM D, YYYY') ?: 'Unknown')),
+                    : ($isMutations
+                        ? number_format(count($mutationsGuide['rows'] ?? [])).' mutations · Income 1x–14x · Updated '.($mutationsGuide['syncedLabel'] ?? 'Unknown')
+                        : ($isTraits
+                            ? number_format(count($traitsGuide['rows'] ?? [])).' traits · Max '.($traitsGuide['maxIncomeLabel'] ?? '—').' · Updated '.($traitsGuide['syncedLabel'] ?? 'Unknown')
+                            : number_format($pageRows->count()).' confirmed items · Updated '.($wikiUpdatedAt?->copy()->setTimezone('America/Los_Angeles')->locale('en')->isoFormat('MMM D, YYYY') ?: 'Unknown')))),
             'rebirthsGuide' => $isRebirthGuide,
             'rebirths' => $rebirths,
+            'mutationsGuide' => $mutationsGuide,
+            'traitsGuide' => $traitsGuide,
+            'fusionsGuide' => $fusionsGuide,
             'rebirth19NewsHref' => $isRebirthGuide
                 ? rtrim($urlPrefix, '/').'/news/'.($rebirths['rebirth_19_news_slug'] ?? '')
                 : null,
@@ -2917,7 +2944,238 @@ class SabRenderService
                 'label' => 'Admin Abuse',
                 'description' => 'Admin Abuse and other limited obtain routes when those methods are stored.',
             ],
+            [
+                'key' => 'mutations',
+                'id' => 'mutations',
+                'page' => SabWikiPageDefinitions::TOPIC_PAGE_SLUGS['mutations'],
+                'label' => 'Mutations',
+                'description' => 'All 17 mutations with both in-game income multipliers and trading value multipliers.',
+            ],
+            [
+                'key' => 'traits',
+                'id' => 'traits',
+                'page' => SabWikiPageDefinitions::TOPIC_PAGE_SLUGS['traits'],
+                'label' => 'Traits',
+                'description' => 'Searchable Steal a Brainrot traits table comparing income and trade value multipliers.',
+            ],
         ];
+    }
+
+    /**
+     * @return array{syncedLabel: string, rows: list<array<string, mixed>>}
+     */
+    private function mutationsGuideData(): array
+    {
+        $meta = $this->readCalculatorMetaCatalog();
+        $syncedLabel = $this->formatMetaSyncedDate($meta['synced_at'] ?? null);
+
+        $notes = [
+            'Default' => 'Base unmutated Brainrot variant.',
+            'Gold' => 'Standard Red Carpet mutation tier.',
+            'Diamond' => 'Standard Red Carpet mutation tier.',
+            'Bloodrot' => 'Limited event mutation; higher trade premium than income alone.',
+            'Candy' => 'Event mutation tier.',
+            'Lava' => 'Event mutation tier.',
+            'Galaxy' => 'High-multiplier event mutation.',
+            'Yin Yang' => 'Special event mutation.',
+            'Radioactive' => 'High-multiplier event mutation.',
+            'Cursed' => 'Seasonal event mutation.',
+            'Divine' => 'Limited high-tier mutation.',
+            'Rainbow' => 'Rare Red Carpet mutation tier.',
+            'Cyber' => 'High-multiplier special mutation.',
+            'Phantom' => 'Limited high-multiplier mutation.',
+            'Crystal' => 'Top-tier high-multiplier mutation.',
+            'Eclipse' => 'Near-peak multiplier mutation.',
+            'Hacker' => 'Highest tracked income multiplier (14x).',
+        ];
+
+        $bySlug = [];
+        $fallback = [
+            ['name' => 'Default', 'multiplier' => 1.0, 'image' => '/uploads/images/sab/calculator/mutations/default.webp'],
+            ...SabMarketValuationService::STANDARD_MUTATIONS,
+        ];
+        foreach ($fallback as $entry) {
+            $name = (string) ($entry['name'] ?? '');
+            $slug = Str::slug($name);
+            if ($slug === '') {
+                continue;
+            }
+            $bySlug[$slug] = [
+                'name' => $name,
+                'slug' => $slug,
+                'incomeMultiplier' => (float) ($entry['multiplier'] ?? ($entry['game_multiplier'] ?? 1.0)),
+                'image' => (string) ($entry['image'] ?? ''),
+            ];
+        }
+
+        foreach (($meta['mutations'] ?? []) as $mut) {
+            if (! is_array($mut)) {
+                continue;
+            }
+            $name = trim((string) ($mut['name'] ?? ''));
+            $slug = Str::slug($name);
+            if ($slug === '') {
+                continue;
+            }
+            $bySlug[$slug] = [
+                'name' => $name,
+                'slug' => $slug,
+                'incomeMultiplier' => (float) ($mut['multiplier'] ?? ($bySlug[$slug]['incomeMultiplier'] ?? 1.0)),
+                'image' => trim((string) ($mut['image'] ?? ($bySlug[$slug]['image'] ?? ''))),
+            ];
+        }
+
+        $rows = [];
+        foreach ($bySlug as $row) {
+            $valueMult = (float) (SabMarketValuationService::MUTATION_VALUE_MULTIPLIERS[$row['name']] ?? 1.0);
+            $img = $row['image'];
+            $rows[] = [
+                'name' => $row['name'],
+                'slug' => $row['slug'],
+                'incomeMultiplier' => $row['incomeMultiplier'],
+                'incomeMultiplierLabel' => $this->formatMultiplierLabel($row['incomeMultiplier']),
+                'valueMultiplier' => $valueMult,
+                'valueMultiplierLabel' => $this->formatMultiplierLabel($valueMult),
+                'image' => $img !== '' ? (self::resolveOptimizedImage($img, 'mutation64') ?? $img) : '',
+                'note' => $notes[$row['name']] ?? 'Tracked mutation tier.',
+            ];
+        }
+
+        usort($rows, static function (array $a, array $b): int {
+            $cmp = $a['incomeMultiplier'] <=> $b['incomeMultiplier'];
+
+            return $cmp !== 0 ? $cmp : strcmp($a['name'], $b['name']);
+        });
+
+        return [
+            'syncedLabel' => $syncedLabel,
+            'rows' => $rows,
+        ];
+    }
+
+    /**
+     * @return array{syncedLabel: string, total: int, maxIncomeLabel: string, maxValueLabel: string, rows: list<array<string, mixed>>}
+     */
+    private function traitsGuideData(): array
+    {
+        $meta = $this->readCalculatorMetaCatalog();
+        $syncedLabel = $this->formatMetaSyncedDate($meta['synced_at'] ?? null);
+        $rows = [];
+        $maxIncome = 0.0;
+        $maxValue = 0.0;
+
+        foreach (($meta['traits'] ?? []) as $trait) {
+            if (! is_array($trait)) {
+                continue;
+            }
+            $name = trim((string) ($trait['name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            $incomeMult = (float) ($trait['multiplier'] ?? 1.0);
+            $valueMult = (float) ($trait['valueMultiplier'] ?? 1.0);
+            $maxIncome = max($maxIncome, $incomeMult);
+            $maxValue = max($maxValue, $valueMult);
+            $img = trim((string) ($trait['image'] ?? ''));
+            $rows[] = [
+                'name' => $name,
+                'slug' => Str::slug($name),
+                'incomeMultiplier' => $incomeMult,
+                'incomeMultiplierLabel' => $this->formatMultiplierLabel($incomeMult),
+                'valueMultiplier' => $valueMult,
+                'valueMultiplierLabel' => $this->formatMultiplierLabel($valueMult),
+                'image' => $img !== '' ? (self::resolveOptimizedImage($img, 'mutation64') ?? $img) : '',
+            ];
+        }
+
+        usort($rows, static function (array $a, array $b): int {
+            $cmp = $b['incomeMultiplier'] <=> $a['incomeMultiplier'];
+            if ($cmp !== 0) {
+                return $cmp;
+            }
+            $cmp = $b['valueMultiplier'] <=> $a['valueMultiplier'];
+
+            return $cmp !== 0 ? $cmp : strcmp($a['name'], $b['name']);
+        });
+
+        return [
+            'syncedLabel' => $syncedLabel,
+            'total' => count($rows),
+            'maxIncomeLabel' => $maxIncome > 0 ? $this->formatMultiplierLabel($maxIncome) : '—',
+            'maxValueLabel' => $maxValue > 0 ? $this->formatMultiplierLabel($maxValue) : '—',
+            'rows' => $rows,
+        ];
+    }
+
+    /**
+     * @return list<array{name: string, kind: string, desc: string}>
+     */
+    private function fusionsGuideData(): array
+    {
+        return [
+            [
+                'name' => 'Fuse Machine',
+                'kind' => 'Core Machine',
+                'desc' => 'Combines qualifying Brainrots into higher-tier outcomes. Specific pools and rotations change across updates; check individual item pages for confirmed obtain paths.',
+            ],
+            [
+                'name' => 'Christmas Fuse',
+                'kind' => 'Seasonal Event',
+                'desc' => 'Limited winter fusion pool introduced in the holiday updates, including festive Secret releases such as Krampus and Narwhal Bros when active.',
+            ],
+            [
+                'name' => 'Bros Machine',
+                'kind' => 'Special Machine',
+                'desc' => 'Dedicated crafting/fusion route for duo and Bros-series Brainrots tracked in the catalog table below.',
+            ],
+            [
+                'name' => 'Craft Machine',
+                'kind' => 'Recipe System',
+                'desc' => 'Creates Brainrots from specific stored crafting requirements. Only confirmed craft items appear in the filtered catalog below.',
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function readCalculatorMetaCatalog(): array
+    {
+        $candidates = [
+            SabCalculatorCatalogService::metaReadPath(),
+            storage_path('app/calc/sab/meta.json'),
+        ];
+        foreach ($candidates as $path) {
+            if (! is_file($path) || ! is_readable($path)) {
+                continue;
+            }
+            $decoded = json_decode((string) File::get($path), true);
+            if (is_array($decoded)) {
+                return $decoded;
+            }
+        }
+
+        return [];
+    }
+
+    private function formatMetaSyncedDate(mixed $raw): string
+    {
+        $str = trim((string) ($raw ?? ''));
+        if ($str === '') {
+            return 'Unknown';
+        }
+        try {
+            return Carbon::parse($str)->locale('en')->isoFormat('MMM D, YYYY');
+        } catch (\Throwable) {
+            return 'Unknown';
+        }
+    }
+
+    private function formatMultiplierLabel(float $value): string
+    {
+        $formatted = rtrim(rtrim(number_format($value, 2, '.', ''), '0'), '.');
+
+        return ($formatted === '' ? '0' : $formatted).'x';
     }
 
     public function rebirthsData(): array

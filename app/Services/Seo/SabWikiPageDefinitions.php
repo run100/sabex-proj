@@ -16,6 +16,10 @@ final class SabWikiPageDefinitions
 
     public const PAGE_WIKI_FUSIONS = 'wiki/all-fusions';
 
+    public const PAGE_WIKI_MUTATIONS = 'wiki/mutations';
+
+    public const PAGE_WIKI_TRAITS = 'wiki/traits';
+
     /**
      * Cloudflare Pages / Netlify `_redirects` rules. Trailing-slash URLs for
      * shipped pages must be hosted as 301s; Laravel .htaccess does not apply to the static mirror.
@@ -63,6 +67,8 @@ final class SabWikiPageDefinitions
         'rebirths' => self::PAGE_WIKI_REBIRTHS,
         'rituals' => self::PAGE_WIKI_RITUALS,
         'admin-abuse' => self::PAGE_WIKI_ADMIN_ABUSE,
+        'mutations' => self::PAGE_WIKI_MUTATIONS,
+        'traits' => self::PAGE_WIKI_TRAITS,
     ];
 
     /** @var array<string, string> */
@@ -117,7 +123,13 @@ final class SabWikiPageDefinitions
      */
     public static function shippingTopicPageSlugs(): array
     {
-        return [self::PAGE_WIKI_REBIRTHS, self::PAGE_WIKI_ADMIN_ABUSE];
+        return [
+            self::PAGE_WIKI_REBIRTHS,
+            self::PAGE_WIKI_ADMIN_ABUSE,
+            self::PAGE_WIKI_MUTATIONS,
+            self::PAGE_WIKI_TRAITS,
+            self::PAGE_WIKI_FUSIONS,
+        ];
     }
 
     /**
@@ -435,19 +447,89 @@ final class SabWikiPageDefinitions
                 ],
             ],
             self::PAGE_WIKI_FUSIONS => [
-                'title' => 'All Steal a Brainrot Fusions | Confirmed Fuse & Craft Items',
-                'description' => 'Brainrots stored with a confirmed fusion, fuse, or craft obtain method. Recipes appear only when confirmed. This is not a copied machine table.',
-                'h1' => 'All Confirmed Fusions',
-                'lead' => 'Items appear here only when a stored obtain method mentions fusion, fuse, or crafting. Recipes are shown only when that confirmed field exists.',
-                'og_alt' => 'Confirmed Steal a Brainrot fusion and craft items.',
+                'title' => 'Steal a Brainrot Fusions & Machines — Craft & Fuse Guide',
+                'description' => 'Browse Steal a Brainrot Brainrots obtained via Fuse Machine, Christmas Fuse, Bros Machine, and Craft Machine with exist counts, income, and trade values.',
+                'h1' => 'Steal a Brainrot Fusions & Machines',
+                'lead' => 'Compare Brainrots with a confirmed fuse, fusion, or crafting obtain path across the Fuse Machine, Christmas Fuse, Bros Machine, and Craft Machine, alongside current exist counts, base income, and community trade values.',
+                'og_alt' => 'Steal a Brainrot fusion and craft Brainrots with exist counts and trade values.',
                 'faqs' => [
                     [
-                        'question' => 'Where are the fusion recipes?',
-                        'answer' => 'Recipes appear only when a confirmed recipe field is stored. This page does not copy another site’s machine table.',
+                        'question' => 'Which machines produce fusion Brainrots in Steal a Brainrot?',
+                        'answer' => 'Tracked fusion and crafting entries come from four confirmed systems: the regular Fuse Machine, seasonal Christmas Fuse, Bros Machine, and Craft Machine. Only items whose stored obtain method mentions fuse, fusion, or crafting appear in the table below.',
                     ],
                     [
-                        'question' => 'Can an item be both a fusion and a rarity-page row?',
-                        'answer' => 'Yes. Rarity pages filter by tier. This page filters by a stored fuse or craft obtain method.',
+                        'question' => 'Are fusion Brainrots tradeable for ROBUX value?',
+                        'answer' => 'Many fusion Brainrots carry active community trade valuations, while newly released or unverified variants remain marked Unknown until reliable observations are recorded.',
+                    ],
+                    [
+                        'question' => 'Why are exact ingredient recipes not listed for every row?',
+                        'answer' => 'Exact recipes and seasonal drop odds change across updates, so only confirmed obtain paths and verified catalog stats are listed instead of copying unverified tables.',
+                    ],
+                    [
+                        'question' => 'Can a fusion Brainrot also appear on a rarity page?',
+                        'answer' => 'Yes. Rarity pages group items by tier such as Secret or Brainrot God, while this page groups items by a confirmed fuse or crafting acquisition path.',
+                    ],
+                    [
+                        'question' => 'How do mutations affect fused Brainrots?',
+                        'answer' => 'Mutations scale income from Gold (1.25x) up to Hacker (14x) and can change trade value substantially. Check the Mutations Wiki page or the trading calculator before trading fused copies.',
+                    ],
+                ],
+            ],
+            self::PAGE_WIKI_MUTATIONS => [
+                'title' => 'Steal a Brainrot Mutations List — Multipliers & Values',
+                'description' => 'All 17 Steal a Brainrot mutations ranked by income multiplier (1x to 14x) and trade value multiplier. Compare Gold, Diamond, Rainbow, Eclipse, and Hacker.',
+                'h1' => 'Steal a Brainrot Mutations List',
+                'lead' => 'Review all 17 Steal a Brainrot mutations side by side with both their in-game income multiplier and our trading calculator value multiplier. Use this table before accepting offers on mutated Brainrots.',
+                'og_alt' => 'All 17 Steal a Brainrot mutations with income and trade value multipliers.',
+                'faqs' => [
+                    [
+                        'question' => 'How many mutations are in Steal a Brainrot?',
+                        'answer' => 'This reference tracks 17 mutations, from Default (1x) through Gold, Diamond, Bloodrot, Candy, Lava, Galaxy, Yin Yang, Radioactive, Cursed, Divine, Rainbow, Cyber, Phantom, Crystal, Eclipse, and Hacker (14x).',
+                    ],
+                    [
+                        'question' => 'Which mutation has the highest income multiplier?',
+                        'answer' => 'Hacker currently carries the highest tracked income multiplier at 14x base earnings, followed by Eclipse (13.5x), Crystal (13x), and Phantom (12x).',
+                    ],
+                    [
+                        'question' => 'Why do income multiplier and trade value multiplier differ?',
+                        'answer' => 'Income multiplier measures in-game cash per second, while trade value multiplier reflects community trading demand, event scarcity, and observed market prices. For example, Bloodrot yields 2x income but commands a higher trade premium because of limited availability.',
+                    ],
+                    [
+                        'question' => 'How do mutations stack with traits?',
+                        'answer' => 'Mutations multiply base income alongside additive trait bonuses. Use the effective income formula on this page or open the SAB Trading Calculator to test exact combinations.',
+                    ],
+                    [
+                        'question' => 'Are mutation value multipliers official Roblox prices?',
+                        'answer' => 'No. Trade value multipliers are independent community references derived from observed market data and calculator defaults, not official Roblox pricing.',
+                    ],
+                ],
+            ],
+            self::PAGE_WIKI_TRAITS => [
+                'title' => 'Steal a Brainrot Traits List (2026) — All Multipliers',
+                'description' => 'Steal a Brainrot traits reference with income and trade value multipliers. Search and sort every tracked trait before trading or calculating W/F/L.',
+                'h1' => 'Steal a Brainrot Traits List',
+                'lead' => 'Search and sort every tracked Steal a Brainrot trait by in-game income multiplier and community trade value multiplier. Compare high-impact traits like Strawberry, Meowl, John Pork, and Skibidi before building a trade.',
+                'og_alt' => 'Steal a Brainrot traits table with income and trade value multipliers.',
+                'faqs' => [
+                    [
+                        'question' => 'What is the difference between traits and mutations?',
+                        'answer' => 'A Brainrot carries one mutation tier such as Gold or Rainbow, while traits are additional event or special modifiers that stack extra earnings multipliers on top of base income.',
+                    ],
+                    [
+                        'question' => 'Which trait has the highest income multiplier?',
+                        'answer' => 'Check the sorted table above for the highest multiplier currently stored in our calculator metadata, led by Strawberry (9x), Meowl (8x), and John Pork (7.5x).',
+                    ],
+                    [
+                        'question' => 'Can a Brainrot have negative or low-multiplier traits?',
+                        'answer' => 'Yes. Sleepy lowers base income rate (0.5x) yet still carries a distinct collector trade multiplier in some swaps. Always inspect both columns before trading.',
+                    ],
+                    [
+                        'question' => 'How does this page link to the trading calculator?',
+                        'answer' => 'Every trait multiplier shown here reads directly from the same metadata file used by the SAB Trading Calculator so your income and W/F/L comparisons stay aligned.',
+                    ],
+                    [
+                        'question' => 'Are event traits permanent after an event ends?',
+                        'answer' => 'Traits already applied to a Brainrot remain on that copy until removed or lost during a steal or Rebirth consumption, though obtaining new copies depends on whether the event returns.',
                     ],
                 ],
             ],

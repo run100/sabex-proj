@@ -732,8 +732,30 @@ class SabWikiPageTest extends TestCase
 
         $this->get('/wiki/rituals')->assertNotFound();
         $this->get('/wiki/rituals.html')->assertNotFound();
-        $this->get('/wiki/all-fusions')->assertNotFound();
-        $this->get('/wiki/all-fusions.html')->assertNotFound();
+
+        foreach (['/wiki/mutations', '/wiki/traits', '/wiki/all-fusions'] as $topicUrl) {
+            $resp = $this->get($topicUrl);
+            $resp->assertOk();
+            $html = (string) $resp->getContent();
+            preg_match('/<title[^>]*>(.*?)<\/title>/is', $html, $tm);
+            $title = html_entity_decode(trim($tm[1] ?? ''), ENT_QUOTES | ENT_HTML5);
+            preg_match('/<meta[^>]+name=["\']description["\'][^>]+content=["\']([^"\']*)["\']/i', $html, $dm);
+            $desc = html_entity_decode(trim($dm[1] ?? ''), ENT_QUOTES | ENT_HTML5);
+            $this->assertLessThanOrEqual(60, mb_strlen($title), "{$topicUrl} title too long: {$title}");
+            $this->assertLessThanOrEqual(155, mb_strlen($desc), "{$topicUrl} desc too long: {$desc}");
+            $resp->assertSee('"@type":"BreadcrumbList"', false);
+            $resp->assertSee('"@type":"FAQPage"', false);
+            if ($topicUrl !== '/wiki/all-fusions') {
+                $resp->assertSee('"@type":"ItemList"', false);
+            }
+            $resp->assertDontSee('No confirmed items are stored for this topic yet', false);
+            preg_match_all('/<img\b[^>]*>/i', $html, $im);
+            foreach ($im[0] ?? [] as $imgTag) {
+                $this->assertMatchesRegularExpression('/\balt=/i', $imgTag);
+                $this->assertMatchesRegularExpression('/\bwidth=/i', $imgTag);
+                $this->assertMatchesRegularExpression('/\bheight=/i', $imgTag);
+            }
+        }
 
         $rebirths = $this->get('/wiki/steal-a-brainrot-rebirth-list');
         $rebirths->assertOk();

@@ -54,6 +54,22 @@ final class SabWikiTopicSourceContract
                 'confirmed_lock' => 'manual_update',
                 'status' => 'active',
             ],
+            'mutations' => [
+                'page' => SabWikiPageDefinitions::TOPIC_PAGE_SLUGS['mutations'],
+                'source_url' => null,
+                'fields' => ['multiplier', 'value_multiplier', 'image'],
+                'ttl_hours' => 24,
+                'confirmed_lock' => 'manual_update',
+                'status' => 'deferred',
+            ],
+            'traits' => [
+                'page' => SabWikiPageDefinitions::TOPIC_PAGE_SLUGS['traits'],
+                'source_url' => null,
+                'fields' => ['multiplier', 'value_multiplier', 'image'],
+                'ttl_hours' => 24,
+                'confirmed_lock' => 'manual_update',
+                'status' => 'deferred',
+            ],
         ];
     }
 

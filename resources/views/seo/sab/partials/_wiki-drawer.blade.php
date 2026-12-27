@@ -31,6 +31,9 @@
       'grid' => '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
       'cycle' => '<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>',
       'clock' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+      'spark' => '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z"/>',
+      'layers' => '<path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/>',
+      'merge' => '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/>',
       'post' => '<path d="M12 5v14M5 12h14"/>',
       'bell' => '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 7 3 7H3s3 0 3-7"/><path d="M10 18a2 2 0 0 0 4 0"/>',
       'user' => '<circle cx="12" cy="8" r="3"/><path d="M5 19a7 7 0 0 1 14 0"/>',
@@ -58,6 +61,9 @@
     ['slug' => \App\Services\Seo\SabWikiPageDefinitions::PAGE_ALL_BRAINROTS, 'label' => 'All Brainrots', 'icon' => 'grid'],
     ['slug' => \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_REBIRTHS, 'label' => 'Rebirth List', 'icon' => 'cycle'],
     ['slug' => \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_ADMIN_ABUSE, 'label' => 'Admin Abuse', 'icon' => 'clock'],
+    ['slug' => \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_MUTATIONS, 'label' => 'Mutations', 'icon' => 'spark'],
+    ['slug' => \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_TRAITS, 'label' => 'Traits', 'icon' => 'layers'],
+    ['slug' => \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_FUSIONS, 'label' => 'Fusions', 'icon' => 'merge'],
   ];
   $wikiDrawerRarityCounts = [];
   if (! empty($wikiRarityLinks)) {
