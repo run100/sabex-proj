@@ -6,7 +6,9 @@ use App\Exceptions\TradeException;
 use App\Mail\TradeVerifyEmail;
 use App\Models\TradeAuthAccount;
 use App\Models\TradeUser;
+use App\Support\AccessLogService;
 use App\Support\SabHost;
+use App\Support\TradeEmailAuth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
@@ -32,7 +34,6 @@ class EmailVerificationService
     {
         $email = self::normalize($email);
         $root = rtrim(SabHost::origin('www'), '/');
-        $previous = request()?->getSchemeAndHttpHost() ?: $root;
         URL::forceRootUrl($root);
         URL::forceScheme(parse_url($root, PHP_URL_SCHEME) ?: 'http');
         try {
@@ -42,16 +43,17 @@ class EmailVerificationService
                 ['id' => $user->id, 'hash' => self::hash($email)]
             );
         } finally {
-            URL::forceRootUrl($previous);
+            URL::forceRootUrl(null);
+            URL::forceScheme(null);
         }
     }
 
     public function send(TradeUser $user, string $email, string $intent = self::INTENT_REGISTER): void
     {
-        if ($intent === self::INTENT_REGISTER && ! \App\Support\TradeEmailAuth::registerAllowed()) {
+        if ($intent === self::INTENT_REGISTER && ! TradeEmailAuth::registerAllowed()) {
             throw TradeException::notFound();
         }
-        if ($intent === self::INTENT_BIND && ! \App\Support\TradeEmailAuth::bindAllowed()) {
+        if ($intent === self::INTENT_BIND && ! TradeEmailAuth::bindAllowed()) {
             throw TradeException::notFound();
         }
         $email = self::normalize($email);
@@ -63,7 +65,7 @@ class EmailVerificationService
 
     public function rememberBind(TradeUser $user, string $email, string $password): void
     {
-        if (! \App\Support\TradeEmailAuth::bindAllowed()) {
+        if (! TradeEmailAuth::bindAllowed()) {
             throw TradeException::notFound();
         }
         Cache::put($this->bindKey($user), [
@@ -142,6 +144,6 @@ class EmailVerificationService
 
     private function ipKey(): string
     {
-        return 'trades.email.verify.ip:'.(request()?->ip() ?: 'cli');
+        return 'trades.email.verify.ip:'.(AccessLogService::ip() ?: 'cli');
     }
 }

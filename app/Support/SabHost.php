@@ -57,13 +57,19 @@ class SabHost
      */
     public static function trustedHosts(): array
     {
-        return array_values(array_unique(array_filter([
+        $hosts = array_values(array_unique(array_filter([
             self::host('www'),
             self::host('admin'),
+            'sabexistcount.com',
             'www.sabexistcount.com',
             'sabex.lab',
             'localhost',
             '127.0.0.1',
         ])));
+
+        return array_map(
+            static fn (string $host): string => '^'.preg_quote($host, '/').'$',
+            $hosts
+        );
     }
 }

@@ -6,6 +6,7 @@ use App\Exceptions\TradeException;
 use App\Mail\TradeBindCode;
 use App\Mail\TradeLoginCode;
 use App\Models\TradeEmailCode;
+use App\Support\AccessLogService;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -84,6 +85,6 @@ class EmailCodeService
 
     private function ipKey(): string
     {
-        return 'trades.email.ip:'.(request()?->ip() ?: 'cli');
+        return 'trades.email.ip:'.(AccessLogService::ip() ?: 'cli');
     }
 }

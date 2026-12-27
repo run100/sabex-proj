@@ -19,9 +19,7 @@ class NewsController extends Controller
      */
     private const LEGAL_SLUGS = ['about-us', 'privacy-policy', 'terms-of-service'];
 
-    public function __construct(private readonly HtmlSanitizerService $htmlSanitizer)
-    {
-    }
+    public function __construct(private readonly HtmlSanitizerService $htmlSanitizer) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -82,8 +80,20 @@ class NewsController extends Controller
         ]);
 
         $file = $payload['file'];
-        $extension = strtolower($file->getClientOriginalExtension() ?: $file->guessExtension() ?: 'jpg');
-        $extension = $extension === 'jpeg' ? 'jpg' : $extension;
+        $realPath = $file->getRealPath();
+        $guessed = strtolower((string) $file->guessExtension());
+        if (
+            $realPath === false
+            || ! in_array($guessed, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)
+            || @getimagesize($realPath) === false
+        ) {
+            return response()->json([
+                'message' => '上传文件不是受支持的有效图片格式',
+                'errors' => ['file' => ['上传文件不是受支持的有效图片格式']],
+            ], 422);
+        }
+
+        $extension = $guessed === 'jpeg' ? 'jpg' : $guessed;
         $relativeDir = 'uploads/images/sab/news';
         $targetDir = public_path($relativeDir);
 
@@ -112,7 +122,29 @@ class NewsController extends Controller
             'locale' => ['required', 'string', 'max:8'],
             'title' => ['required', 'string', 'max:255'],
             'excerpt' => ['nullable', 'string'],
-            'cover_image_url' => ['nullable', 'string', 'max:1000'],
+            'cover_image_url' => [
+                'nullable',
+                'string',
+                'max:1000',
+                static function (string $attribute, mixed $value, \Closure $fail): void {
+                    $url = trim((string) $value);
+                    if ($url === '') {
+                        return;
+                    }
+                    if (preg_match('/[\x00-\x1F\x7F]/', $url) === 1) {
+                        $fail('封面图地址包含非法控制字符');
+
+                        return;
+                    }
+                    if (str_starts_with($url, '/') && ! str_starts_with($url, '//')) {
+                        return;
+                    }
+                    if (preg_match('#^https://#i', $url) === 1 && filter_var($url, FILTER_VALIDATE_URL) !== false) {
+                        return;
+                    }
+                    $fail('封面图地址仅允许站内相对路径或 https:// 链接');
+                },
+            ],
             'body_html' => ['nullable', 'string'],
             'status' => ['required', Rule::in(['draft', 'published'])],
             'published_at' => ['nullable', 'date'],
@@ -148,7 +180,7 @@ class NewsController extends Controller
 
         $bodyHtml = (string) ($payload['body_html'] ?? '');
         $payload['body_html'] = ! empty($payload['is_system_log'])
-            ? $this->htmlSanitizer->stripDangerous($bodyHtml)
+            ? $this->htmlSanitizer->sanitize($bodyHtml, HtmlSanitizerService::PROFILE_SYSTEM_LOG)
             : $this->htmlSanitizer->sanitize($bodyHtml);
         $payload['excerpt'] ??= '';
         $payload['cover_image_url'] ??= '';

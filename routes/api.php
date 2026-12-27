@@ -11,18 +11,22 @@ use App\Http\Middleware\TradeApiNoIndex;
 use App\Support\TradePaths;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware([TradeApiNoIndex::class, 'cache.private'])->prefix('api/v1')->group(function (): void {
-    Route::get('/me', [MeController::class, 'show']);
-    Route::get('/brainrots/search', [BrainrotController::class, 'search']);
-    Route::get('/brainrots/{brainrot}/trade-options', [BrainrotController::class, 'options']);
-    Route::get('/trading/trades', [TradeController::class, 'index']);
-    Route::get('/trading/trades/pending', [TradeController::class, 'pending']);
-    Route::get('/trading/trades/completed', [TradeController::class, 'completed']);
-    Route::get('/trading/trades/{ulid}', [TradeController::class, 'show'])->where('ulid', TradePaths::ULID);
-    Route::get('/users/{profile_id}', [UserController::class, 'show'])->where('profile_id', TradePaths::ULID);
-    Route::get('/users/{profile_id}/trades', [UserController::class, 'trades'])->where('profile_id', TradePaths::ULID);
+Route::middleware([TradeApiNoIndex::class, 'cache.private'])->prefix('api/v1')->group(static function (): void {
+    Route::get('/brainrots/search', [BrainrotController::class, 'search'])
+        ->middleware('throttle:trades-search');
 
-    Route::middleware('trades.auth')->group(function (): void {
+    Route::middleware('throttle:trades-api-read')->group(static function (): void {
+        Route::get('/me', [MeController::class, 'show']);
+        Route::get('/brainrots/{brainrot}/trade-options', [BrainrotController::class, 'options']);
+        Route::get('/trading/trades', [TradeController::class, 'index']);
+        Route::get('/trading/trades/pending', [TradeController::class, 'pending']);
+        Route::get('/trading/trades/completed', [TradeController::class, 'completed']);
+        Route::get('/trading/trades/{ulid}', [TradeController::class, 'show'])->where('ulid', TradePaths::ULID);
+        Route::get('/users/{profile_id}', [UserController::class, 'show'])->where('profile_id', TradePaths::ULID);
+        Route::get('/users/{profile_id}/trades', [UserController::class, 'trades'])->where('profile_id', TradePaths::ULID);
+    });
+
+    Route::middleware(['trades.auth', 'throttle:trades-api-write'])->group(static function (): void {
         Route::post('/auth/logout', [MeController::class, 'logout']);
         Route::get('/activity', [TradeController::class, 'activity']);
         Route::get('/notifications', [NotificationController::class, 'index']);

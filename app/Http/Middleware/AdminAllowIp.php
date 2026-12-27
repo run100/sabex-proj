@@ -2,17 +2,31 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\AccessLogService;
 use Closure;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpFoundation\Response;
 
 class AdminAllowIp
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $allowed = config('sab.admin_allow_ips', []);
-        $ip = $this->clientIp($request);
-        if (! is_array($allowed) || $allowed === [] || ! in_array($ip, $allowed, true)) {
+        $rawAllowed = config('sab.admin_allow_ips', []);
+        $allowed = is_array($rawAllowed)
+            ? array_values(array_filter(array_map(
+                static fn (mixed $item): string => is_string($item) ? trim($item) : '',
+                $rawAllowed
+            )))
+            : [];
+        $ip = (string) (AccessLogService::ip($request) ?? '');
+
+        if (
+            $ip === ''
+            || filter_var($ip, FILTER_VALIDATE_IP) === false
+            || $allowed === []
+            || ! IpUtils::checkIp($ip, $allowed)
+        ) {
             if ($request->expectsJson()) {
                 abort(403);
             }
@@ -21,15 +35,5 @@ class AdminAllowIp
         }
 
         return $next($request);
-    }
-
-    private function clientIp(Request $request): string
-    {
-        $cf = trim((string) $request->headers->get('CF-Connecting-IP', ''));
-        if ($cf !== '' && filter_var($cf, FILTER_VALIDATE_IP)) {
-            return $cf;
-        }
-
-        return (string) $request->ip();
     }
 }

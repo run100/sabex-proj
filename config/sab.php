@@ -6,6 +6,11 @@ return [
         'trim',
         explode(',', (string) env('ADMIN_ALLOW_IPS', '127.0.0.1,::1'))
     ))),
+    'trusted_proxies' => array_values(array_filter(array_map(
+        'trim',
+        explode(',', (string) env('TRUSTED_PROXIES', '127.0.0.1,::1'))
+    ))),
+    'trust_cf_connecting_ip' => filter_var(env('TRUST_CF_CONNECTING_IP', false), FILTER_VALIDATE_BOOL),
     'url_prefix' => env('SAB_URL_PREFIX', ''),
     'hosts' => [
         'www' => env('SAB_WWW_HOST', 'www.sabex.lab'),
