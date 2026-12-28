@@ -94,7 +94,7 @@ class SabSitemapBuilder
      */
     private function rememberXml(string $cacheKey, callable $builder): string
     {
-        $ttl = (int) config('sab.sitemap_cache_ttl', 600);
+        $ttl = (int) config('sab.sitemap_cache_ttl', 14400);
         if ($ttl <= 0) {
             return $builder();
         }

@@ -139,6 +139,7 @@
   const publishUrl = config.publishUrl || '/api/v1/trading/trades';
   const csrf = config.csrf || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
   const rarityAll = config.rarityAll || 'All';
+  let traitsDirty = true;
 
   const state = {
     offer: [],
@@ -614,9 +615,14 @@
       const rv = Number(state.selected.robuxValue);
       priceEl.textContent = Number.isFinite(rv) && rv > 0 ? money(rv) : '';
     }
+    const traitCount = root.querySelector('[data-trait-count]');
+    if (traitCount) traitCount.textContent = state.traits.length;
+    traitsDirty = true;
     renderConfigTabs();
     renderMutations();
-    renderTraits();
+    if (state.configTab === 'traits' && traitsDirty) {
+      renderTraits();
+    }
     renderIncomeBox();
     const saveBtn = root.querySelector('[data-save]');
     if (saveBtn) saveBtn.textContent = state.editIndex === null ? (ui.addItem || 'Add Item') : (ui.updateItem || 'Update Item');
@@ -631,6 +637,9 @@
     configPanels.forEach(panel => {
       panel.classList.toggle('is-active', panel.dataset.configPanel === state.configTab);
     });
+    if (state.configTab === 'traits' && traitsDirty) {
+      renderTraits();
+    }
   }
 
   function renderBrainrotGrid() {
@@ -804,6 +813,7 @@
       frag.appendChild(btn);
     });
     traitGrid.appendChild(frag);
+    traitsDirty = false;
   }
 
   function renderIncomeBox() {

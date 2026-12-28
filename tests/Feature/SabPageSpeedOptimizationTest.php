@@ -511,6 +511,13 @@ class SabPageSpeedOptimizationTest extends TestCase
         $vlHtml = (string) $this->get('http://www.sabex.lab/sab-value-list')->assertOk()->getContent();
         $this->assertStringContainsString("grid.insertAdjacentHTML('beforeend'", $vlHtml);
         $this->assertStringContainsString('yieldToPaint', $vlHtml);
+
+        $sitemapSrc = (string) File::get(app_path('Services/Seo/SabSitemapBuilder.php'));
+        $this->assertStringContainsString("config('sab.sitemap_cache_ttl', 14400)", $sitemapSrc);
+
+        $builderJs = (string) File::get(public_path('static/js/sab-trade-builder.js'));
+        $this->assertStringContainsString('traitsDirty', $builderJs);
+        $this->assertStringContainsString("state.configTab === 'traits'", $builderJs);
     }
 
     private function extractResponseBytes(TestResponse $response): string
