@@ -6,9 +6,7 @@
   ), '/');
   $wikiDrawerHref = static fn (string $slug): string => ($wikiDrawerPrefix === '' ? '' : $wikiDrawerPrefix).'/'.$slug;
   $wikiDrawerLocaleHref = static fn (string $slug): string => ($wikiDrawerLocalePrefix === '' ? '' : $wikiDrawerLocalePrefix).'/'.$slug;
-  $wikiDrawerNewsHref = rtrim($wikiDrawerPrefix, '/').(
-    str_starts_with($wikiDrawerPrefix, '/seo/sab/preview') ? '/news' : '/news/'
-  );
+  $wikiDrawerNewsHref = rtrim($wikiDrawerPrefix, '/').'/news';
   $wikiDrawerActive = (string) ($wikiPageSlug ?? '');
   $wikiDrawerCanonicalPath = rtrim((string) (parse_url((string) ($canonical ?? ''), PHP_URL_PATH) ?: ''), '/');
   $wikiDrawerPathActive = static function (string $slug) use ($wikiDrawerCanonicalPath): bool {
@@ -50,19 +48,21 @@
     ? ''
     : rtrim(\App\Support\SabHost::origin('www'), '/');
   $wikiDrawerCopy = $t ?? [];
-  $wikiDrawerToolItems = [
+  $wikiDrawerToolItems = array_values(array_filter([
     ['href' => $wikiDrawerLocaleHref(\App\Services\Seo\SabRenderService::PAGE_TRADING_CALCULATOR), 'label' => $wikiDrawerCopy['nav_calculator'] ?? 'Calculator', 'icon' => 'calculator', 'active' => $wikiDrawerPathActive(\App\Services\Seo\SabRenderService::PAGE_TRADING_CALCULATOR)],
     ['href' => $wikiDrawerLocaleHref(\App\Services\Seo\SabRenderService::PAGE_VALUE_LIST), 'label' => $wikiDrawerCopy['nav_value_list'] ?? 'SAB Values', 'icon' => 'values', 'active' => $wikiDrawerPathActive(\App\Services\Seo\SabRenderService::PAGE_VALUE_LIST)],
+    empty($calculatorOnly)
+      ? ['href' => $wikiDrawerHref(\App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_ADMIN_ABUSE), 'label' => 'Admin Abuse', 'icon' => 'clock', 'active' => $wikiDrawerActive === \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_ADMIN_ABUSE || $wikiDrawerPathActive(\App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_ADMIN_ABUSE)]
+      : null,
     ['href' => $wikiDrawerLocaleHref(\App\Services\Seo\SabRenderService::PAGE_CODES), 'label' => $wikiDrawerCopy['nav_codes'] ?? 'Codes', 'icon' => 'codes', 'active' => $wikiDrawerPathActive(\App\Services\Seo\SabRenderService::PAGE_CODES)],
     ['href' => $wikiDrawerNewsHref, 'label' => $wikiDrawerCopy['nav_news'] ?? 'News', 'icon' => 'news', 'active' => str_contains($wikiDrawerCanonicalPath, '/news')],
     ['href' => $wikiDrawerLocaleHref(\App\Services\Seo\SabRenderService::PAGE_EXIST_COUNTS_LIST), 'label' => 'Exist Count', 'icon' => 'list', 'active' => $wikiDrawerPathActive(\App\Services\Seo\SabRenderService::PAGE_EXIST_COUNTS_LIST)],
     ['href' => $wikiDrawerHref(\App\Services\Seo\SabRenderService::PAGE_EXIST_COUNT_GALLERY), 'label' => $wikiDrawerCopy['nav_exist_count_gallery'] ?? 'Exist Count Gallery', 'icon' => 'gallery', 'active' => $wikiDrawerPathActive(\App\Services\Seo\SabRenderService::PAGE_EXIST_COUNT_GALLERY)],
-  ];
+  ]));
   $wikiDrawerItems = [
     ['slug' => \App\Services\Seo\SabRenderService::PAGE_WIKI, 'label' => 'Wiki hub', 'icon' => 'book'],
     ['slug' => \App\Services\Seo\SabWikiPageDefinitions::PAGE_ALL_BRAINROTS, 'label' => 'All Brainrots', 'icon' => 'grid'],
     ['slug' => \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_REBIRTHS, 'label' => 'Rebirth List', 'icon' => 'cycle'],
-    ['slug' => \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_ADMIN_ABUSE, 'label' => 'Admin Abuse', 'icon' => 'clock'],
     ['slug' => \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_MUTATIONS, 'label' => 'Mutations', 'icon' => 'spark'],
     ['slug' => \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_TRAITS, 'label' => 'Traits', 'icon' => 'layers'],
     ['slug' => \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_FUSIONS, 'label' => 'Fusions', 'icon' => 'merge'],
@@ -96,6 +96,29 @@
       </button>
     </div>
     <nav class="sab-wiki-drawer__nav" aria-label="Menu">
+      @if(!empty($languageLinks ?? []))
+      @php
+        $drawerActiveLanguage = collect($languageLinks)->firstWhere('active', true);
+      @endphp
+      <div class="sab-wiki-drawer__lang">
+        <span class="sab-wiki-drawer__lang-label">{{ $wikiDrawerCopy['language_label'] ?? 'Language' }}</span>
+        <label class="sab-language-switch sab-language-switch--drawer" aria-label="{{ $wikiDrawerCopy['language_label'] ?? 'Language' }}">
+          <span class="sab-language-globe" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/>
+              <path d="M2 12h20"/>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+            </svg>
+          </span>
+          <span class="sab-language-current">{{ $drawerActiveLanguage['label'] ?? ($wikiDrawerCopy['language_current'] ?? 'EN') }}</span>
+          <select data-sab-language-switch>
+            @foreach($languageLinks as $languageLink)
+            <option value="{{ $languageLink['href'] }}" @selected($languageLink['active'])>{{ $languageLink['label'] }}</option>
+            @endforeach
+          </select>
+        </label>
+      </div>
+      @endif
       <p class="sab-wiki-drawer__group">Trading</p>
       <a href="{{ $wikiDrawerTradeBase }}{{ \App\Support\TradePaths::create() }}" class="sab-wiki-drawer__link{{ $wikiDrawerCanonicalPath === \App\Support\TradePaths::create() ? ' is-active' : '' }}"><span class="sab-wiki-drawer__icon">{!! $wikiDrawerIcon('post') !!}</span><span>Create Trade Ad</span></a>
       <a href="{{ $wikiDrawerTradeBase }}{{ \App\Support\TradePaths::marketplace() }}" class="sab-wiki-drawer__link{{ $wikiDrawerCanonicalPath === \App\Support\TradePaths::marketplace() ? ' is-active' : '' }}"><span class="sab-wiki-drawer__icon">{!! $wikiDrawerIcon('list') !!}</span><span>View Trade Ads</span></a>

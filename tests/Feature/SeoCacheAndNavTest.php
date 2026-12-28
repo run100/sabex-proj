@@ -186,27 +186,30 @@ class SeoCacheAndNavTest extends TestCase
                 ->assertSee('/static/css/sab-tokens.css', false)
                 ->assertSee('sab-main-nav sab-main-nav--desktop', false)
                 ->assertSee('sab-main-nav sab-main-nav--compact', false)
+                ->assertSee('sab-mobile-quick-nav', false)
+                ->assertSee('sab-wiki-drawer__lang', false)
                 ->assertSee('sab-trading-nav', false)
                 ->assertSee('data-trades-nav-count', false)
                 ->assertSee('sab-nav-badge--count', false)
                 ->assertSee('sab-nav-badge--hot', false)
-                ->assertSee('sab-nav-badge--new', false)
-                ->assertSee('sab-bottom-nav', false)
-                ->assertSee('sab-bottom-nav__item', false)
+                ->assertSee('sab-nav-dot', false)
+                ->assertSee('data-sab-wiki-nav', false)
+                ->assertDontSee('sab-bottom-nav', false)
+                ->assertDontSee('sab-bottom-nav__item', false)
                 ->assertSee('Trade Ads')
                 ->assertSee('SAB Values')
+                ->assertSee('Admin Abuse')
                 ->assertSee('>HOT</span>', false)
                 ->assertSee('>NEW</span>', false)
                 ->assertSee('Values')
                 ->assertSee('Trades')
                 ->assertSee('Calculator')
-                ->assertSee('Guides')
                 ->assertSee('Wiki')
                 ->assertSee('News')
-                ->assertSee('Home')
-                ->assertSee('More')
                 ->assertSee('Codes')
+                ->assertSee('Exist Count')
                 ->assertSee('Exist Count List')
+                ->assertSee('Value Changes')
                 ->assertSee('<span>Login</span>', false)
                 ->assertSee('data-nav-auth-loading', false)
                 ->assertSee('sab-nav-auth__loading', false)
@@ -214,6 +217,8 @@ class SeoCacheAndNavTest extends TestCase
                 ->assertSee(SabRenderService::PAGE_CODES, false)
                 ->assertSee(SabRenderService::PAGE_VALUE_LIST, false)
                 ->assertSee('/wiki', false)
+                ->assertSee('/wiki/admin-abuse', false)
+                ->assertDontSee('href="/news/"', false)
                 ->assertSee('data-sab-language-switch', false)
                 ->assertSee('value="/pt"', false)
                 ->assertSee('>PT</option>', false)
@@ -226,6 +231,8 @@ class SeoCacheAndNavTest extends TestCase
                 ->assertDontSee('>Post</span>', false)
                 ->assertDontSee('>Activity</span>', false);
 
+            $this->assertSame(1, substr_count($response->getContent(), 'aria-label="Primary"'));
+
             preg_match('/<div class="sab-nav-auth"[^>]*>(.*?)<\/div>/s', $response->getContent(), $authSlot);
             $this->assertNotSame('', $authSlot[1] ?? '');
             $this->assertStringContainsString('data-nav-auth-loading', $authSlot[1]);
@@ -235,35 +242,52 @@ class SeoCacheAndNavTest extends TestCase
             $this->assertNotSame('', $desktopNav[1] ?? '');
             $this->assertStringContainsString('sab-trading-nav', $desktopNav[1]);
             $this->assertStringContainsString('data-trades-nav-count', $desktopNav[1]);
+            $this->assertStringContainsString('Admin Abuse', $desktopNav[1]);
+            $this->assertStringContainsString('sab-nav-dot', $desktopNav[1]);
+            $this->assertStringContainsString('data-sab-wiki-nav', $desktopNav[1]);
+            $this->assertStringContainsString('Value Changes', $desktopNav[1]);
+            $this->assertStringContainsString('Codes', $desktopNav[1]);
+            $this->assertStringContainsString('News', $desktopNav[1]);
             $this->assertStringNotContainsString('Exist Count Gallery', $desktopNav[1]);
+            $this->assertStringNotContainsString('href="/news/"', $desktopNav[1]);
+            $expectedAdminAbuseHref = $path === '/trading'
+                ? \App\Support\SabHost::origin('www').'/wiki/admin-abuse'
+                : '/wiki/admin-abuse';
+            $this->assertStringContainsString('href="'.$expectedAdminAbuseHref.'"', $desktopNav[1]);
+        }
+
+        foreach (['/es', '/pt'] as $localePath) {
+            $locResp = $this->get('http://www.sabex.lab'.$localePath)->assertOk();
+            $locResp->assertDontSee('href="/news/"', false)
+                ->assertDontSee('sab-bottom-nav', false)
+                ->assertDontSee($localePath.'/wiki/admin-abuse', false)
+                ->assertDontSee('href="'.$localePath.'/wiki"', false);
+            $this->assertSame(1, substr_count($locResp->getContent(), 'aria-label="Primary"'));
+            preg_match('/class="sab-main-nav sab-main-nav--desktop"[^>]*>(.*?)<\/nav>/s', $locResp->getContent(), $locDesktopNav);
+            $this->assertNotSame('', $locDesktopNav[1] ?? '');
+            $this->assertStringContainsString('href="/wiki/admin-abuse"', $locDesktopNav[1]);
+            $this->assertStringContainsString('href="/wiki"', $locDesktopNav[1]);
+            $this->assertStringContainsString('href="'.$localePath.'/'.SabRenderService::PAGE_CODES.'"', $locDesktopNav[1]);
+            $this->assertStringContainsString('href="'.$localePath.'/'.SabRenderService::PAGE_EXIST_COUNTS_LIST.'"', $locDesktopNav[1]);
+            preg_match('/class="sab-mobile-quick-nav[^"]*"[^>]*>(.*?)<\/nav>/s', $locResp->getContent(), $locQuickNav);
+            $this->assertNotSame('', $locQuickNav[1] ?? '');
+            $this->assertStringContainsString('href="'.$localePath.'/'.SabRenderService::PAGE_TRADING_CALCULATOR.'"', $locQuickNav[1]);
+            $this->assertStringContainsString('href="'.$localePath.'/'.SabRenderService::PAGE_VALUE_LIST.'"', $locQuickNav[1]);
+            $this->assertStringContainsString('href="/wiki/admin-abuse"', $locQuickNav[1]);
+            $this->assertStringContainsString('data-trades-nav-count', $locQuickNav[1]);
         }
 
         $navJs = (string) file_get_contents(public_path('static/js/sab-nav-auth.js'));
         $this->assertStringContainsString("var ME_URL = '/api/v1/me'", $navJs);
         $this->assertStringNotContainsString('hideTradesNavExtras', $navJs);
         $this->assertSame(1, preg_match('/function renderHeader[\s\S]+function renderDrawer/', $navJs, $headerFn));
-        $this->assertStringContainsString('function quickLinks(openCount)', $navJs);
-        $this->assertStringContainsString('function tradesBadge(openCount)', $navJs);
+        $this->assertStringNotContainsString('function quickLinks', $navJs);
+        $this->assertStringNotContainsString('sab-nav-auth__quick-link', $navJs);
         $this->assertStringContainsString('function renderTradesNavCount(openCount)', $navJs);
         $this->assertStringContainsString('function ensureTradesNavCountEls()', $navJs);
         $this->assertStringContainsString('data-trades-nav-count', $navJs);
         $this->assertStringContainsString('sab-nav-badge--count', $navJs);
         $this->assertStringContainsString('open_listings_count', $navJs);
-        $this->assertStringContainsString('Trades, ', $navJs);
-        $this->assertStringContainsString("icon('calculator')", $navJs);
-        $this->assertStringContainsString("icon('trades')", $navJs);
-        $this->assertStringContainsString('<path d="M8 3 4 7l4 4"/>', $navJs);
-        $this->assertStringContainsString('sab-nav-auth__quick-link--calculator', $navJs);
-        $this->assertStringContainsString('/steal-a-brainrot-trading-calculator', $navJs);
-        $this->assertStringContainsString('href="/trading"', $navJs);
-        $this->assertStringContainsString('title="Browse and post Steal a Brainrot trade ads"', $navJs);
-        $this->assertStringContainsString('function isTradesPath(path)', $navJs);
-        $this->assertStringContainsString("path === '/trading'", $navJs);
-        $this->assertStringContainsString("path.indexOf('/trading/') === 0", $navJs);
-        $this->assertStringContainsString('steal-a-brainrot-trading-calculator', $navJs);
-        $this->assertStringContainsString(' is-active', $navJs);
-        $this->assertStringContainsString('aria-current="page', $navJs);
-        $this->assertLessThan(strpos($navJs, 'href="/steal-a-brainrot-trading-calculator"'), strpos($navJs, 'href="/trading"'));
         $this->assertStringContainsString("icon('bell')", $headerFn[0]);
         $this->assertStringContainsString('aria-label="Alerts"', $headerFn[0]);
         $this->assertStringContainsString('data-sab-account-nav', $headerFn[0]);
@@ -276,11 +300,15 @@ class SeoCacheAndNavTest extends TestCase
         $headerView = (string) file_get_contents(resource_path('views/seo/sab/partials/_header.blade.php'));
         $chromeCss = (string) file_get_contents(public_path('static/css/sab-chrome.css'));
         $this->assertStringContainsString('.sab-account-nav__menu', $chromeCss);
+        $this->assertStringContainsString('.sab-nav-dot', $chromeCss);
+        $this->assertStringContainsString('.sab-wiki-nav__menu', $chromeCss);
+        $this->assertStringContainsString('.sab-mobile-quick-nav', $chromeCss);
+        $this->assertStringContainsString('.sab-wiki-drawer__lang', $chromeCss);
+        $this->assertStringContainsString('@media (min-width: 960px)', $chromeCss);
         $this->assertStringContainsString('.sab-nav-auth__loading', $chromeCss);
         $this->assertStringContainsString('data-nav-auth-loading', $headerView);
         $this->assertStringContainsString('sab-nav-auth-spin', $chromeCss);
-        $this->assertStringContainsString('.sab-nav-auth__quick-link', $chromeCss);
-        $this->assertStringContainsString('.sab-nav-auth__quick-link--calculator svg', $chromeCss);
+        $this->assertStringNotContainsString('.sab-nav-auth__quick-link', $chromeCss);
         $this->assertStringContainsString('.sab-nav-auth__link.is-active', $chromeCss);
         $this->assertStringContainsString('color: #67e8f9;', $chromeCss);
         $this->assertStringContainsString('#fb7185', $chromeCss);
@@ -351,6 +379,8 @@ class SeoCacheAndNavTest extends TestCase
 
         $this->assertStringContainsString('data-roblox-auth-modal', $html);
         $this->assertStringContainsString('Calculator', $html);
+        $this->assertStringNotContainsString('Admin Abuse', $html);
+        $this->assertStringNotContainsString('/wiki/admin-abuse', $html);
         $this->assertStringContainsString('data-nav-auth-loading', $html);
         $this->assertStringContainsString('sab-nav-auth__loading', $html);
         preg_match('/<div class="sab-nav-auth"[^>]*>(.*?)<\/div>/s', $html, $authSlot);
@@ -383,7 +413,9 @@ class SeoCacheAndNavTest extends TestCase
         $this->assertStringContainsString('data-nav-sign-in', $html);
         $this->assertStringContainsString('/static/js/sab-nav-auth.js', $html);
         $this->assertStringContainsString('sab-wiki-drawer', $html);
-        $this->assertStringContainsString('sab-bottom-nav', $html);
+        $this->assertStringContainsString('sab-mobile-quick-nav', $html);
+        $this->assertStringNotContainsString('sab-bottom-nav', $html);
+        $this->assertStringNotContainsString('Admin Abuse', $html);
         $this->assertStringNotContainsString('Create a Trade', $html);
         $this->assertStringNotContainsString('View Trades', $html);
         $this->assertStringNotContainsString('sab-calc-trade-pills', $html);
@@ -429,6 +461,22 @@ class SeoCacheAndNavTest extends TestCase
         $this->assertStringNotContainsString('https://plausible.io', $main);
         $this->assertStringNotContainsString($script, $calculator);
         $this->assertStringNotContainsString('https://plausible.io', $calculator);
+    }
+
+    public function test_codes_and_news_templates_avoid_301_links_and_codes_title_includes_dlc(): void
+    {
+        $codesI18n = json_decode((string) file_get_contents(resource_path('seo/sab/codes-i18n.json')), true);
+        $this->assertIsArray($codesI18n);
+        $this->assertStringContainsString('Active & DLC Codes', (string) ($codesI18n['en']['meta_title'] ?? ''));
+
+        $codesResponse = $this->get('http://www.sabex.lab/'.SabRenderService::PAGE_CODES)->assertOk();
+        $codesHtml = (string) $codesResponse->getContent();
+        $this->assertStringContainsString('Active &amp; DLC Codes', $codesHtml);
+        $this->assertDoesNotMatchRegularExpression('/href="[^"]*\/products\/[^"]+\.html"/', $codesHtml);
+
+        $newsView = (string) file_get_contents(resource_path('views/seo/sab/news.blade.php'));
+        $this->assertStringNotContainsString("'/news/'", $newsView);
+        $this->assertStringContainsString("rtrim(\$urlPrefix ?? '', '/') . '/news'", $newsView);
     }
 
     private function assertPublicSeoCdn($response): void

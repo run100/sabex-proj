@@ -31,10 +31,6 @@ body.trades-app {
   line-height: 1.5;
 }
 
-body.trades-app .sab-bottom-nav {
-  display: none;
-}
-
 @media (max-width: 767px) {
   body.trades-app {
     padding-bottom: 0;

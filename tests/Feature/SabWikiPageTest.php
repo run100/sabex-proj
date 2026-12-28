@@ -1216,6 +1216,41 @@ class SabWikiPageTest extends TestCase
         return $variant;
     }
 
+    public function test_admin_abuse_and_wiki_header_highlight_are_mutually_exclusive(): void
+    {
+        $game = $this->seedGame();
+        $this->seedItem($game, [
+            'slug' => 'admin-nav-test-brainrot',
+            'name' => 'Admin Nav Test Brainrot',
+            'rarity' => 'Secret',
+            'total_exists' => 10,
+        ]);
+
+        $adminHtml = (string) $this->get('/wiki/admin-abuse')->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/class="sab-main-nav sab-main-nav--desktop"[^>]*>(.*?)<\/nav>/s', $adminHtml, $adminDesktop));
+        $this->assertSame(1, preg_match('/class="sab-main-nav sab-main-nav--compact"[^>]*>(.*?)<\/nav>/s', $adminHtml, $adminCompact));
+        $this->assertSame(1, preg_match('/id="sab-wiki-drawer"[^>]*>(.*?)<\/aside>/s', $adminHtml, $adminDrawer));
+
+        $this->assertMatchesRegularExpression('/<a[^>]+href="\/wiki\/admin-abuse"[^>]+is-active[^>]*>/s', $adminDesktop[1]);
+        $this->assertDoesNotMatchRegularExpression('/<details[^>]+is-active[^>]+data-sab-wiki-nav/s', $adminDesktop[1]);
+        $this->assertMatchesRegularExpression('/<a[^>]+href="\/wiki\/admin-abuse"[^>]+is-active[^>]*>/s', $adminCompact[1]);
+        $this->assertDoesNotMatchRegularExpression('/<a[^>]+href="\/wiki"[^>]+is-active[^>]*>/s', $adminCompact[1]);
+        $this->assertSame(1, substr_count($adminDrawer[1], 'href="/wiki/admin-abuse"'));
+        $this->assertMatchesRegularExpression('/<a[^>]+href="\/wiki\/admin-abuse"[^>]+is-active[^>]*>/s', $adminDrawer[1]);
+        $this->assertDoesNotMatchRegularExpression('/<a[^>]+href="\/wiki"[^>]+is-active[^>]*>/s', $adminDrawer[1]);
+
+        foreach (['/wiki', '/wiki/mutations'] as $wikiUrl) {
+            $wikiHtml = (string) $this->get($wikiUrl)->assertOk()->getContent();
+            $this->assertSame(1, preg_match('/class="sab-main-nav sab-main-nav--desktop"[^>]*>(.*?)<\/nav>/s', $wikiHtml, $wikiDesktop));
+            $this->assertSame(1, preg_match('/class="sab-main-nav sab-main-nav--compact"[^>]*>(.*?)<\/nav>/s', $wikiHtml, $wikiCompact));
+
+            $this->assertMatchesRegularExpression('/<details[^>]+sab-wiki-nav\s+is-active[^>]+data-sab-wiki-nav/s', $wikiDesktop[1]);
+            $this->assertDoesNotMatchRegularExpression('/<a[^>]+href="\/wiki\/admin-abuse"[^>]+is-active[^>]*>/s', $wikiDesktop[1]);
+            $this->assertMatchesRegularExpression('/<a[^>]+href="\/wiki"[^>]+is-active[^>]*>/s', $wikiCompact[1]);
+            $this->assertDoesNotMatchRegularExpression('/<a[^>]+href="\/wiki\/admin-abuse"[^>]+is-active[^>]*>/s', $wikiCompact[1]);
+        }
+    }
+
     private function seedObservation(SeoItemVariant $variant, SeoValueSource $source, float $value, $observedAt): void
     {
         SeoItemObservation::query()->create([

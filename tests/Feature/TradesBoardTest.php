@@ -336,10 +336,6 @@ class TradesBoardTest extends TestCase
             $styles
         );
         $this->assertMatchesRegularExpression(
-            '/body\.trades-app \.sab-bottom-nav \{\s*display: none;\s*\}/s',
-            $styles
-        );
-        $this->assertMatchesRegularExpression(
             '/@media \(max-width: 767px\) \{\s*body\.trades-app \{(?:(?!\}).)*padding-bottom: 0;(?:(?!\}).)*\}/s',
             $styles
         );

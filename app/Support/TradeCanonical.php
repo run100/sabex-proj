@@ -23,13 +23,10 @@ class TradeCanonical
         }
         $origin = rtrim(SabHost::origin('www'), '/');
         $canonical = $origin.$path;
-        if (! $hasExtra && $pageNum > 1) {
-            $canonical .= '?page='.$pageNum;
-        }
 
         return [
             'canonical' => $canonical,
-            'robots' => $hasExtra ? 'noindex,follow' : 'index,follow',
+            'robots' => ($hasExtra || $pageNum > 1) ? 'noindex,follow' : 'index,follow',
         ];
     }
 

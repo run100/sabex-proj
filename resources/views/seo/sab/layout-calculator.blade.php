@@ -15,7 +15,6 @@
 <main class="sab-calc-shell">
   @yield('content')
 </main>
-@include('seo.sab.partials._bottom-nav')
 @include('seo.sab.partials._footer-calculator')
 @yield('scripts')
 <script src="/static/js/sab-nav-auth.js?v={{ filemtime(public_path('static/js/sab-nav-auth.js')) }}" defer></script>

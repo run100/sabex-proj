@@ -231,6 +231,22 @@ class TradeLaunchGuardTest extends TestCase
         $this->get('http://www.sabex.lab/trading?page=2')->assertNotFound();
     }
 
+    public function test_trade_canonical_noindexes_paginated_and_filtered_lists(): void
+    {
+        $page1 = \App\Support\TradeCanonical::forList('/trading', \Illuminate\Http\Request::create('/trading'));
+        $this->assertStringEndsWith('/trading', $page1['canonical']);
+        $this->assertSame('index,follow', $page1['robots']);
+
+        $page2 = \App\Support\TradeCanonical::forList('/trading', \Illuminate\Http\Request::create('/trading?page=2'));
+        $this->assertStringEndsWith('/trading', $page2['canonical']);
+        $this->assertStringNotContainsString('?page=2', $page2['canonical']);
+        $this->assertSame('noindex,follow', $page2['robots']);
+
+        $filtered = \App\Support\TradeCanonical::forList('/trading', \Illuminate\Http\Request::create('/trading?sort=newest'));
+        $this->assertStringEndsWith('/trading', $filtered['canonical']);
+        $this->assertSame('noindex,follow', $filtered['robots']);
+    }
+
     public function test_web_trade_query_arrays_are_rejected_before_casts(): void
     {
         foreach ([

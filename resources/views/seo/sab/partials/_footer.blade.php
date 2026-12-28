@@ -11,11 +11,7 @@
           $englishPrefix = $productUrlPrefix
             ?? (str_starts_with((string) ($urlPrefix ?? ''), '/seo/sab/preview') ? '/seo/sab/preview' : '');
           $footerCodesHref = rtrim((string) ($urlPrefix ?? ''), '/') . '/' . \App\Services\Seo\SabRenderService::PAGE_CODES;
-          $footerNewsHref = rtrim($englishPrefix, '/') . (
-            str_starts_with((string) ($englishPrefix ?? ''), '/seo/sab/preview')
-              ? '/news'
-              : '/news/'
-          );
+          $footerNewsHref = rtrim((string) $englishPrefix, '/').'/news';
           $footerWikiPrefix = rtrim((string) $englishPrefix, '/');
           $footerAdminAbuseHref = $footerWikiPrefix.'/'.\App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_ADMIN_ABUSE;
           $footerRebirthsHref = $footerWikiPrefix.'/'.\App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_REBIRTHS;

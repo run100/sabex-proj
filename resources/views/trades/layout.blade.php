@@ -20,7 +20,6 @@
   @endif
   @yield('content')
 </main>
-@include('seo.sab.partials._bottom-nav')
 @include('seo.sab.partials._footer')
 <div id="trades-ui"></div>
 <button class="sab-back-to-top" type="button" aria-label="Back to top" data-sab-back-to-top>

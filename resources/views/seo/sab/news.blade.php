@@ -3,7 +3,7 @@
 @section('content')
 @php
   $sabBreadcrumbHomeHref = (($urlPrefix ?? '') === '') ? '/' : $urlPrefix;
-  $hrefNewsIndex = rtrim($urlPrefix ?? '', '/') . (($htmlNewsLinks ?? true) ? '/news/' : '/news');
+  $hrefNewsIndex = rtrim($urlPrefix ?? '', '/') . '/news';
   $toc = $toc ?? [];
   $rawCoverSrc = (string) (($coverImageSrc ?? '') ?: ($article->cover_image_url ?? ''));
   $resolvedCoverSrc = $rawCoverSrc !== '' && class_exists(\App\Services\Seo\SabOptimizedImageService::class)

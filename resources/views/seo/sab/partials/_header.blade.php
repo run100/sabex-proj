@@ -7,17 +7,17 @@
   $loginHref = \App\Support\TradePresenter::wwwUrl('/auth/roblox');
   $englishPrefix = $productUrlPrefix
     ?? (str_starts_with((string) ($urlPrefix ?? ''), '/seo/sab/preview') ? '/seo/sab/preview' : '');
-  $navNewsHref = rtrim($englishPrefix, '/') . (
-    str_starts_with((string) ($englishPrefix ?? ''), '/seo/sab/preview')
-      ? '/news'
-      : '/news/'
-  );
+  $wikiBasePrefix = rtrim((string) $englishPrefix, '/');
+  $navNewsHref = $wikiBasePrefix.'/news';
   $tradingPath = '/'.trim(request()->path(), '/');
   $tradingNavActive = $tradingPath === \App\Support\TradePaths::marketplace()
     || str_starts_with($tradingPath, \App\Support\TradePaths::marketplace().'/');
   $valuesHref = rtrim((string) $urlPrefix, '/').'/'.\App\Services\Seo\SabRenderService::PAGE_VALUE_LIST;
   $calcHref = rtrim((string) $urlPrefix, '/').'/'.\App\Services\Seo\SabRenderService::PAGE_TRADING_CALCULATOR;
-  $guidesHref = rtrim((string) ($englishPrefix !== '' ? $englishPrefix : $urlPrefix), '/').'/'.\App\Services\Seo\SabRenderService::PAGE_WIKI;
+  $guidesHref = $wikiBasePrefix.'/'.\App\Services\Seo\SabRenderService::PAGE_WIKI;
+  $adminAbusePath = '/'.\App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_ADMIN_ABUSE;
+  $adminAbuseHref = $wikiBasePrefix.$adminAbusePath;
+  $valueChangesHref = $wikiBasePrefix.'/'.\App\Services\Seo\SabRenderService::PAGE_VALUE_CHANGES;
   $navCodesHref = rtrim((string) $urlPrefix, '/').'/'.\App\Services\Seo\SabRenderService::PAGE_CODES;
   $existCountListHref = rtrim((string) $urlPrefix, '/').'/'.\App\Services\Seo\SabRenderService::PAGE_EXIST_COUNTS_LIST;
   $createTradeHref = $tradeBase.\App\Support\TradePaths::create();
@@ -25,10 +25,38 @@
   $viewOffersHref = $tradeBase.\App\Support\TradePaths::pending();
   $valuesActive = str_contains($tradingPath, \App\Services\Seo\SabRenderService::PAGE_VALUE_LIST);
   $calcActive = str_contains($tradingPath, \App\Services\Seo\SabRenderService::PAGE_TRADING_CALCULATOR);
-  $guidesActive = $tradingPath === '/wiki' || str_starts_with($tradingPath, '/wiki/');
+  $adminAbuseActive = ($wikiPageSlug ?? '') === \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_ADMIN_ABUSE
+    || preg_match('#^(?:/seo/sab/preview)?/wiki/admin-abuse(?:\.html)?(?:/|$)#', $tradingPath) === 1;
+  $guidesActive = (
+    $tradingPath === '/wiki'
+    || str_starts_with($tradingPath, '/wiki/')
+    || $tradingPath === '/seo/sab/preview/wiki'
+    || str_starts_with($tradingPath, '/seo/sab/preview/wiki/')
+  ) && ! $adminAbuseActive;
   $newsActive = str_contains($tradingPath, '/news');
   $codesActive = str_contains($tradingPath, \App\Services\Seo\SabRenderService::PAGE_CODES);
+  $valueChangesActive = str_contains($tradingPath, \App\Services\Seo\SabRenderService::PAGE_VALUE_CHANGES);
   $existCountListActive = str_contains($tradingPath, \App\Services\Seo\SabRenderService::PAGE_EXIST_COUNTS_LIST);
+  $wikiDropdownActive = $guidesActive || $codesActive || $newsActive || $valueChangesActive;
+  $wikiPageSlugValue = (string) ($wikiPageSlug ?? '');
+  $wikiExactPathActive = static function (string $slug) use ($tradingPath, $wikiPageSlugValue): bool {
+    if ($wikiPageSlugValue !== '' && $wikiPageSlugValue === $slug) {
+      return true;
+    }
+    $escaped = preg_quote(ltrim($slug, '/'), '#');
+
+    return preg_match('#^(?:/seo/sab/preview)?/'.$escaped.'(?:\.html)?$#', $tradingPath) === 1;
+  };
+  $wikiNavItems = [
+    ['href' => $guidesHref, 'label' => 'Wiki Hub', 'active' => $wikiExactPathActive(\App\Services\Seo\SabRenderService::PAGE_WIKI)],
+    ['href' => $wikiBasePrefix.'/'.\App\Services\Seo\SabWikiPageDefinitions::PAGE_ALL_BRAINROTS, 'label' => 'All Brainrots', 'active' => $wikiExactPathActive(\App\Services\Seo\SabWikiPageDefinitions::PAGE_ALL_BRAINROTS)],
+    ['href' => $wikiBasePrefix.'/'.\App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_REBIRTHS, 'label' => 'Rebirth List', 'active' => $wikiExactPathActive(\App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_REBIRTHS)],
+    ['href' => $wikiBasePrefix.'/'.\App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_MUTATIONS, 'label' => 'Mutations', 'active' => $wikiExactPathActive(\App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_MUTATIONS)],
+    ['href' => $wikiBasePrefix.'/'.\App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_TRAITS, 'label' => 'Traits', 'active' => $wikiExactPathActive(\App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_TRAITS)],
+    ['href' => $wikiBasePrefix.'/'.\App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_LUCKY_BLOCKS, 'label' => 'Lucky Blocks', 'active' => $wikiExactPathActive(\App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_LUCKY_BLOCKS)],
+    ['href' => $wikiBasePrefix.'/'.\App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_FUSIONS, 'label' => 'Fusions', 'active' => $wikiExactPathActive(\App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_FUSIONS)],
+    ['href' => $wikiBasePrefix.'/'.\App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_RITUALS, 'label' => 'Rituals', 'active' => $wikiExactPathActive(\App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_RITUALS)],
+  ];
   $headerLogo = !empty($calculatorOnly) && !empty($brand['logo_html'])
     ? $brand['logo_html']
     : 'SAB<span class="sab-brand-accent">ExistCount</span>.com';
@@ -74,12 +102,14 @@
         {!! $headerLogo !!}
       </a>
     </div>
-    <nav class="sab-main-nav sab-main-nav--compact" aria-label="Primary">
+    <nav class="sab-main-nav sab-main-nav--compact" aria-label="Compact navigation">
       <a href="{{ $valuesHref }}" class="sab-main-nav__link{{ $valuesActive ? ' is-active' : '' }}">Values</a>
-      <a href="{{ $tradeBase }}{{ \App\Support\TradePaths::marketplace() }}" class="sab-main-nav__link{{ $tradingNavActive ? ' is-active' : '' }}">Trades</a>
+      <a href="{{ $viewTradesHref }}" class="sab-main-nav__link{{ $tradingNavActive ? ' is-active' : '' }}">Trades</a>
       <a href="{{ $calcHref }}" class="sab-main-nav__link{{ $calcActive ? ' is-active' : '' }}">Calculator</a>
-      <a href="{{ $guidesHref }}" class="sab-main-nav__link{{ $guidesActive ? ' is-active' : '' }}">Guides</a>
-      <a href="{{ $navNewsHref }}" class="sab-main-nav__link{{ $newsActive ? ' is-active' : '' }}">{{ $t['nav_news'] ?? 'News' }}</a>
+      @if(empty($calculatorOnly))
+      <a href="{{ $adminAbuseHref }}" class="sab-main-nav__link sab-main-nav__link--badge{{ $adminAbuseActive ? ' is-active' : '' }}"><span class="sab-nav-dot" aria-hidden="true"></span>Admin Abuse</a>
+      @endif
+      <a href="{{ $guidesHref }}" class="sab-main-nav__link{{ $guidesActive ? ' is-active' : '' }}">Wiki</a>
     </nav>
     <nav class="sab-main-nav sab-main-nav--desktop" aria-label="Primary">
       <details class="sab-trading-nav{{ $tradingNavActive ? ' is-active' : '' }}" data-sab-trading-nav>
@@ -117,13 +147,36 @@
         {{ $t['nav_value_list'] ?? 'SAB Values' }}
         <span aria-hidden="true">🔥</span>
       </a>
-      <a href="{{ $guidesHref }}" class="sab-main-nav__link{{ $guidesActive ? ' is-active' : '' }}">Wiki</a>
-      <a href="{{ $navCodesHref }}" class="sab-main-nav__link sab-main-nav__link--badge{{ $codesActive ? ' is-active' : '' }}">
-        {{ $t['nav_codes'] ?? 'Codes' }}
-        <span class="sab-nav-badge sab-nav-badge--new">NEW</span>
+      @if(empty($calculatorOnly))
+      <a href="{{ $adminAbuseHref }}" class="sab-main-nav__link sab-main-nav__link--badge{{ $adminAbuseActive ? ' is-active' : '' }}">
+        <span class="sab-nav-dot" aria-hidden="true"></span>
+        Admin Abuse
       </a>
-      <a href="{{ $navNewsHref }}" class="sab-main-nav__link{{ $newsActive ? ' is-active' : '' }}">{{ $t['nav_news'] ?? 'News' }}</a>
-      <a href="{{ $existCountListHref }}" class="sab-main-nav__link{{ $existCountListActive ? ' is-active' : '' }}">{{ $t['nav_exist_counts_list'] ?? 'Exist Count List' }}</a>
+      @endif
+      <a href="{{ $existCountListHref }}" class="sab-main-nav__link{{ $existCountListActive ? ' is-active' : '' }}">Exist Count</a>
+      <details class="sab-trading-nav sab-wiki-nav{{ $wikiDropdownActive ? ' is-active' : '' }}" data-sab-wiki-nav>
+        <summary class="sab-main-nav__link sab-trading-nav__trigger">
+          Wiki
+          <svg class="sab-trading-nav__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="m6 9 6 6 6-6"/>
+          </svg>
+        </summary>
+        <div class="sab-trading-nav__menu sab-wiki-nav__menu">
+          <p class="sab-trading-nav__label">WIKI</p>
+          <div class="sab-wiki-nav__grid">
+            @foreach($wikiNavItems as $wikiNavItem)
+            <a href="{{ $wikiNavItem['href'] }}" class="sab-trading-nav__item{{ $wikiNavItem['active'] ? ' is-active' : '' }}">{{ $wikiNavItem['label'] }}</a>
+            @endforeach
+          </div>
+          <div class="sab-wiki-nav__divider" aria-hidden="true"></div>
+          <p class="sab-trading-nav__label">MORE</p>
+          <div class="sab-wiki-nav__grid">
+            <a href="{{ $navCodesHref }}" class="sab-trading-nav__item{{ $codesActive ? ' is-active' : '' }}">{{ $t['nav_codes'] ?? 'Codes' }}</a>
+            <a href="{{ $valueChangesHref }}" class="sab-trading-nav__item{{ $valueChangesActive ? ' is-active' : '' }}">Value Changes</a>
+            <a href="{{ $navNewsHref }}" class="sab-trading-nav__item{{ $newsActive ? ' is-active' : '' }}">{{ $t['nav_news'] ?? 'News' }}</a>
+          </div>
+        </div>
+      </details>
     </nav>
     <div class="sab-header-end">
       <div class="sab-nav-auth" data-nav-auth data-login-href="{{ $loginHref }}">
@@ -163,6 +216,14 @@
       @endif
     </div>
   </div>
+  <nav class="sab-mobile-quick-nav max-w-7xl mx-auto px-3" aria-label="Quick navigation">
+    <a href="{{ $calcHref }}" class="sab-mobile-quick-nav__link{{ $calcActive ? ' is-active' : '' }}" @if($calcActive) aria-current="page" @endif>{{ $t['nav_calculator'] ?? 'Calculator' }}</a>
+    <a href="{{ $valuesHref }}" class="sab-mobile-quick-nav__link{{ $valuesActive ? ' is-active' : '' }}" @if($valuesActive) aria-current="page" @endif>{{ $t['nav_value_list'] ?? 'Values' }}</a>
+    @if(empty($calculatorOnly))
+    <a href="{{ $adminAbuseHref }}" class="sab-mobile-quick-nav__link sab-mobile-quick-nav__link--badge{{ $adminAbuseActive ? ' is-active' : '' }}" @if($adminAbuseActive) aria-current="page" @endif><span class="sab-nav-dot" aria-hidden="true"></span>Admin Abuse</a>
+    @endif
+    <a href="{{ $viewTradesHref }}" class="sab-mobile-quick-nav__link sab-mobile-quick-nav__link--badge{{ $tradingNavActive ? ' is-active' : '' }}" @if($tradingNavActive) aria-current="page" @endif>Trades<span class="sab-nav-badge sab-nav-badge--count sab-mobile-quick-nav__count" data-trades-nav-count hidden></span></a>
+  </nav>
 </header>
 @include('trades.partials.roblox-auth-modal')
 @once
@@ -173,13 +234,13 @@
     if (target.value) window.location.href = target.value;
   });
   document.addEventListener('click', function (event) {
-    document.querySelectorAll('[data-sab-trading-nav][open], [data-sab-account-nav][open]').forEach(function (nav) {
+    document.querySelectorAll('[data-sab-trading-nav][open], [data-sab-wiki-nav][open], [data-sab-account-nav][open]').forEach(function (nav) {
       if (!nav.contains(event.target)) nav.removeAttribute('open');
     });
   });
   document.addEventListener('keydown', function (event) {
     if (event.key !== 'Escape') return;
-    document.querySelectorAll('[data-sab-trading-nav][open], [data-sab-account-nav][open]').forEach(function (nav) {
+    document.querySelectorAll('[data-sab-trading-nav][open], [data-sab-wiki-nav][open], [data-sab-account-nav][open]').forEach(function (nav) {
       nav.removeAttribute('open');
     });
   });

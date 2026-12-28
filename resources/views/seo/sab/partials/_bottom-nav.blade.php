@@ -9,11 +9,12 @@
   $homeHref = $urlPrefix === '' ? '/' : $urlPrefix;
   $valuesHref = rtrim((string) $urlPrefix, '/').'/'.\App\Services\Seo\SabRenderService::PAGE_VALUE_LIST;
   $tradesHref = $tradeBase.\App\Support\TradePaths::marketplace();
-  $guidesHref = rtrim((string) ($englishPrefix !== '' ? $englishPrefix : $urlPrefix), '/').'/wiki';
+  $guidesHref = rtrim((string) $englishPrefix, '/').'/wiki';
   $tradesActive = $path === \App\Support\TradePaths::marketplace()
     || str_starts_with($path, \App\Support\TradePaths::marketplace().'/');
   $valuesActive = str_contains($path, \App\Services\Seo\SabRenderService::PAGE_VALUE_LIST);
-  $guidesActive = $path === '/wiki' || str_starts_with($path, '/wiki/');
+  $adminAbuseActive = preg_match('#^(?:/seo/sab/preview)?/wiki/admin-abuse(?:\.html)?(?:/|$)#', $path) === 1;
+  $guidesActive = ($path === '/wiki' || str_starts_with($path, '/wiki/')) && ! $adminAbuseActive;
   $homeActive = $path === '/' || $path === '';
 @endphp
 <nav class="sab-bottom-nav" aria-label="Primary">

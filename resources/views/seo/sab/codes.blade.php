@@ -12,7 +12,7 @@
   $pagePrefix = rtrim((string) ($urlPrefix ?? ''), '/');
   $englishPrefix = rtrim((string) ($englishUrlPrefix ?? ''), '/');
   $homeHref = $pagePrefix === '' ? '/' : $pagePrefix;
-  $productHref = fn (string $slug): string => $productPrefix . '/products/' . $slug . '.html';
+  $productHref = fn (string $slug): string => $productPrefix . '/products/' . $slug;
   $pageHref = fn (string $slug): string => $pagePrefix . '/' . $slug;
   $englishPageHref = fn (string $slug): string => $englishPrefix . '/' . $slug;
   $newsHref = fn (string $slug): string => $englishPrefix . '/news/' . $slug;
