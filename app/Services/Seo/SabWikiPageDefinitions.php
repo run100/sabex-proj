@@ -233,9 +233,9 @@ final class SabWikiPageDefinitions
     {
         $listed = number_format($count);
         $hub = [
-            'title' => 'Steal a Brainrot Wiki | SAB Values, Calculator & Exist Count',
-            'description' => 'Steal a Brainrot Wiki with all Brainrots, rarity lists, SAB Values, trade calculator, and live exist counts. Check cost, income, updates, and FAQs.',
-            'h1' => 'Steal a Brainrot Wiki: SAB Values, Calculator & Exist Count',
+            'title' => 'Steal a Brainrot Wiki (SAB Wiki) — Brainrots & Values',
+            'description' => 'Explore the Steal a Brainrot Wiki (SAB Wiki): all '.$listed.' Brainrots, 19 Rebirths, mutations, traits, Lucky Blocks, Admin Abuse schedule, and trade values.',
+            'h1' => 'Steal a Brainrot Wiki (SAB Wiki)',
             'lead' => 'Use this Steal a Brainrot Wiki to browse every Brainrot rarity, then open SAB Values, the SAB Calculator, or SAB Exist Count tools to compare trade value, income, and supply across '.$listed.' published Brainrots.',
             'og_alt' => 'Steal a Brainrot Wiki with SAB Values, Calculator, and Exist Count tools.',
             'faqs' => [
@@ -279,8 +279,8 @@ final class SabWikiPageDefinitions
         $pages = [
             'wiki' => $hub,
             self::PAGE_ALL_BRAINROTS => [
-                'title' => 'All Brainrots in Steal a Brainrot | Cost, Income & Exist Count',
-                'description' => $listed.' published Brainrots with stored cost, income, exist count, and trade value. Search or sort any row. Missing data stays Unknown.',
+                'title' => 'All '.$listed.' Brainrots in Steal a Brainrot — Cost & Income',
+                'description' => 'Full list of all '.$listed.' Steal a Brainrot Brainrots with base cost, income per second, exist count, rarity, and trade value. Search or sort any row.',
                 'h1' => 'All Brainrots in Steal a Brainrot',
                 'lead' => $listed.' published items with stored cost, income, exist count, and trade value. Search or sort any row. Missing values stay Unknown.',
                 'og_alt' => 'Complete Steal a Brainrot catalog with cost, income, exist count, and trade value.',
@@ -296,15 +296,15 @@ final class SabWikiPageDefinitions
                 ],
             ],
             self::RARITY_PAGE_SLUGS['og'] => [
-                'title' => 'All OG Brainrots in Steal a Brainrot | Exist Count & Value',
-                'description' => $listed.' published OG Brainrots with stored cost, income, exist count, and trade value. OG is the top named tier. Missing values stay Unknown.',
+                'title' => 'All '.$listed.' OG Brainrots in Steal a Brainrot — Cost & Value',
+                'description' => 'There are '.$listed.' tracked OG Brainrots in Steal a Brainrot. Compare every OG Brainrot’s cost, income, exist count, and trade value in one sortable list.',
                 'h1' => 'All OG Brainrots',
                 'lead' => $listed.' published OG Brainrots. OG is the top named tier; exist count and trade value still have to be checked on the row.',
                 'og_alt' => 'OG Brainrot list with exist count and trade value.',
                 'faqs' => [
                     [
-                        'question' => 'How many OG Brainrots are listed?',
-                        'answer' => 'This page currently lists '.$listed.' published OG Brainrots from stored SAB data. The count is not a fixed lore number.',
+                        'question' => 'How many OG Brainrots are in Steal a Brainrot?',
+                        'answer' => 'There are currently '.$listed.' published OG Brainrots from stored SAB data. The count is not a fixed lore number.',
                     ],
                     [
                         'question' => 'Does OG rarity prove a low Exist Count?',

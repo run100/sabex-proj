@@ -804,4 +804,81 @@ class SabSeoAndCatalogCleanTest extends TestCase
             'moderation_status' => TradeUser::MODERATION_CLEAR,
         ]);
     }
+
+    public function test_gsc_growth_batch_product_income_locale_titles_and_trading_faq(): void
+    {
+        $game = $this->seedSabSiteAndGame();
+        $item = $this->seedItem($game, [
+            'slug' => 'dragon-cannelloni',
+            'name' => 'Dragon Cannelloni',
+            'rarity' => 'Secret',
+            'total_exists' => 540,
+            'image_url' => '/uploads/images/sab/dragon.webp',
+            'attributes_json' => [
+                'rot_rocks' => [
+                    'base_cost' => 200000000000,
+                    'base_income' => 200000000,
+                ],
+                'fandom' => [
+                    'obtain_raw' => 'Red Carpet',
+                ],
+            ],
+        ]);
+        $variant = $item->variants()->create([
+            'variant_key' => 'base',
+            'variant_type' => 'base',
+            'variant_name' => 'Base',
+        ]);
+        $source = \App\Models\SeoValueSource::query()->create([
+            'slug' => 'rot_rocks_test',
+            'name' => 'Rot Rocks Test',
+            'priority' => 10,
+        ]);
+        \App\Models\SeoItemCurrentValue::query()->create([
+            'seo_item_variant_id' => $variant->id,
+            'seo_value_source_id' => $source->id,
+            'collected_at' => now(),
+            'changed_at' => now(),
+            'exist_count_raw' => '540',
+            'exist_count_normalized' => 540,
+            'value_raw' => '150000',
+            'value_normalized' => 150000,
+        ]);
+
+        $productHtml = (string) $this->get('http://www.sabex.lab/products/dragon-cannelloni')->assertOk()->getContent();
+        $this->assertStringContainsString('Value, Income &amp; Exist Count', $productHtml);
+        $this->assertDoesNotMatchRegularExpression('/pending market observation/i', (string) preg_replace('/<script\b[^>]*>.*?<\/script>/is', '', (string) $this->extractMetaDescription($productHtml)));
+        $metaDesc = $this->extractMetaDescription($productHtml);
+        $this->assertStringContainsString('income $200M/s', $metaDesc);
+        $this->assertStringContainsString('cost $200B', $metaDesc);
+        $this->assertLessThanOrEqual(155, mb_strlen($metaDesc));
+        $this->assertStringContainsString('How much does Dragon Cannelloni make and cost in Steal a Brainrot?', $productHtml);
+
+        $esHome = (string) $this->get('http://www.sabex.lab/es')->assertOk()->getContent();
+        $this->assertStringContainsString('<title>Existencias de Brainrots (Roba un Brainrot) | SABExistCount</title>', $esHome);
+
+        $esCalc = (string) $this->get('http://www.sabex.lab/es/steal-a-brainrot-trading-calculator')->assertOk()->getContent();
+        $this->assertStringContainsString('Roba un Brainrot', $esCalc);
+
+        $valuesHtml = (string) $this->get('http://www.sabex.lab/sab-value-list')->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/<title>(.*?)<\/title>/s', $valuesHtml, $valTitle));
+        $this->assertStringContainsString('Steal a Brainrot Values', html_entity_decode($valTitle[1]));
+        $this->assertLessThanOrEqual(60, mb_strlen(html_entity_decode($valTitle[1])));
+
+        $tradingHtml = (string) $this->get('http://www.sabex.lab/trading')->assertOk()->getContent();
+        $this->assertStringNotContainsString('What is a Steal a Brainrot exist count?', $tradingHtml);
+        $this->assertStringContainsString('How do I find fair Steal a Brainrot trades safely?', $tradingHtml);
+
+        $calcHtml = (string) $this->get('http://www.sabex.lab/steal-a-brainrot-trading-calculator')->assertOk()->getContent();
+        $this->assertStringContainsString('SAB Values List', $calcHtml);
+    }
+
+    private function extractMetaDescription(string $html): string
+    {
+        if (preg_match('/<meta\s+name="description"\s+content="([^"]*)"/i', $html, $m) === 1) {
+            return html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5);
+        }
+
+        return '';
+    }
 }

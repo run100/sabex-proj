@@ -207,9 +207,9 @@ class SabWikiPageTest extends TestCase
         $response = $this->get('/wiki');
 
         $response->assertOk();
-        $response->assertSee('Steal a Brainrot Wiki | SAB Values, Calculator &amp; Exist Count', false);
-        $response->assertSee('Steal a Brainrot Wiki with all Brainrots, rarity lists, SAB Values, trade calculator, and live exist counts. Check cost, income, updates, and FAQs.', false);
-        $response->assertSee('<h1 class="sab-wiki-title">Steal a Brainrot Wiki: SAB Values, Calculator &amp; Exist Count</h1>', false);
+        $response->assertSee('Steal a Brainrot Wiki (SAB Wiki) — Brainrots &amp; Values', false);
+        $response->assertSee('Explore the Steal a Brainrot Wiki (SAB Wiki): all 3 Brainrots, 19 Rebirths, mutations, traits, Lucky Blocks, Admin Abuse schedule, and trade values.', false);
+        $response->assertSee('<h1 class="sab-wiki-title">Steal a Brainrot Wiki (SAB Wiki)</h1>', false);
         $response->assertDontSee('sab-wiki-eyebrow', false);
         $response->assertSee('Use this Steal a Brainrot Wiki to browse every Brainrot rarity, then open SAB Values, the SAB Calculator, or SAB Exist Count tools to compare trade value, income, and supply across 3 published Brainrots.', false);
         $response->assertSee('3 published items · 8 rarity pages · Updated', false);
@@ -297,7 +297,7 @@ class SabWikiPageTest extends TestCase
 
         $catalog = $this->get('/wiki/all-brainrots');
         $catalog->assertOk();
-        $catalog->assertSee('All Brainrots in Steal a Brainrot | Cost, Income &amp; Exist Count', false);
+        $catalog->assertSee('Brainrots in Steal a Brainrot — Cost &amp; Income', false);
         $catalog->assertSee('<h1 class="sab-wiki-title">All Brainrots in Steal a Brainrot</h1>', false);
         $catalog->assertDontSee('$1M', false);
         $catalog->assertSee('$5K/s', false);
@@ -517,8 +517,8 @@ class SabWikiPageTest extends TestCase
         $this->assertStringContainsString('href="/wiki/all-brainrots"', $wikiHtml);
         $this->assertStringContainsString('href="/wiki/steal-a-brainrot-rebirth-list"', $wikiHtml);
         $this->assertStringContainsString('>Rebirth List</strong>', $wikiHtml);
-        $this->assertStringContainsString('Steal a Brainrot Wiki | SAB Values, Calculator &amp; Exist Count', $wikiHtml);
-        $this->assertStringContainsString('<h1 class="sab-wiki-title">Steal a Brainrot Wiki: SAB Values, Calculator &amp; Exist Count</h1>', $wikiHtml);
+        $this->assertStringContainsString('Steal a Brainrot Wiki (SAB Wiki) — Brainrots &amp; Values', $wikiHtml);
+        $this->assertStringContainsString('<h1 class="sab-wiki-title">Steal a Brainrot Wiki (SAB Wiki)</h1>', $wikiHtml);
         $this->assertStringContainsString('name="robots" content="index,follow,max-image-preview:large"', $wikiHtml);
         $this->assertStringNotContainsString('noindex', $wikiHtml);
 

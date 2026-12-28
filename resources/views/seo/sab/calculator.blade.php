@@ -79,6 +79,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>
       View Trades
     </a>
+    <a class="sab-calc-trade-pill" href="{{ $valueListHref }}">SAB Values List</a>
   </div>
 </div>
 @endif

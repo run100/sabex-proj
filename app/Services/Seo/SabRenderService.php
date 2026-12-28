@@ -629,8 +629,8 @@ class SabRenderService
             ['Why do some exist counts or images change?', 'Counts and images can change after game updates, new public leaks, source corrections, spawns, deletions, fusing, or community page edits. Treat the gallery as a current reference, not an official Roblox database.'],
         ],
 
-        'value_list_meta_title'       => 'Steal a Brainrot Value List ({month}) – Live Values',
-        'value_list_meta_description' => 'Check the latest Steal a Brainrot Value List (updated {month}) — Brainrot values, rarity rankings, mutation notes, and demand trends before you trade.',
+        'value_list_meta_title'       => 'Steal a Brainrot Values ({month}) – SAB Value List',
+        'value_list_meta_description' => 'Check live Steal a Brainrot values ({month}): SAB trading values, rarity tiers, mutation multipliers, demand, and daily value changes before you trade.',
         'value_list_h1'               => 'Steal a Brainrot Value List (Updated {month})',
         'value_list_intro'            => 'This page shows current value, previous value, change, demand, and trend for each tracked Brainrot. All data comes from the SAB Trading Calculator on this site. Previous values and movement are shown when history is available. These are community references — not official prices or guaranteed trade outcomes.',
         'value_list_table_h2'         => 'Brainrots with a listed value',
@@ -8939,6 +8939,33 @@ class SabRenderService
             ->get();
     }
 
+    /**
+     * Search-intent overrides for non-English landing pages, applied on top of stored sab-i18n.json.
+     *
+     * @var array<string, array<string, string>>
+     */
+    private const LOCALE_SEO_OVERRIDES = [
+        'es' => [
+            'meta_title' => 'Existencias de Brainrots (Roba un Brainrot) | SABExistCount',
+            'meta_description' => 'Consulta cuántas existencias de brainrots existen en Roba un Brainrot (Steal a Brainrot): rarezas, valores, mutaciones e historial actualizado.',
+            'hero_h1_prefix' => 'Existencias de Brainrots',
+            'hero_h1_cyan' => 'Roba un Brainrot',
+            'value_list_meta_title' => 'Valores de Roba un Brainrot ({month}) – SAB',
+            'value_list_meta_description' => 'Consulta los valores actualizados de Roba un Brainrot (Steal a Brainrot, {month}): precios de intercambio, demanda, mutaciones y tendencias.',
+        ],
+        'pt' => [
+            'meta_title' => 'Quantos Brainrots Existem (Roube um Brainrot) | SABExistCount',
+            'meta_description' => 'Confira quantas unidades de cada Brainrot existem em Roube um Brainrot (Steal a Brainrot): raridades, valores de troca, mutações e histórico.',
+            'value_list_meta_title' => 'Valores de Roube um Brainrot ({month}) – Lista SAB',
+        ],
+        'fr' => [
+            'meta_title' => 'Exist Count & Valeurs Steal a Brainrot | SABExistCount',
+        ],
+        'de' => [
+            'value_list_meta_title' => 'Steal a Brainrot Werte Liste ({month}) – Live SAB Werte',
+        ],
+    ];
+
     private function loadI18n(?SeoSite $site = null): array
     {
         $path = self::i18nStoragePath();
@@ -8952,7 +8979,7 @@ class SabRenderService
             return $this->i18nCache[$memoKey];
         }
 
-        $loaded = Cache::remember('sab:i18n:v1:'.sha1($memoKey), 3600, function () use ($path, $site): array {
+        $loaded = Cache::remember('sab:i18n:v2:'.sha1($memoKey), 3600, function () use ($path, $site): array {
             $base = [self::DEFAULT_LOCALE => self::I18N_EN];
             if (file_exists($path)) {
                 $stored = json_decode((string) file_get_contents($path), true);
@@ -8966,16 +8993,28 @@ class SabRenderService
                         if ($locale === self::DEFAULT_LOCALE || ! is_array($messages)) {
                             continue;
                         }
-                        $merged[$locale] = $this->sanitizeI18nTree(
+                        $sanitized = $this->sanitizeI18nTree(
                             array_merge(self::I18N_EN, $messages),
                             $merged[self::DEFAULT_LOCALE]
                         );
+                        if (isset(self::LOCALE_SEO_OVERRIDES[$locale])) {
+                            $sanitized = array_merge($sanitized, self::LOCALE_SEO_OVERRIDES[$locale]);
+                        }
+                        $merged[$locale] = $sanitized;
+                    }
+                    foreach (self::LOCALE_SEO_OVERRIDES as $locale => $overrides) {
+                        if (! isset($merged[$locale])) {
+                            $merged[$locale] = array_merge($merged[self::DEFAULT_LOCALE], $overrides);
+                        }
                     }
 
                     return $merged;
                 }
             }
             $base[self::DEFAULT_LOCALE] = $this->applySiteCopyOverrides($base[self::DEFAULT_LOCALE], $site);
+            foreach (self::LOCALE_SEO_OVERRIDES as $locale => $overrides) {
+                $base[$locale] = array_merge($base[self::DEFAULT_LOCALE], $overrides);
+            }
 
             return $base;
         });
@@ -9295,8 +9334,16 @@ class SabRenderService
     {
         $hasValue = $this->itemHasValueSignal($item);
         $hasRarity = self::canonicalRarityKey($item->rarity ?? null) !== '';
+        $stats = self::itemVerifiedGameStats($item);
+        $hasIncome = $stats['baseIncomeFormatted'] !== null;
 
-        if ($hasValue && $hasRarity) {
+        if ($hasValue && $hasIncome) {
+            $title = "{$displayName} Value, Income & Exist Count | Steal a Brainrot";
+        } elseif (! $hasValue && $hasIncome && $hasRarity) {
+            $title = "{$displayName} Income, Exist Count & Rarity | Steal a Brainrot";
+        } elseif (! $hasValue && $hasIncome) {
+            $title = "{$displayName} Income & Exist Count | Steal a Brainrot";
+        } elseif ($hasValue && $hasRarity) {
             $title = "{$displayName} Exist Count, Value & Rarity 2026 | Steal a Brainrot";
         } elseif ($hasRarity) {
             $title = "{$displayName} Exist Count & Rarity 2026 | Steal a Brainrot";
@@ -9321,6 +9368,13 @@ class SabRenderService
         $hasValue = $this->itemHasValueSignal($item);
         $stats = self::itemVerifiedGameStats($item);
 
+        if ($stats['baseIncomeFormatted'] !== null) {
+            $details[] = 'income ' . $stats['baseIncomeFormatted'];
+        }
+        if ($stats['baseCostFormatted'] !== null) {
+            $details[] = 'cost ' . $stats['baseCostFormatted'];
+        }
+
         if ($item->total_exists !== null || $this->itemHasEstimatedExistCount($item)) {
             $details[] = 'latest exist count';
         }
@@ -9330,17 +9384,9 @@ class SabRenderService
         }
 
         if ($hasValue) {
-            $details[] = 'value signal';
-        } else {
-            if ($stats['baseCostFormatted'] !== null) {
-                $details[] = 'base cost ' . $stats['baseCostFormatted'];
-            }
-            if ($stats['baseIncomeFormatted'] !== null) {
-                $details[] = 'base income ' . $stats['baseIncomeFormatted'];
-            }
-            if ($stats['obtainMethod'] !== null) {
-                $details[] = 'obtain method';
-            }
+            $details[] = 'trade value';
+        } elseif ($stats['obtainMethod'] !== null) {
+            $details[] = 'obtain method';
         }
 
         if (trim((string) ($item->local_image_url ?? $item->image_url ?? '')) !== '') {

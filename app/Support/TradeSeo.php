@@ -301,8 +301,8 @@ class TradeSeo
                 'a' => 'Create a free account, click "Post a Trade", pick the plushies you\'re offering and the ones you\'re looking for, then submit — your ad goes straight into the live list for other players to match.',
             ],
             [
-                'q' => 'What is a Steal a Brainrot exist count?',
-                'a' => 'An exist count is how many of a specific SAB plushie exist in the game. It\'s the main way players judge rarity and value before trading — lower exist count usually means rarer and more valuable.',
+                'q' => 'How do I find fair Steal a Brainrot trades safely?',
+                'a' => 'Compare both sides in the W/F/L calculator before accepting, review live trade values and exist counts, and never click off-site links or share your Roblox password.',
             ],
             [
                 'q' => 'How do I check if a SAB trade is a win, fair or loss (W/F/L)?',

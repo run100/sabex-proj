@@ -970,6 +970,20 @@
       $faqQ0Answer = '<strong>Valuation pending market observation.</strong> Community trade value for ' . e($displayName) . ' has not been confirmed yet.' . $inGameSentence . (!empty($calculatorBrainrot) ? ' Use ' . $faqCalculatorLink . ' to compare income output while trade pricing stabilizes.' : '');
   }
 
+  // ── Q_income: How much does [name] make and/or cost? ─────────────────────
+  $faqIncomeQuestion = null;
+  $faqIncomeAnswer = null;
+  if ($baseIncomeFmt !== null && $baseCostFmt !== null) {
+      $faqIncomeQuestion = 'How much does ' . $displayName . ' make and cost in Steal a Brainrot?';
+      $faqIncomeAnswer = 'In Steal a Brainrot, <strong>' . e($displayName) . '</strong> makes <strong>' . e($baseIncomeFmt) . '</strong> base income and costs <strong>' . e($baseCostFmt) . '</strong>' . ($paybackFmt !== null ? ' (base payback time: <strong>' . e($paybackFmt) . '</strong>)' : '') . '. Mutations can multiply base income up to 14x.';
+  } elseif ($baseIncomeFmt !== null) {
+      $faqIncomeQuestion = 'How much does ' . $displayName . ' make in Steal a Brainrot?';
+      $faqIncomeAnswer = 'In Steal a Brainrot, <strong>' . e($displayName) . '</strong> generates <strong>' . e($baseIncomeFmt) . '</strong> base income. Mutations can multiply base income up to 14x.';
+  } elseif ($baseCostFmt !== null) {
+      $faqIncomeQuestion = 'How much does ' . $displayName . ' cost in Steal a Brainrot?';
+      $faqIncomeAnswer = 'In Steal a Brainrot, <strong>' . e($displayName) . '</strong> has a verified base cost of <strong>' . e($baseCostFmt) . '</strong>.';
+  }
+
   // ── Q1: How many [name] exist? ───────────────────────────────────────────
   // Skip entirely when no exist data exists — avoids 157 identical "unknown" answers.
   $faqQ1Answer = null;
@@ -1048,6 +1062,9 @@
   $faqPairs = [];
   if ($faqQ0Answer !== null) {
       $faqPairs[] = ['What is the ' . $displayName . ' value in Steal a Brainrot?', $faqQ0Answer];
+  }
+  if ($faqIncomeQuestion !== null && $faqIncomeAnswer !== null) {
+      $faqPairs[] = [$faqIncomeQuestion, $faqIncomeAnswer];
   }
   if ($faqQ1Answer !== null) {
       $faqPairs[] = ['How many ' . $displayName . ' exist in Steal a Brainrot?', $faqQ1Answer];
