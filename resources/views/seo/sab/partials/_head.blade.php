@@ -53,14 +53,24 @@
   gtag('config', 'G-XL8FPK8RZK');
   (function(){
     function loadGtag(){
+      if (window.__sabGtagLoaded) return;
+      window.__sabGtagLoaded = true;
       var s = document.createElement('script');
+      s.async = true;
       s.src = 'https://www.googletagmanager.com/gtag/js?id=G-XL8FPK8RZK';
       document.head.appendChild(s);
     }
-    if ('requestIdleCallback' in window) {
-      requestIdleCallback(loadGtag);
+    function scheduleGtag(){
+      if ('requestIdleCallback' in window) {
+        window.requestIdleCallback(loadGtag, { timeout: 3000 });
+      } else {
+        window.setTimeout(loadGtag, 2000);
+      }
+    }
+    if (document.readyState === 'complete') {
+      scheduleGtag();
     } else {
-      setTimeout(loadGtag, 2000);
+      window.addEventListener('load', scheduleGtag, { once: true });
     }
   })();
 </script>

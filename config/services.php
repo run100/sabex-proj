@@ -48,4 +48,10 @@ return [
         'seasonal_theme' => env('SAB_SEASONAL_THEME', 'auto'),
     ],
 
+    'scraper_api' => [
+        'key' => env('SCRAPER_API_KEY'),
+        'url' => env('SCRAPER_API_URL', 'https://api.scraperapi.com'),
+        'timeout' => (int) env('SCRAPER_API_TIMEOUT', 75),
+    ],
+
 ];

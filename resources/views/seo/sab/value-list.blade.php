@@ -445,13 +445,32 @@
       });
     };
 
-    const update = ({ resetVisible = false } = {}) => {
+    let renderSeq = 0;
+
+    const yieldToPaint = fn => {
+      const seq = ++renderSeq;
+      const run = () => {
+        if (seq === renderSeq) fn();
+      };
+      if (typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(() => window.setTimeout(run, 0));
+      } else {
+        window.setTimeout(run, 0);
+      }
+    };
+
+    const update = ({ resetVisible = false, appendFrom = null } = {}) => {
       const filtered = filteredRows();
       if (resetVisible) visibleCount = Math.min(PER_PAGE, filtered.length);
       visibleCount = Math.min(Math.max(visibleCount, 0), filtered.length);
       const slice = filtered.slice(0, visibleCount);
       if (grid) {
-        grid.innerHTML = slice.map((row, idx) => cardHtml(row, idx)).join('');
+        if (appendFrom !== null && grid.children.length === appendFrom && visibleCount > appendFrom) {
+          const batchHtml = filtered.slice(appendFrom, visibleCount).map((row, i) => cardHtml(row, appendFrom + i)).join('');
+          grid.insertAdjacentHTML('beforeend', batchHtml);
+        } else {
+          grid.innerHTML = slice.map((row, idx) => cardHtml(row, idx)).join('');
+        }
       }
       if (count) {
         count.innerHTML = `<strong class="sab-vl-meta-num">${filtered.length.toLocaleString()}</strong> matches`;
@@ -497,21 +516,27 @@
 
     document.querySelectorAll('[data-demand-filter]').forEach(btn => {
       btn.addEventListener('click', () => {
-        ensureDataLoaded().then(ok => {
-          if (!ok) return;
-          demandFilter = btn.getAttribute('data-demand-filter') || 'ALL';
-          setChipActive('demand', demandFilter);
-          update({ resetVisible: true });
+        const nextDemand = btn.getAttribute('data-demand-filter') || 'ALL';
+        demandFilter = nextDemand;
+        setChipActive('demand', demandFilter);
+        yieldToPaint(() => {
+          ensureDataLoaded().then(ok => {
+            if (!ok) return;
+            update({ resetVisible: true });
+          });
         });
       });
     });
     document.querySelectorAll('[data-trend-filter]').forEach(btn => {
       btn.addEventListener('click', () => {
-        ensureDataLoaded().then(ok => {
-          if (!ok) return;
-          trendFilter = btn.getAttribute('data-trend-filter') || 'ALL';
-          setChipActive('trend', trendFilter);
-          update({ resetVisible: true });
+        const nextTrend = btn.getAttribute('data-trend-filter') || 'ALL';
+        trendFilter = nextTrend;
+        setChipActive('trend', trendFilter);
+        yieldToPaint(() => {
+          ensureDataLoaded().then(ok => {
+            if (!ok) return;
+            update({ resetVisible: true });
+          });
         });
       });
     });
@@ -521,23 +546,28 @@
     input?.addEventListener('input', () => {
       if (searchTimer) clearTimeout(searchTimer);
       searchTimer = setTimeout(() => {
+        yieldToPaint(() => {
+          ensureDataLoaded().then(ok => {
+            if (!ok) return;
+            update({ resetVisible: true });
+          });
+        });
+      }, 150);
+    });
+    sortSelect?.addEventListener('change', () => {
+      yieldToPaint(() => {
         ensureDataLoaded().then(ok => {
           if (!ok) return;
           update({ resetVisible: true });
         });
-      }, 100);
-    });
-    sortSelect?.addEventListener('change', () => {
-      ensureDataLoaded().then(ok => {
-        if (!ok) return;
-        update({ resetVisible: true });
       });
     });
     loadMoreBtn?.addEventListener('click', () => {
       ensureDataLoaded().then(ok => {
         if (!ok) return;
+        const prevCount = visibleCount;
         visibleCount += PER_PAGE;
-        update();
+        update({ appendFrom: prevCount });
       });
     });
   })();

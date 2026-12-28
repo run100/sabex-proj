@@ -492,6 +492,27 @@ class SabPageSpeedOptimizationTest extends TestCase
         $this->assertFalse(\App\Support\SabSeasonalTheme::isChristmas(null, \Illuminate\Support\Carbon::create(2027, 1, 6)));
     }
 
+    public function test_mobile_inp_and_lcp_optimizations_are_present(): void
+    {
+        $chromeCss = (string) File::get(public_path('static/css/sab-chrome.css'));
+        $this->assertMatchesRegularExpression('/@media\s*\(max-width:\s*767px\)\s*\{\s*\.sab-xmas-snow\s*\{\s*display:\s*none;/s', $chromeCss);
+
+        $listsCss = (string) File::get(public_path('static/css/sab-lists.css'));
+        $this->assertStringContainsString('content-visibility:auto', $listsCss);
+
+        $homeHtml = (string) $this->get('http://www.sabex.lab/')->assertOk()->getContent();
+        $this->assertStringContainsString('window.__sabGtagLoaded', $homeHtml);
+        $this->assertStringContainsString("window.addEventListener('load', scheduleGtag, { once: true })", $homeHtml);
+        $this->assertStringContainsString('fetchpriority="low"', $homeHtml);
+        $this->assertStringContainsString("tbody.insertAdjacentHTML('beforeend'", $homeHtml);
+        $this->assertStringContainsString('yieldToPaint', $homeHtml);
+        $this->assertStringContainsString('adsbygoogle.js?client=ca-pub-4457622474147266', $homeHtml);
+
+        $vlHtml = (string) $this->get('http://www.sabex.lab/sab-value-list')->assertOk()->getContent();
+        $this->assertStringContainsString("grid.insertAdjacentHTML('beforeend'", $vlHtml);
+        $this->assertStringContainsString('yieldToPaint', $vlHtml);
+    }
+
     private function extractResponseBytes(TestResponse $response): string
     {
         if ($response->baseResponse instanceof BinaryFileResponse) {

@@ -40,6 +40,7 @@ class SabExistCountSyncService
 
     public function __construct(
         private readonly SabCanonicalExistCountService $canonical,
+        private readonly ?SabFandomHttpClient $fandomHttp = null,
     ) {}
 
     /**
@@ -454,16 +455,20 @@ class SabExistCountSyncService
      */
     private function fetchMediaWikiPages(array $titles, int $timeout): array
     {
-        $response = Http::timeout($timeout)
-            ->withHeaders(['User-Agent' => self::USER_AGENT])
-            ->get(self::FANDOM_API, [
+        $client = $this->fandomHttp ?? app(SabFandomHttpClient::class);
+        $response = $client->getJson(
+            self::FANDOM_API,
+            [
                 'action' => 'query',
                 'titles' => implode('|', $titles),
                 'prop' => 'revisions',
                 'rvprop' => 'timestamp|content',
                 'rvslots' => 'main',
                 'format' => 'json',
-            ]);
+            ],
+            $timeout,
+            ['User-Agent' => self::USER_AGENT],
+        );
 
         if (! $response->successful()) {
             throw new \RuntimeException('Fandom API request failed with HTTP '.$response->status());

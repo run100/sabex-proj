@@ -26,6 +26,7 @@ final class SabAdminAbuseAutoCollectorService
 
     public function __construct(
         private readonly SabWikiAdminAbuseScheduleService $scheduleService,
+        private readonly ?SabFandomHttpClient $fandomHttp = null,
     ) {}
 
     /**
@@ -56,16 +57,21 @@ final class SabAdminAbuseAutoCollectorService
 
         $wikitext = '';
         try {
-            $response = Http::acceptJson()
-                ->retry(2, 500)
-                ->timeout($timeoutSeconds)
-                ->get(self::UPDATES_API, [
+            $client = $this->fandomHttp ?? app(SabFandomHttpClient::class);
+            $response = $client->getJson(
+                self::UPDATES_API,
+                [
                     'action' => 'parse',
                     'page' => 'Updates',
                     'prop' => 'wikitext',
                     'format' => 'json',
                     'formatversion' => 2,
-                ]);
+                ],
+                $timeoutSeconds,
+                [],
+                2,
+                500,
+            );
             if (! $response->successful()) {
                 throw new \RuntimeException('HTTP '.$response->status());
             }

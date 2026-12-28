@@ -515,6 +515,19 @@
     let dataLoaded = !DATA_URL;
     let loadPromise = null;
     let searchTimer = null;
+    let renderSeq = 0;
+
+    const yieldToPaint = fn => {
+      const seq = ++renderSeq;
+      const run = () => {
+        if (seq === renderSeq) fn();
+      };
+      if (typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(() => window.setTimeout(run, 0));
+      } else {
+        window.setTimeout(run, 0);
+      }
+    };
 
     tbody?.addEventListener('click', event => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
@@ -577,7 +590,7 @@
       return `<tr class="sab-rarity-row ${badge} transition-colors${canOpen ? ' cursor-pointer' : ''}" data-search="${esc(row.q || '')}" data-rarity="${esc(rarity)}" data-is-new="${row.nw ? '1' : '0'}" data-sort-exist="${esc(row.e ?? '')}" data-sort-tier="${esc(row.tier ?? 2)}"${canOpen ? ` data-row-href="${esc(href)}"` : ''}><td class="sab-col-brainrot pl-2.5 pr-2.5 py-2 sm:px-4 sm:py-3 font-medium align-top">${linkOpen}${thumb}<div class="min-w-0 flex-1 overflow-hidden">${nameBlock}</div>${linkClose}</td><td class="sab-col-rarity px-2 py-2 sm:px-4 sm:py-3 hidden sm:table-cell align-top">${row.rl ? `<span class="brainrot-rarity-pill brainrot-table-rarity inline-flex items-center ${badge}">${esc(row.rl)}</span>` : '<span class="text-slate-600">—</span>'}</td><td class="sab-col-count sab-count-cell px-2 py-2 sm:px-4 sm:py-3 font-mono align-top tabular-nums text-sm leading-tight whitespace-nowrap">${countCell}</td><td class="sab-col-mut sab-mut-cell px-2 py-2 sm:px-4 sm:py-3 align-top font-mono tabular-nums text-sm leading-tight">${mutationCell}</td><td class="px-2 py-2 sm:px-4 sm:py-3 hidden md:table-cell align-top">${signal}</td></tr>`;
     };
 
-    const update = () => {
+    const update = ({ appendFrom = null } = {}) => {
       const q = normalize(input?.value || '');
       const filtered = rows.filter(row => {
         const matchQ = !q || normalize(row.q || '').includes(q);
@@ -587,7 +600,12 @@
 
       const limit = Math.min(visibleLimit, filtered.length);
       if (tbody) {
-        tbody.innerHTML = filtered.slice(0, limit).map((row, idx) => rowHtml(row, idx)).join('');
+        if (appendFrom !== null && tbody.children.length === appendFrom && limit > appendFrom) {
+          const batchHtml = filtered.slice(appendFrom, limit).map((row, i) => rowHtml(row, appendFrom + i)).join('');
+          tbody.insertAdjacentHTML('beforeend', batchHtml);
+        } else {
+          tbody.innerHTML = filtered.slice(0, limit).map((row, idx) => rowHtml(row, idx)).join('');
+        }
       }
 
       const total = rows.length;
@@ -704,31 +722,37 @@
 
     tagBtns.forEach(btn => {
       btn.addEventListener('click', () => {
-        ensureDataLoaded().then(ok => {
-          if (!ok) return;
-          activeTag = btn.dataset.tag;
-          visibleLimit = defaultLimit;
-          if (input && normalize(input.value) === 'new') {
-            input.value = '';
-          }
-          tagBtns.forEach(b => {
-            b.dataset.active = b === btn ? 'true' : 'false';
+        tagBtns.forEach(b => {
+          b.dataset.active = b === btn ? 'true' : 'false';
+        });
+        yieldToPaint(() => {
+          ensureDataLoaded().then(ok => {
+            if (!ok) return;
+            activeTag = btn.dataset.tag;
+            visibleLimit = defaultLimit;
+            if (input && normalize(input.value) === 'new') {
+              input.value = '';
+            }
+            update();
           });
-          update();
         });
       });
     });
 
     if (newSearchBtn) {
       newSearchBtn.addEventListener('click', () => {
-        ensureDataLoaded().then(ok => {
-          if (!ok) return;
-          if (input) {
-            input.value = normalize(input.value) === 'new' ? '' : 'new';
-            input.focus();
-          }
-          visibleLimit = defaultLimit;
-          update();
+        const nextIsNew = normalize(input?.value || '') !== 'new';
+        newSearchBtn.dataset.active = nextIsNew ? 'true' : 'false';
+        yieldToPaint(() => {
+          ensureDataLoaded().then(ok => {
+            if (!ok) return;
+            if (input) {
+              input.value = nextIsNew ? 'new' : '';
+              input.focus();
+            }
+            visibleLimit = defaultLimit;
+            update();
+          });
         });
       });
     }
@@ -736,17 +760,20 @@
     toggle?.addEventListener('click', () => {
       ensureDataLoaded().then(ok => {
         if (!ok) return;
+        const prevLimit = visibleLimit;
         visibleLimit += LOAD_STEP;
-        update();
+        update({ appendFrom: prevLimit });
       });
     });
 
     sortBtns.forEach(btn => {
       btn.addEventListener('click', () => {
-        ensureDataLoaded().then(ok => {
-          if (!ok) return;
-          visibleLimit = defaultLimit;
-          sortRows(btn.dataset.sortKey);
+        yieldToPaint(() => {
+          ensureDataLoaded().then(ok => {
+            if (!ok) return;
+            visibleLimit = defaultLimit;
+            sortRows(btn.dataset.sortKey);
+          });
         });
       });
     });
@@ -758,12 +785,14 @@
     input?.addEventListener('input', () => {
       if (searchTimer) clearTimeout(searchTimer);
       searchTimer = setTimeout(() => {
-        ensureDataLoaded().then(ok => {
-          if (!ok) return;
-          visibleLimit = defaultLimit;
-          update();
+        yieldToPaint(() => {
+          ensureDataLoaded().then(ok => {
+            if (!ok) return;
+            visibleLimit = defaultLimit;
+            update();
+          });
         });
-      }, 100);
+      }, 150);
     });
 
     syncInitialUi();

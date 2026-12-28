@@ -26,6 +26,10 @@ final class SabWikiAdminAbuseScheduleService
 
     private const DEFAULT_TTL_HOURS = 12;
 
+    public function __construct(
+        private readonly ?SabFandomHttpClient $fandomHttp = null,
+    ) {}
+
     /**
      * Player-facing timezone rows for the next stored occurrence. Labels stay
      * short; IANA IDs do the DST math.
@@ -102,16 +106,21 @@ final class SabWikiAdminAbuseScheduleService
             'taco_tuesday' => [self::TACO_TUESDAY_API, 'Taco Tuesday'],
         ] as $key => [$endpoint, $page]) {
             try {
-                $response = Http::acceptJson()
-                    ->retry(2, 500)
-                    ->timeout($timeoutSeconds)
-                    ->get($endpoint, [
+                $client = $this->fandomHttp ?? app(SabFandomHttpClient::class);
+                $response = $client->getJson(
+                    $endpoint,
+                    [
                         'action' => 'parse',
                         'page' => $page,
                         'prop' => 'wikitext|text|categories',
                         'format' => 'json',
                         'formatversion' => 2,
-                    ]);
+                    ],
+                    $timeoutSeconds,
+                    [],
+                    2,
+                    500,
+                );
                 if (! $response->successful()) {
                     throw new \RuntimeException('HTTP '.$response->status());
                 }

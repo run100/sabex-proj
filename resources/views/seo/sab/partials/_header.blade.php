@@ -71,8 +71,8 @@
     <div class="sab-xmas-decor__glow"></div>
     <div class="sab-xmas-decor__frost"></div>
     <div class="sab-xmas-decor__lights"></div>
-    <img src="/static/img/christmas-bough.svg" alt="" width="154" height="36" decoding="async" draggable="false" class="sab-xmas-decor__bough sab-xmas-decor__bough--left" />
-    <img src="/static/img/christmas-bough.svg" alt="" width="198" height="47" decoding="async" draggable="false" class="sab-xmas-decor__bough sab-xmas-decor__bough--right" />
+    <img src="/static/img/christmas-bough.svg" alt="" width="154" height="36" decoding="async" fetchpriority="low" draggable="false" class="sab-xmas-decor__bough sab-xmas-decor__bough--left" />
+    <img src="/static/img/christmas-bough.svg" alt="" width="198" height="47" decoding="async" fetchpriority="low" draggable="false" class="sab-xmas-decor__bough sab-xmas-decor__bough--right" />
   </div>
   @endif
   <div class="sab-site-header__bar max-w-7xl mx-auto px-4">

@@ -21,6 +21,10 @@ class SabWikiMissingItemsService
 
     private const USER_AGENT = 'sabexistcount-wiki-missing/1.1';
 
+    public function __construct(
+        private readonly ?SabFandomHttpClient $fandomHttp = null,
+    ) {}
+
     /** @var list<string> */
     private const EXCLUDED_CATEGORIES = [
         'upcoming',
@@ -1814,10 +1818,16 @@ class SabWikiMissingItemsService
      */
     private function api(array $params, int $timeout): array
     {
-        $response = Http::withHeaders([
-            'User-Agent' => self::USER_AGENT,
-            'Accept' => 'application/json',
-        ])->timeout($timeout)->get(self::API, $params + ['format' => 'json']);
+        $client = $this->fandomHttp ?? app(SabFandomHttpClient::class);
+        $response = $client->getJson(
+            self::API,
+            $params + ['format' => 'json'],
+            $timeout,
+            [
+                'User-Agent' => self::USER_AGENT,
+                'Accept' => 'application/json',
+            ],
+        );
 
         if (! $response->successful()) {
             throw new \RuntimeException('Fandom HTTP '.$response->status());

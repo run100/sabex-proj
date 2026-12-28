@@ -910,6 +910,16 @@
     from { transform: translate3d(0, 0, 0); }
     to { transform: translate3d(-14px, 220px, 0); }
   }
+  @media (max-width: 767px) {
+    .sab-xmas-snow {
+      display: none;
+    }
+    .sab-xmas-snow::before,
+    .sab-xmas-snow::after {
+      animation: none;
+      will-change: auto;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     .sab-xmas-decor__lights,
     .sab-xmas-decor__bough,
