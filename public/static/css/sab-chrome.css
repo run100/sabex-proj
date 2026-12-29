@@ -518,6 +518,13 @@
     label.sab-language-switch--mobile {
       display: none;
     }
+    .sab-mobile-quick-nav {
+      gap: .25rem;
+    }
+    .sab-mobile-quick-nav__link {
+      padding: .25rem .45rem;
+      font-size: .75rem;
+    }
   }
   .sab-language-switch {
     align-items: center;

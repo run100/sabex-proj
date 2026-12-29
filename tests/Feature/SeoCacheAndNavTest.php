@@ -303,6 +303,12 @@ class SeoCacheAndNavTest extends TestCase
         $this->assertStringContainsString('.sab-nav-dot', $chromeCss);
         $this->assertStringContainsString('.sab-wiki-nav__menu', $chromeCss);
         $this->assertStringContainsString('.sab-mobile-quick-nav', $chromeCss);
+        $this->assertSame(1, preg_match('/<nav class="sab-mobile-quick-nav[^>]*>(.*?)<\/nav>/s', $headerView, $quickNav));
+        $this->assertStringContainsString('>Values</a>', $quickNav[1]);
+        $this->assertStringNotContainsString('>SAB Values</a>', $quickNav[1]);
+        $this->assertSame(1, preg_match('/@media\s*\(max-width:\s*479px\)\s*\{(.*?)\n  \}/s', $chromeCss, $mobile479));
+        $this->assertStringContainsString('.sab-mobile-quick-nav__link', $mobile479[1]);
+        $this->assertStringContainsString('font-size: .75rem;', $mobile479[1]);
         $this->assertStringContainsString('.sab-wiki-drawer__lang', $chromeCss);
         $this->assertStringContainsString('@media (min-width: 960px)', $chromeCss);
         $this->assertStringContainsString('.sab-nav-auth__loading', $chromeCss);

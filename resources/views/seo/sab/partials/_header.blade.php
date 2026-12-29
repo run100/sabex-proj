@@ -218,7 +218,7 @@
   </div>
   <nav class="sab-mobile-quick-nav max-w-7xl mx-auto px-3" aria-label="Quick navigation">
     <a href="{{ $calcHref }}" class="sab-mobile-quick-nav__link{{ $calcActive ? ' is-active' : '' }}" @if($calcActive) aria-current="page" @endif>{{ $t['nav_calculator'] ?? 'Calculator' }}</a>
-    <a href="{{ $valuesHref }}" class="sab-mobile-quick-nav__link{{ $valuesActive ? ' is-active' : '' }}" @if($valuesActive) aria-current="page" @endif>{{ $t['nav_value_list'] ?? 'Values' }}</a>
+    <a href="{{ $valuesHref }}" class="sab-mobile-quick-nav__link{{ $valuesActive ? ' is-active' : '' }}" @if($valuesActive) aria-current="page" @endif>Values</a>
     @if(empty($calculatorOnly))
     <a href="{{ $adminAbuseHref }}" class="sab-mobile-quick-nav__link sab-mobile-quick-nav__link--badge{{ $adminAbuseActive ? ' is-active' : '' }}" @if($adminAbuseActive) aria-current="page" @endif><span class="sab-nav-dot" aria-hidden="true"></span>Admin Abuse</a>
     @endif
