@@ -115,7 +115,7 @@
     if (!root) return;
     if (!user) {
       root.innerHTML =
-        '<a href="' + escapeHtml(loginHref(root)) + '" class="sab-nav-auth__signin" data-nav-sign-in>Login</a>';
+        '<a href="' + escapeHtml(loginHref(root)) + '" class="sab-nav-auth__signin" data-nav-sign-in rel="nofollow">Login</a>';
       return;
     }
     var name = escapeHtml(displayName(user));
@@ -142,7 +142,7 @@
   function renderDrawer(root, user, unread) {
     if (!root) return;
     if (!user) {
-      root.innerHTML = drawerLink(loginHref(document.querySelector('[data-nav-auth]')), 'login', 'Login', ' data-nav-sign-in');
+      root.innerHTML = drawerLink(loginHref(document.querySelector('[data-nav-auth]')), 'login', 'Login', ' data-nav-sign-in rel="nofollow"');
       return;
     }
     var name = escapeHtml(displayName(user));
@@ -208,6 +208,15 @@
     var signIn = event.target.closest('[data-nav-sign-in]');
     if (signIn && openAuthModal()) {
       event.preventDefault();
+      return;
+    }
+    var robloxStart = event.target.closest('[data-roblox-start-url]');
+    if (robloxStart) {
+      var targetUrl = robloxStart.getAttribute('data-roblox-start-url');
+      if (targetUrl) {
+        event.preventDefault();
+        window.location.assign(targetUrl);
+      }
       return;
     }
     var modal = authModalEl();

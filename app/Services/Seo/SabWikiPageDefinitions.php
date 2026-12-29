@@ -313,8 +313,8 @@ final class SabWikiPageDefinitions
                 ],
             ],
             self::RARITY_PAGE_SLUGS['secret'] => [
-                'title' => 'All Secret Brainrots in Steal a Brainrot | Exist Count',
-                'description' => $listed.' published Secret Brainrots with stored cost, income, exist count, and trade value. Secret is a label, not a guaranteed low supply.',
+                'title' => 'All Secret Brainrots in SAB — Values & Exist Count List',
+                'description' => $listed.' published Secret Brainrots in Steal a Brainrot with live trade values, exist count, income, and cost. Compare supply and rarity signals before trading.',
                 'h1' => 'All Secret Brainrots',
                 'lead' => $listed.' published Secret Brainrots. Secret often covers event or limited items; exist count and trade value still have to be checked on the row.',
                 'og_alt' => 'Secret Brainrot list with exist count and trade value.',
@@ -398,8 +398,8 @@ final class SabWikiPageDefinitions
                 ],
             ],
             self::RARITY_PAGE_SLUGS['rare'] => [
-                'title' => 'All Rare Brainrots in Steal a Brainrot | Cost & Income',
-                'description' => $listed.' published Rare Brainrots with stored cost, income, exist count, and trade value. Rare sits above Common. Missing values stay Unknown.',
+                'title' => 'All Rare Brainrots in SAB — Values, Income & Exist Count',
+                'description' => $listed.' published Rare Brainrots in Steal a Brainrot with stored cost, income, exist count, and trade values. Compare early-game tiers before trading.',
                 'h1' => 'All Rare Brainrots',
                 'lead' => $listed.' published Rare Brainrots. Rare sits above Common; exist count and trade value still have to be checked on the row.',
                 'og_alt' => 'Rare Brainrot list with cost and income.',
@@ -548,8 +548,8 @@ final class SabWikiPageDefinitions
                 ],
             ],
             self::PAGE_WIKI_REBIRTHS => [
-                'title' => 'Steal a Brainrot Rebirth List ({month}) — All 19 Levels',
-                'description' => 'All 19 Steal a Brainrot Rebirth requirements and rewards, including cash, Brainrots, multipliers, floors, Rebirth 19, and max Rebirth tips. Updated {month}.',
+                'title' => 'Steal a Brainrot (SAB) Rebirth List: 19 Requirements ({month})',
+                'description' => 'Complete Steal a Brainrot (SAB) Rebirth 1–19 requirements and rewards: cash, required Brainrots, multipliers, floor unlocks, and max Rebirth tips. Updated {month}.',
                 'h1' => 'Steal a Brainrot Rebirth List — All 19 Levels',
                 'lead' => 'Check the cash, Brainrot, and rarity for Rebirth 1–19 before you reset. Compare the multiplier, starting cash, and floor unlocks, then use SAB Exist Count and SAB Values if the required copy is hard to replace.',
                 'og_alt' => 'Steal a Brainrot Rebirth list with all 19 requirements and rewards.',

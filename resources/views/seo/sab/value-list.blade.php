@@ -195,9 +195,8 @@
         ? (float) ($row['cvn'] ?? $row['currentValue'])
         : null;
       $tag = $canOpenProduct ? 'a' : 'div';
-      $hrefAttr = $canOpenProduct ? ' href="'.e($productUrl).'"' : '';
     @endphp
-    <{{ $tag }} class="sab-vl-card"{{ $hrefAttr }}>
+    <{{ $tag }} class="sab-vl-card"@if($canOpenProduct) href="{{ $productUrl }}"@endif>
       <div class="sab-vl-card__head">
         <div class="sab-vl-card__thumb">
           @if(!empty($row['img'] ?? $row['imageSrc'] ?? null))
@@ -267,6 +266,15 @@
   </div>
 
   <p class="text-xs text-slate-500 mt-4">{{ $t['value_list_updated'] }}</p>
+  @php
+    $vlEnglishPrefix = rtrim((string) ($productUrlPrefix ?? (str_starts_with((string) ($urlPrefix ?? ''), '/seo/sab/preview') ? '/seo/sab/preview' : '')), '/');
+  @endphp
+  <nav class="mt-4 flex flex-wrap items-center gap-2 text-xs text-slate-400" aria-label="Related Wiki">
+    <span class="font-semibold text-slate-300">Related Wiki:</span>
+    <a href="{{ $vlEnglishPrefix }}/{{ \App\Services\Seo\SabWikiPageDefinitions::RARITY_PAGE_SLUGS['secret'] }}" class="rounded-full border border-white/10 bg-slate-900/70 px-3 py-1 font-semibold text-cyan-300 hover:border-cyan-400/50 hover:text-cyan-200">All Secret Brainrots</a>
+    <a href="{{ $vlEnglishPrefix }}/{{ \App\Services\Seo\SabWikiPageDefinitions::RARITY_PAGE_SLUGS['rare'] }}" class="rounded-full border border-white/10 bg-slate-900/70 px-3 py-1 font-semibold text-cyan-300 hover:border-cyan-400/50 hover:text-cyan-200">All Rare Brainrots</a>
+    <a href="{{ $vlEnglishPrefix }}/{{ \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_REBIRTHS }}" class="rounded-full border border-white/10 bg-slate-900/70 px-3 py-1 font-semibold text-cyan-300 hover:border-cyan-400/50 hover:text-cyan-200">Rebirth List (1–19)</a>
+  </nav>
 </section>
 
 <section id="faq" class="mb-16 scroll-mt-20">

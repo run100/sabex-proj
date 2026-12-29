@@ -62,15 +62,15 @@
     }
     function scheduleGtag(){
       if ('requestIdleCallback' in window) {
-        window.requestIdleCallback(loadGtag, { timeout: 3000 });
+        window.requestIdleCallback(loadGtag, { timeout: 1500 });
       } else {
-        window.setTimeout(loadGtag, 2000);
+        window.setTimeout(loadGtag, 1200);
       }
     }
-    if (document.readyState === 'complete') {
-      scheduleGtag();
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', scheduleGtag, { once: true });
     } else {
-      window.addEventListener('load', scheduleGtag, { once: true });
+      scheduleGtag();
     }
   })();
 </script>

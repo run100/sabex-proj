@@ -573,8 +573,8 @@ class SabRenderService
         'meta_description'    => 'Check updated SAB exist count data for Steal a Brainrot, including rarity tiers, value trends, mutation variants, and update history in one simple tracker.',
         'meta_keywords'       => '',
 
-        'exist_counts_list_meta_title'       => 'Steal a Brainrot Exist Count List ({month}) | SAB Brainrots',
-        'exist_counts_list_meta_description' => 'Updated Steal a Brainrot exist count list ({month}) for all SAB brainrots. Search by name or rarity, compare supply signals, and check item variants.',
+        'exist_counts_list_meta_title'       => 'SAB Exist Count Supply Table ({month}) — Full Rarity List',
+        'exist_counts_list_meta_description' => 'Sortable Steal a Brainrot supply table ({month}) by rarity tier. Filter all tracked SAB brainrots, compare confirmed vs estimated supply, and open the live tracker.',
         'exist_counts_list_h1'               => 'Steal a Brainrot Exist Count List (Updated {month})',
         'exist_counts_list_h1_prefix'        => 'Steal a Brainrot',
         'exist_counts_list_h1_cyan'          => 'Exist Count List (Updated {month})',
@@ -612,8 +612,8 @@ class SabRenderService
         'exist_counts_list_faq_q8' => 'How does exist count affect trade value?',
         'exist_counts_list_faq_a8' => 'Lower exist count usually supports higher trade interest, and a count that keeps falling can feel scarcer than one that is rising. Mutation and trait rarity can stack on top of supply. Use the {calculator_link} with this list — and the {value_list_link} when you need price context — before accepting a trade.',
 
-        'exist_count_gallery_meta_title'       => 'Steal a Brainrot Exist Count Gallery | SabExistCount',
-        'exist_count_gallery_meta_description' => 'Browse the Steal a Brainrot exist count gallery with local images, rarity filters, and timely updates for SAB Brainrot exist count references.',
+        'exist_count_gallery_meta_title'       => 'Steal a Brainrot Exist Count Proof & Screenshots Gallery',
+        'exist_count_gallery_meta_description' => 'Browse verified Steal a Brainrot exist count screenshots and visual proof cards by rarity tier, with quick links to the live SAB exist count tracker.',
         'exist_count_gallery_h1'               => 'Steal a Brainrot Exist Count Gallery',
         'exist_count_gallery_intro'            => 'A visual gallery for Brainrots listed on the public Exist Counts gallery. Filter by rarity and open any image for a larger view.',
         'exist_count_gallery_update_note'      => 'SABExistCount.com is an independent Steal a Brainrot exist count website. Gallery images and exist count references are updated regularly when public community sources change.',

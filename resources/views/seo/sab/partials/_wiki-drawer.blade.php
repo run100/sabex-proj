@@ -123,7 +123,7 @@
       <a href="{{ $wikiDrawerTradeBase }}{{ \App\Support\TradePaths::create() }}" class="sab-wiki-drawer__link{{ $wikiDrawerCanonicalPath === \App\Support\TradePaths::create() ? ' is-active' : '' }}"><span class="sab-wiki-drawer__icon">{!! $wikiDrawerIcon('post') !!}</span><span>Create Trade Ad</span></a>
       <a href="{{ $wikiDrawerTradeBase }}{{ \App\Support\TradePaths::marketplace() }}" class="sab-wiki-drawer__link{{ $wikiDrawerCanonicalPath === \App\Support\TradePaths::marketplace() ? ' is-active' : '' }}"><span class="sab-wiki-drawer__icon">{!! $wikiDrawerIcon('list') !!}</span><span>View Trade Ads</span></a>
       <div data-nav-auth-drawer>
-        <a href="{{ \App\Support\TradePresenter::wwwUrl('/auth/roblox') }}" class="sab-wiki-drawer__link" data-nav-sign-in><span class="sab-wiki-drawer__icon">{!! $wikiDrawerIcon('login') !!}</span><span>Login</span></a>
+        <a href="{{ \App\Support\TradePresenter::wwwUrl('/auth/roblox') }}" class="sab-wiki-drawer__link" data-nav-sign-in rel="nofollow"><span class="sab-wiki-drawer__icon">{!! $wikiDrawerIcon('login') !!}</span><span>Login</span></a>
       </div>
       <p class="sab-wiki-drawer__group">Tools</p>
       @foreach($wikiDrawerToolItems as $item)

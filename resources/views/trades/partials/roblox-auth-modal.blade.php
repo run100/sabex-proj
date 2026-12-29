@@ -34,12 +34,12 @@
         <p class="trades-auth-modal__status">{{ $oauthUnavailableCopy }}</p>
       @endif
       @if(!empty($oauthReady) || app()->isLocal())
-        <a href="{{ $robloxStartHref }}" class="trades-auth-modal__roblox">
+        <button type="button" class="trades-auth-modal__roblox" data-roblox-start-url="{{ $robloxStartHref }}">
           <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
             <path fill="currentColor" d="M5.4 3.2 20.8 7.4l-4.2 13.4L1.2 16.6 5.4 3.2Zm6.3 6.1-2.4 7.4 7.3 2.1 2.4-7.4-7.3-2.1Z"/>
           </svg>
           Continue with Roblox
-        </a>
+        </button>
       @endif
     @endif
     @include('trades.partials.auth-actions', ['emailLoginAllowed' => $emailLoginAllowed])
@@ -133,6 +133,7 @@
     border: 0;
     background: var(--trades-cyan);
     color: #ecfeff;
+    cursor: pointer;
   }
   .trades-auth-modal__roblox svg {
     width: 1.15rem;

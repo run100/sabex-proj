@@ -502,7 +502,8 @@ class SabPageSpeedOptimizationTest extends TestCase
 
         $homeHtml = (string) $this->get('http://www.sabex.lab/')->assertOk()->getContent();
         $this->assertStringContainsString('window.__sabGtagLoaded', $homeHtml);
-        $this->assertStringContainsString("window.addEventListener('load', scheduleGtag, { once: true })", $homeHtml);
+        $this->assertStringContainsString("document.addEventListener('DOMContentLoaded', scheduleGtag, { once: true })", $homeHtml);
+        $this->assertStringContainsString('{ timeout: 1500 }', $homeHtml);
         $this->assertStringContainsString('fetchpriority="low"', $homeHtml);
         $this->assertStringContainsString("tbody.insertAdjacentHTML('beforeend'", $homeHtml);
         $this->assertStringContainsString('yieldToPaint', $homeHtml);

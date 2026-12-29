@@ -50,6 +50,10 @@
     $relatedEnglish = rtrim((string) $relatedEnglishPrefix, '/');
     $toolChips = [
       [
+        'href' => $relatedPrefix === '' ? '/' : $relatedPrefix,
+        'label' => 'Live Tracker',
+      ],
+      [
         'href' => $relatedPrefix . '/' . \App\Services\Seo\SabRenderService::PAGE_TRADING_CALCULATOR,
         'label' => $t['exist_counts_list_tool_calculator'] ?? 'Calculator',
       ],

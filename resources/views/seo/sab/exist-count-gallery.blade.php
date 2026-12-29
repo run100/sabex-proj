@@ -12,6 +12,13 @@
     {{ $t['exist_count_gallery_h1'] }}
   </h1>
   <p class="text-xs text-slate-500 mt-2">{{ $t['exist_count_gallery_stat_label'] }}: <span class="text-cyan-400 font-semibold">{{ number_format($galleryStatTotal) }}</span></p>
+  @php
+    $galleryEnglishPrefix = rtrim((string) ($productUrlPrefix ?? (str_starts_with((string) ($urlPrefix ?? ''), '/seo/sab/preview') ? '/seo/sab/preview' : '')), '/');
+  @endphp
+  <nav class="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-400" aria-label="Related trackers">
+    <a href="{{ $galleryEnglishPrefix === '' ? '/' : $galleryEnglishPrefix }}" class="rounded-full border border-white/10 bg-slate-900/70 px-3 py-1 font-semibold text-cyan-300 hover:border-cyan-400/50 hover:text-cyan-200">Live Exist Count Tracker</a>
+    <a href="{{ $galleryEnglishPrefix }}/{{ \App\Services\Seo\SabRenderService::PAGE_EXIST_COUNTS_LIST }}" class="rounded-full border border-white/10 bg-slate-900/70 px-3 py-1 font-semibold text-cyan-300 hover:border-cyan-400/50 hover:text-cyan-200">Full Supply Table</a>
+  </nav>
 </header>
 
 <section class="mt-8 mb-16">
