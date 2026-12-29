@@ -1653,6 +1653,10 @@ class SabRenderService
             $t['home_show_top_10'] = self::I18N_EN['home_show_top_10'];
             $t['nav_value_list'] = self::I18N_EN['nav_value_list'];
             $t['nav_exist_counts_list'] = self::I18N_EN['nav_exist_counts_list'];
+            $t['exist_counts_list_meta_title'] = self::I18N_EN['exist_counts_list_meta_title'];
+            $t['exist_counts_list_meta_description'] = self::I18N_EN['exist_counts_list_meta_description'];
+            $t['exist_count_gallery_meta_title'] = self::I18N_EN['exist_count_gallery_meta_title'];
+            $t['exist_count_gallery_meta_description'] = self::I18N_EN['exist_count_gallery_meta_description'];
             foreach (self::VALUE_LIST_EN_OVERRIDE_KEYS as $key) {
                 if (array_key_exists($key, self::I18N_EN)) {
                     $t[$key] = self::I18N_EN[$key];
@@ -8973,7 +8977,7 @@ class SabRenderService
             $path = self::legacyI18nStoragePath();
         }
         $mtime = file_exists($path) ? (int) filemtime($path) : 0;
-        $memoKey = $path.'|'.$mtime.'|'.($site?->id ?? 0).'|'.($site?->updated_at?->getTimestamp() ?? 0);
+        $memoKey = $path.'|'.$mtime.'|'.((int) filemtime(__FILE__)).'|'.($site?->id ?? 0).'|'.($site?->updated_at?->getTimestamp() ?? 0);
 
         if (isset($this->i18nCache[$memoKey])) {
             return $this->i18nCache[$memoKey];

@@ -182,6 +182,12 @@ class SabHtmlLinkIntegrityGuardTest extends TestCase
                 "{$valueListPath} SSR card must render a clickable unescaped product href.",
             );
         }
+
+        $existListHtml = (string) $this->get('http://www.sabex.lab/sab-exist-count-list')->assertOk()->getContent();
+        $this->assertStringContainsString('SAB Exist Count Supply Table', $existListHtml);
+
+        $galleryHtml = (string) $this->get('http://www.sabex.lab/exist-count-gallery')->assertOk()->getContent();
+        $this->assertStringContainsString('Proof &amp; Screenshots Gallery', $galleryHtml);
     }
 
     public function test_public_pages_do_not_expose_crawlable_oauth_start_links_and_mark_auth_links_nofollow(): void
