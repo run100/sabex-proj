@@ -8961,12 +8961,28 @@ class SabRenderService
             'meta_title' => 'Quantos Brainrots Existem (Roube um Brainrot) | SABExistCount',
             'meta_description' => 'Confira quantas unidades de cada Brainrot existem em Roube um Brainrot (Steal a Brainrot): raridades, valores de troca, mutações e histórico.',
             'value_list_meta_title' => 'Valores de Roube um Brainrot ({month}) – Lista SAB',
+            'value_list_meta_description' => 'Confira os valores atualizados de Roube um Brainrot (Steal a Brainrot, {month}): preços de troca SAB, demanda, mutações e tendências diárias.',
         ],
         'fr' => [
             'meta_title' => 'Exist Count & Valeurs Steal a Brainrot | SABExistCount',
+            'value_list_meta_title' => 'Valeurs Steal a Brainrot ({month}) – Liste SAB',
+            'value_list_meta_description' => 'Consultez les valeurs Steal a Brainrot ({month}) : prix d’échange SAB, rareté, demande, mutations et variations quotidiennes.',
         ],
         'de' => [
             'value_list_meta_title' => 'Steal a Brainrot Werte Liste ({month}) – Live SAB Werte',
+            'value_list_meta_description' => 'Aktuelle Steal a Brainrot Werte ({month}): SAB Tauschwerte, Seltenheit, Nachfrage, Mutationen und tägliche Wertänderungen im Überblick.',
+        ],
+        'pl' => [
+            'value_list_meta_title' => 'Wartości Steal a Brainrot ({month}) – Lista SAB',
+            'value_list_meta_description' => 'Sprawdź aktualne wartości Steal a Brainrot ({month}): ceny wymian SAB, rzadkość, popyt, mutacje i dzienne zmiany wartości.',
+        ],
+        'ru' => [
+            'value_list_meta_title' => 'Цены Укради Брейнрот ({month}) — список SAB',
+            'value_list_meta_description' => 'Актуальные цены и стоимость обменов в Укради Брейнрот (Steal a Brainrot, {month}): спрос, мутации, редкость и тренды SAB.',
+        ],
+        'tr' => [
+            'value_list_meta_title' => 'Steal a Brainrot Değerleri ({month}) – SAB Liste',
+            'value_list_meta_description' => 'Güncel Steal a Brainrot değerleri ({month}): SAB takas fiyatları, nadirlik, talep, mutasyonlar ve günlük değer değişimleri.',
         ],
     ];
 

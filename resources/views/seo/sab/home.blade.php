@@ -758,11 +758,13 @@
     }
 
     toggle?.addEventListener('click', () => {
-      ensureDataLoaded().then(ok => {
-        if (!ok) return;
-        const prevLimit = visibleLimit;
-        visibleLimit += LOAD_STEP;
-        update({ appendFrom: prevLimit });
+      yieldToPaint(() => {
+        ensureDataLoaded().then(ok => {
+          if (!ok) return;
+          const prevLimit = visibleLimit;
+          visibleLimit += LOAD_STEP;
+          update({ appendFrom: prevLimit });
+        });
       });
     });
 

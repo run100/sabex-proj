@@ -519,6 +519,13 @@ class SabPageSpeedOptimizationTest extends TestCase
         $builderJs = (string) File::get(public_path('static/js/sab-trade-builder.js'));
         $this->assertStringContainsString('traitsDirty', $builderJs);
         $this->assertStringContainsString("state.configTab === 'traits'", $builderJs);
+        $this->assertStringContainsString('function yieldToPaint(', $builderJs);
+        $this->assertStringContainsString('appendFrom', $builderJs);
+        $this->assertStringContainsString('data-brainrot-id', $builderJs);
+        $this->assertStringContainsString('data-trait-id', $builderJs);
+        $this->assertStringNotContainsString('text.innerHTML =', $builderJs);
+
+        $this->assertMatchesRegularExpression('/toggle\?\.addEventListener\(\'click\',\s*\(\)\s*=>\s*\{\s*yieldToPaint\(/s', $homeHtml);
     }
 
     private function extractResponseBytes(TestResponse $response): string

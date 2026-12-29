@@ -871,6 +871,54 @@ class SabSeoAndCatalogCleanTest extends TestCase
 
         $calcHtml = (string) $this->get('http://www.sabex.lab/steal-a-brainrot-trading-calculator')->assertOk()->getContent();
         $this->assertStringContainsString('SAB Values List', $calcHtml);
+
+        $expectedValueList = [
+            'pt' => 'Valores de Roube um Brainrot',
+            'de' => 'Steal a Brainrot Werte Liste',
+            'fr' => 'Valeurs Steal a Brainrot',
+            'pl' => 'Wartości Steal a Brainrot',
+            'ru' => 'Цены Укради Брейнрот',
+            'tr' => 'Steal a Brainrot Değerleri',
+        ];
+        foreach ($expectedValueList as $locale => $needle) {
+            $html = (string) $this->get("http://www.sabex.lab/{$locale}/sab-value-list")->assertOk()->getContent();
+            $this->assertSame(1, preg_match('/<title>(.*?)<\/title>/s', $html, $m));
+            $title = html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5);
+            $this->assertStringContainsString($needle, $title, "{$locale} value-list title mismatch");
+            $this->assertLessThanOrEqual(65, mb_strlen($title), "{$locale} value-list title too long: {$title}");
+        }
+
+        $expectedCodes = [
+            'es' => 'Códigos Roba un Brainrot',
+            'pt' => 'Códigos Roube um Brainrot',
+            'de' => 'Steal a Brainrot Codes',
+            'fr' => 'Codes Steal a Brainrot',
+            'pl' => 'Kody Steal a Brainrot',
+            'ru' => 'Коды Укради Брейнрот',
+            'tr' => 'Steal a Brainrot Kodları',
+        ];
+        foreach ($expectedCodes as $locale => $needle) {
+            $html = (string) $this->get("http://www.sabex.lab/{$locale}/steal-a-brainrot-codes")->assertOk()->getContent();
+            $this->assertSame(1, preg_match('/<title>(.*?)<\/title>/s', $html, $m));
+            $title = html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5);
+            $this->assertStringContainsString($needle, $title, "{$locale} codes title mismatch");
+            $this->assertStringContainsString('DLC', $title, "{$locale} codes title missing DLC");
+            $this->assertLessThanOrEqual(65, mb_strlen($title), "{$locale} codes title too long: {$title}");
+        }
+
+        $expectedCalcs = [
+            'de' => 'Steal a Brainrot Calculator & Werte – SAB Trade W/F/L',
+            'fr' => 'Calculateur Trade SAB – Valeurs Steal a Brainrot W/F/L',
+            'pl' => 'Steal a Brainrot Kalkulator & Wartości – SAB W/F/L',
+            'ru' => 'Калькулятор обменов SAB — Steal a Brainrot',
+            'tr' => 'SAB Takas Hesaplayıcısı — Steal a Brainrot',
+        ];
+        foreach ($expectedCalcs as $locale => $expectedTitle) {
+            $html = (string) $this->get("http://www.sabex.lab/{$locale}/steal-a-brainrot-trading-calculator")->assertOk()->getContent();
+            $this->assertSame(1, preg_match('/<title>(.*?)<\/title>/s', $html, $m));
+            $title = html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5);
+            $this->assertSame($expectedTitle, $title, "{$locale} calculator title mismatch");
+        }
     }
 
     private function extractMetaDescription(string $html): string

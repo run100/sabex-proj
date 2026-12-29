@@ -157,6 +157,21 @@
 
   let helpRendered = false;
 
+  const paintSeqs = Object.create(null);
+
+  function yieldToPaint(channel, fn) {
+    const seq = (paintSeqs[channel] || 0) + 1;
+    paintSeqs[channel] = seq;
+    const run = () => {
+      if (paintSeqs[channel] === seq) fn();
+    };
+    if (typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(() => window.setTimeout(run, 0));
+    } else {
+      window.setTimeout(run, 0);
+    }
+  }
+
   function debounce(fn, waitMs) {
     let timer = null;
     return function (...args) {
@@ -214,6 +229,19 @@
   function rarityKey(value) {
     return String(value || '').trim().toLowerCase();
   }
+
+  const brainrotById = new Map();
+  data.brainrots.forEach((item) => {
+    item._q = String(item.name || '').toLowerCase();
+    item._rk = rarityKey(item.rarity);
+    brainrotById.set(String(item.id), item);
+  });
+
+  const traitById = new Map();
+  (data.traits || []).forEach((trait) => {
+    trait._q = String(trait.name || '').toLowerCase();
+    traitById.set(String(trait.id), trait);
+  });
 
   const rarityOptions = Array.from(new Map(
     data.brainrots
@@ -593,7 +621,11 @@
     root.querySelector('[data-calc-sections]')?.classList.toggle('hidden', showPicker);
     root.querySelector('[data-calc-income-panel]')?.classList.toggle('hidden', showPicker);
     root.querySelector('[data-modal-footer]')?.classList.toggle('hidden', showPicker);
-    if (showPicker) { renderRarityFilters(); renderBrainrotGrid(); return; }
+    if (showPicker) {
+      renderRarityFilters();
+      yieldToPaint('grid', () => renderBrainrotGrid());
+      return;
+    }
     const selectedImage = root.querySelector('[data-selected-image]');
     if (selectedImage) {
       if (state.selected.image) {
@@ -620,9 +652,6 @@
     traitsDirty = true;
     renderConfigTabs();
     renderMutations();
-    if (state.configTab === 'traits' && traitsDirty) {
-      renderTraits();
-    }
     renderIncomeBox();
     const saveBtn = root.querySelector('[data-save]');
     if (saveBtn) saveBtn.textContent = state.editIndex === null ? (ui.addItem || 'Add Item') : (ui.updateItem || 'Update Item');
@@ -638,75 +667,71 @@
       panel.classList.toggle('is-active', panel.dataset.configPanel === state.configTab);
     });
     if (state.configTab === 'traits' && traitsDirty) {
-      renderTraits();
+      yieldToPaint('traits', () => {
+        if (state.configTab === 'traits' && traitsDirty) {
+          renderTraits();
+        }
+      });
     }
   }
 
-  function renderBrainrotGrid() {
+  function buildBrainrotButton(item) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.brainrotId = String(item.id);
+    const isSelected = state.selected?.id === item.id;
+    btn.className = `sab-calc-brainrot-btn${isSelected ? ' is-selected' : ''}`;
+    const imageWrap = document.createElement('span');
+    imageWrap.className = 'sab-calc-brainrot-img-wrap';
+    imageWrap.appendChild(image(item.image, item.name, 'sab-calc-brainrot-img', 56));
+    btn.appendChild(imageWrap);
+    const name = document.createElement('p');
+    name.className = 'sab-calc-brainrot-name';
+    name.textContent = item.name;
+    btn.appendChild(name);
+    const rarity = document.createElement('p');
+    rarity.className = 'sab-calc-brainrot-rarity';
+    if (item.rarityColor) rarity.style.color = item.rarityColor;
+    rarity.textContent = item.rarity || '';
+    btn.appendChild(rarity);
+    return btn;
+  }
+
+  function renderBrainrotGrid({ appendFrom = null } = {}) {
     if (!brainrotGrid || !searchBrainrot) return;
     const q = searchBrainrot.value.toLowerCase().trim();
-    brainrotGrid.innerHTML = '';
     const matched = data.brainrots
-      .filter(item => !q || item.name.toLowerCase().includes(q))
-      .filter(item => !state.rarityFilter || rarityKey(item.rarity) === state.rarityFilter);
+      .filter(item => !q || item._q.includes(q))
+      .filter(item => !state.rarityFilter || item._rk === state.rarityFilter);
 
     if (!matched.length) {
       brainrotGrid.innerHTML = `<div class="sab-calc-empty-grid">${escapeHtml(ui.noBrainrotsFound || 'No matching Brainrots found.')}</div>`;
       return;
     }
 
-    const items = matched.slice(0, state.brainrotLimit);
-    const frag = document.createDocumentFragment();
+    const canAppend = appendFrom !== null && appendFrom > 0 && appendFrom < matched.length && brainrotGrid.querySelector('button[data-brainrot-id]');
+    const startIdx = canAppend ? appendFrom : 0;
+    if (canAppend) {
+      brainrotGrid.querySelector('.sab-calc-grid-more-wrap')?.remove();
+    } else {
+      brainrotGrid.innerHTML = '';
+    }
 
+    const items = matched.slice(startIdx, state.brainrotLimit);
+    const frag = document.createDocumentFragment();
     items.forEach(item => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      const isSelected = state.selected?.id === item.id;
-      btn.className = `sab-calc-brainrot-btn${isSelected ? ' is-selected' : ''}`;
-      const imageWrap = document.createElement('span');
-      imageWrap.className = 'sab-calc-brainrot-img-wrap';
-      imageWrap.appendChild(image(item.image, item.name, 'sab-calc-brainrot-img', 56));
-      btn.appendChild(imageWrap);
-      const name = document.createElement('p');
-      name.className = 'sab-calc-brainrot-name';
-      name.textContent = item.name;
-      btn.appendChild(name);
-      const rarity = document.createElement('p');
-      rarity.className = 'sab-calc-brainrot-rarity';
-      if (item.rarityColor) rarity.style.color = item.rarityColor;
-      rarity.textContent = item.rarity || '';
-      btn.appendChild(rarity);
-      btn.addEventListener('click', async () => {
-        state.selected = item;
-        state.traits = [];
-        btn.disabled = true;
-        try {
-          const detailedBrainrot = await loadBrainrotDetails(item);
-          if (state.selected !== item) return;
-          state.selected = detailedBrainrot;
-          state.mutation = state.selected.mutations[0];
-          renderModal(false);
-        } catch (error) {
-          showCatalogError(error);
-        } finally {
-          btn.disabled = false;
-        }
-      });
-      frag.appendChild(btn);
+      frag.appendChild(buildBrainrotButton(item));
     });
 
-    const remaining = matched.length - items.length;
+    const remaining = matched.length - Math.min(matched.length, state.brainrotLimit);
     if (remaining > 0) {
       const moreWrap = document.createElement('div');
       moreWrap.className = 'sab-calc-grid-more-wrap';
       const moreBtn = document.createElement('button');
       moreBtn.type = 'button';
+      moreBtn.dataset.brainrotMore = '1';
       moreBtn.className = 'sab-calc-grid-more-btn';
       moreBtn.textContent = `Show more (${remaining} remaining)`;
-      moreBtn.addEventListener('click', () => {
-        state.brainrotLimit += 72;
-        renderBrainrotGrid();
-      });
       moreWrap.appendChild(moreBtn);
       frag.appendChild(moreWrap);
     }
@@ -723,12 +748,15 @@
       btn.type = 'button';
       btn.className = 'sab-calc-rarity-chip';
       btn.classList.toggle('is-selected', state.rarityFilter === option.key);
+      btn.dataset.rarityKey = option.key;
       btn.textContent = option.label;
       btn.addEventListener('click', () => {
         state.rarityFilter = option.key;
         state.brainrotLimit = 48;
-        renderRarityFilters();
-        renderBrainrotGrid();
+        rarityFilters.querySelectorAll('.sab-calc-rarity-chip').forEach(chip => {
+          chip.classList.toggle('is-selected', chip.dataset.rarityKey === state.rarityFilter);
+        });
+        yieldToPaint('grid', () => renderBrainrotGrid());
       });
       frag.appendChild(btn);
     });
@@ -778,7 +806,7 @@
     const q = searchTrait.value.toLowerCase().trim();
     const selectedIds = new Set(state.traits.map(t => t.id));
     const traits = [...data.traits]
-      .filter(trait => !q || trait.name.toLowerCase().includes(q))
+      .filter(trait => !q || trait._q.includes(q))
       .sort((a, b) => state.traitDescending ? b.multiplier - a.multiplier : a.name.localeCompare(b.name));
     const traitCount = root.querySelector('[data-trait-count]');
     if (traitCount) traitCount.textContent = state.traits.length;
@@ -787,29 +815,24 @@
     traits.forEach(trait => {
       const btn = document.createElement('button');
       btn.type = 'button';
+      btn.dataset.traitId = String(trait.id);
       btn.className = 'sab-calc-chip sab-calc-trait text-left';
       btn.appendChild(image(trait.image, '', 'sab-calc-trait-img', 24));
       const text = document.createElement('span');
       text.className = 'min-w-0';
-      text.innerHTML = `<span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.75rem;font-weight:700;color:#fff">${escapeHtml(trait.name)}</span><span style="display:block;font-size:.65rem;color:#64748b">${escapeHtml(trait.multiplier)}x</span>`;
+      const nameSpan = document.createElement('span');
+      nameSpan.style.cssText = 'display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.75rem;font-weight:700;color:#fff';
+      nameSpan.textContent = trait.name;
+      const multSpan = document.createElement('span');
+      multSpan.style.cssText = 'display:block;font-size:.65rem;color:#64748b';
+      multSpan.textContent = `${trait.multiplier}x`;
+      text.appendChild(nameSpan);
+      text.appendChild(multSpan);
       btn.appendChild(text);
       const mark = document.createElement('span');
+      mark.dataset.traitMark = '1';
       applyTraitSelectionVisual(btn, mark, selectedIds.has(trait.id));
       btn.appendChild(mark);
-      btn.addEventListener('click', () => {
-        const idx = state.traits.findIndex(row => row.id === trait.id);
-        let nowSelected = false;
-        if (idx >= 0) {
-          state.traits.splice(idx, 1);
-        } else {
-          state.traits.push(trait);
-          nowSelected = true;
-        }
-        applyTraitSelectionVisual(btn, mark, nowSelected);
-        const countEl = root.querySelector('[data-trait-count]');
-        if (countEl) countEl.textContent = state.traits.length;
-        renderIncomeBox();
-      });
       frag.appendChild(btn);
     });
     traitGrid.appendChild(frag);
@@ -1143,9 +1166,55 @@
     persistDraft();
     render();
   });
+  brainrotGrid?.addEventListener('click', async (event) => {
+    const moreBtn = event.target.closest('button[data-brainrot-more]');
+    if (moreBtn) {
+      const prevLimit = state.brainrotLimit;
+      state.brainrotLimit += 72;
+      yieldToPaint('grid', () => renderBrainrotGrid({ appendFrom: prevLimit }));
+      return;
+    }
+    const btn = event.target.closest('button[data-brainrot-id]');
+    if (!btn) return;
+    const item = brainrotById.get(btn.dataset.brainrotId);
+    if (!item) return;
+    state.selected = item;
+    state.traits = [];
+    btn.disabled = true;
+    try {
+      const detailedBrainrot = await loadBrainrotDetails(item);
+      if (state.selected !== item) return;
+      state.selected = detailedBrainrot;
+      state.mutation = state.selected.mutations[0];
+      renderModal(false);
+    } catch (error) {
+      showCatalogError(error);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  traitGrid?.addEventListener('click', (event) => {
+    const btn = event.target.closest('button[data-trait-id]');
+    if (!btn) return;
+    const trait = traitById.get(btn.dataset.traitId);
+    if (!trait) return;
+    const idx = state.traits.findIndex(row => row.id === trait.id);
+    let nowSelected = false;
+    if (idx >= 0) {
+      state.traits.splice(idx, 1);
+    } else {
+      state.traits.push(trait);
+      nowSelected = true;
+    }
+    const mark = btn.querySelector('[data-trait-mark]');
+    if (mark) applyTraitSelectionVisual(btn, mark, nowSelected);
+    const countEl = root.querySelector('[data-trait-count]');
+    if (countEl) countEl.textContent = state.traits.length;
+    renderIncomeBox();
+  });
   root.querySelector('[data-sort-traits]')?.addEventListener('click', () => {
     state.traitDescending = !state.traitDescending;
-    renderTraits();
+    yieldToPaint('traits', () => renderTraits());
   });
   const helpToggle = root.querySelector('[data-help-toggle]');
   const helpPanel = root.querySelector('[data-help]');
