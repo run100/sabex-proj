@@ -8,9 +8,7 @@
   <header class="sab-wiki-hero">
     <h1 class="sab-wiki-title">{{ $wikiH1 }}</h1>
     <p class="sab-wiki-lead">{{ $wikiLead }}</p>
-    @if(($wikiPageSlug ?? '') !== \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_ADMIN_ABUSE)
     <p class="sab-wiki-meta" aria-label="Topic summary">{{ $wikiMeta ?? (number_format($wikiPageTotal).' confirmed items · Updated '.($wikiUpdatedDate ?? $wikiUpdatedLabel ?: 'Unknown')) }}</p>
-    @endif
   </header>
 
   @if(($wikiPageSlug ?? '') !== \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_ADMIN_ABUSE)

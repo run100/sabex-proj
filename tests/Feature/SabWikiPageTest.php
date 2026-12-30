@@ -719,7 +719,7 @@ class SabWikiPageTest extends TestCase
         $page->assertSee('Saturday Update Unconfirmed', false);
         $page->assertSee('href="/news/saturday-update-unconfirmed"', false);
         $page->assertDontSee('update-64', false);
-        $this->assertSame(14, substr_count((string) $page->getContent(), '<details>'));
+        $this->assertSame(16, substr_count((string) $page->getContent(), '<details>'));
         $page->assertDontSee('"@type":"Event"', false);
         $page->assertDontSee('HowTo', false);
         $page->assertDontSee('every Saturday', false);
@@ -834,12 +834,18 @@ class SabWikiPageTest extends TestCase
         try {
             $page = $this->get('/wiki/admin-abuse');
             $page->assertOk();
-            $page->assertSee('<title>SAB Admin Abuse Time Today (Sep 2026) — Steal a Brainrot</title>', false);
-            $page->assertSee('<meta name="description" content="Is there SAB Admin Abuse today? Check the live Steal a Brainrot countdown timer, your local timezone, Taco Tuesday times &amp; verified drop log (Sep 2026)." />', false);
+            $page->assertSee('<title>Steal a Brainrot Admin Abuse Time Today (Sep 2026) | SAB</title>', false);
+            $page->assertSee('<meta name="description" content="What time is SAB Admin Abuse today? Live countdown, PST/EST converter, Taco Tuesday &amp; Early Bird 1hr pre-drop schedule + verified drop supply (Sep 2026)." />', false);
             $page->assertSee('<link rel="canonical" href="https://sabexistcount.com/wiki/admin-abuse" />', false);
             $page->assertSee('<h1 class="sab-wiki-title">Steal a Brainrot Admin Abuse Time Today</h1>', false);
             $page->assertSee('Quick Answer', false);
             $page->assertSee('not an exploit', false);
+            $page->assertSee('12:00 PM PDT (3:00 PM EDT)', false);
+            $page->assertSee('3:00 PM PDT (6:00 PM EDT)', false);
+            $page->assertSee('Early Bird', false);
+            $page->assertSee('Secret Lucky Block', false);
+            $page->assertSee('Source checked', false);
+            $page->assertDontSee('Converting…', false);
             $page->assertSee('Next Admin Abuse', false);
             $page->assertSee('Sep 5, 2026 at 3:00 PM EDT', false);
             $page->assertSee('Next Taco Tuesday', false);
@@ -885,7 +891,7 @@ class SabWikiPageTest extends TestCase
             $page->assertSee('href="#saturday-updates"', false);
 
             $html = (string) $page->getContent();
-            $this->assertSame(14, substr_count($html, '<details>'));
+            $this->assertSame(16, substr_count($html, '<details>'));
             preg_match_all('/<img\b[^>]*>/i', $html, $im);
             foreach ($im[0] ?? [] as $imgTag) {
                 $this->assertMatchesRegularExpression('/\balt=/i', $imgTag);
@@ -902,16 +908,39 @@ class SabWikiPageTest extends TestCase
                 collect(app(SabRenderService::class)->wikiTopicViewContext(SabWikiPageDefinitions::PAGE_WIKI_ADMIN_ABUSE)['saturdayUpdateNews'])->pluck('title')->all(),
             );
             $this->assertSame(1, substr_count($html, '<h1'));
-            $this->assertSame(14, substr_count($html, '<details>'));
+            $this->assertSame(16, substr_count($html, '<details>'));
             $schema = $this->wikiJsonLdFromHtml($html);
             $this->assertSame(1, collect($schema['@graph'] ?? [])->where('@type', 'WebPage')->count());
-            $this->assertCount(2, collect($schema['@graph'] ?? [])->where('@type', 'Event'));
+            $this->assertSame(1, collect($schema['@graph'] ?? [])->where('@type', 'Article')->count());
+            $eventNodes = collect($schema['@graph'] ?? [])->where('@type', 'Event')->values();
+            $this->assertCount(2, $eventNodes);
+            $this->assertSame('P1W', data_get($eventNodes[0], 'eventSchedule.repeatFrequency'));
+            $this->assertSame('https://schema.org/Saturday', data_get($eventNodes[0], 'eventSchedule.byDay'));
+            $this->assertSame('https://schema.org/Tuesday', data_get($eventNodes[1], 'eventSchedule.byDay'));
+            $this->assertNotEmpty(data_get($eventNodes[0], 'image.0'));
+            $this->assertSame('BRAZILIAN SPYDER / Do Big Studios', data_get($eventNodes[0], 'organizer.name'));
             $faqSchema = collect($schema['@graph'] ?? [])->firstWhere('@type', 'FAQPage');
-            $this->assertCount(14, $faqSchema['mainEntity'] ?? []);
+            $this->assertCount(16, $faqSchema['mainEntity'] ?? []);
+            $q1Text = (string) data_get($faqSchema, 'mainEntity.0.acceptedAnswer.text');
+            $q2Text = (string) data_get($faqSchema, 'mainEntity.1.acceptedAnswer.text');
+            $this->assertStringContainsString("Today's Taco Tuesday Admin Abuse", $q1Text);
+            $this->assertStringContainsString('3:00 PM PDT / 6:00 PM EDT (10:00 PM UTC)', $q1Text);
+            $this->assertStringContainsString('2:00 PM PDT (5:00 PM EDT)', $q1Text);
+            $this->assertStringNotContainsString('Not today', $q1Text);
+            $this->assertStringStartsWith('Yes. Today features Taco Tuesday Admin Abuse', $q2Text);
+            $this->assertStringNotContainsString('Not today', $q2Text);
             $this->assertSame(
                 collect(app(SabRenderService::class)->wikiTopicViewContext(SabWikiPageDefinitions::PAGE_WIKI_ADMIN_ABUSE)['wikiFaqItems'])->pluck('answer')->all(),
                 collect($faqSchema['mainEntity'] ?? [])->map(fn (array $question): string => (string) ($question['acceptedAnswer']['text'] ?? ''))->all(),
             );
+
+            CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-29 14:00:00', 'America/New_York'));
+            $winterHtml = (string) $this->get('/wiki/admin-abuse')->assertOk()->getContent();
+            $this->assertStringContainsString('3:00 PM PST (6:00 PM EST)', $winterHtml);
+            $this->assertStringContainsString('12:00 PM PST (3:00 PM EST)', $winterHtml);
+            $winterSchema = $this->wikiJsonLdFromHtml($winterHtml);
+            $winterFaq = collect($winterSchema['@graph'] ?? [])->firstWhere('@type', 'FAQPage');
+            $this->assertStringContainsString('3:00 PM PST / 6:00 PM EST (11:00 PM UTC)', (string) data_get($winterFaq, 'mainEntity.0.acceptedAnswer.text'));
         } finally {
             CarbonImmutable::setTestNow();
         }

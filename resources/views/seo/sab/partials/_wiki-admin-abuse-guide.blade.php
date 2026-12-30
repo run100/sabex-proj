@@ -58,6 +58,7 @@
 
 <nav class="sab-wiki-jumpbar" aria-label="On this page">
   <a href="#admin-abuse-status">Live Timer</a>
+  <a href="#early-bird-and-schedule-shifts">Early Bird &amp; Holidays</a>
   <a href="#window-update-log">Update &amp; Drop Log</a>
   <a href="#admin-abuse-timezones">Timezone Converter</a>
   <a href="#saturday-updates">Saturday Notes</a>
@@ -74,19 +75,31 @@
   </div>
 
   @if($adminEvent || $tacoEvent || $specialEvent)
-  <div class="sab-admin-verdict sab-admin-verdict-{{ $todayVerdict }}">
+  <div class="sab-admin-verdict sab-admin-verdict-{{ $todayVerdict }}" id="admin-abuse-quick">
     <p>
       @if($todayVerdict === 'live' && $nextUpEvent)
-        <strong class="sab-verdict-highlight is-live">Live now:</strong> {{ $nextUpEvent['label'] }}
+        <strong class="sab-verdict-highlight is-live">Live now:</strong> {{ $nextUpEvent['label'] }} ({{ $nextUpEvent['full_dual_time'] ?? $nextUpEvent['eastern_time'] }})
       @elseif($todayVerdict === 'today' && $nextUpEvent)
-        <strong class="sab-verdict-highlight is-today">Scheduled today:</strong> {{ $nextUpEvent['label'] }}
+        <strong class="sab-verdict-highlight is-today">Scheduled today:</strong> {{ $nextUpEvent['label'] }} · {{ $nextUpEvent['full_dual_time'] ?? $nextUpEvent['eastern_time'] }}
       @else
         <strong>No window today</strong>
         @if($nextUpEvent)
-          · Next up: <strong>{{ $nextUpEvent['label'] }}</strong>
+          · Next up: <strong>{{ $nextUpEvent['label'] }}</strong> on {{ $nextUpEvent['full_dual_time'] ?? $nextUpEvent['eastern_time'] }}
         @endif
       @endif
       <span class="sab-admin-verdict-local" data-admin-verdict-local @if($nextUpEvent) data-target="{{ $nextUpEvent['next_event_at'] }}" data-label="{{ $nextUpEvent['label'] }}" @endif></span>
+    </p>
+    <p class="sab-admin-quick-summary">
+      <strong>Quick Answer:</strong> Admin Abuse is a developer-hosted server event in Steal a Brainrot, not an exploit.
+      @if($adminEvent)
+        Weekly Saturday update Admin Abuse runs at <strong>{{ $adminEvent['dual_clock'] ?? $adminEvent['eastern_time'] }}</strong>{{ !empty($adminEvent['utc_clock']) ? ' ('.$adminEvent['utc_clock'].', '.$adminEvent['duration_label'].')' : '' }}.
+      @endif
+      @if($tacoEvent)
+        Taco Tuesday Admin Abuse runs on Tuesdays at <strong>{{ $tacoEvent['dual_clock'] ?? $tacoEvent['eastern_time'] }}</strong>{{ !empty($tacoEvent['utc_clock']) ? ' ('.$tacoEvent['utc_clock'].', '.$tacoEvent['duration_label'].')' : '' }}.
+      @endif
+      @if($adminEvent || $tacoEvent)
+        Sammy also frequently hands out <strong>Early Bird</strong> rewards (commonly a Secret Lucky Block) to players in-game around <strong>1 hour before</strong> the main start ({{ $nextUpEvent['early_bird_dual_clock'] ?? ($adminEvent['early_bird_dual_clock'] ?? ($tacoEvent['early_bird_dual_clock'] ?? '30–60 min early')) }}).
+      @endif
     </p>
   </div>
   @else
@@ -122,8 +135,8 @@
         aria-live="off"
       >{{ $formatSsrCountdown($event) }}</div>
       <div class="sab-admin-progress" data-admin-progress hidden><span data-admin-progress-bar></span></div>
-      <p class="sab-wiki-schedule-local">Your local time: <time data-admin-abuse-local datetime="{{ $event['next_event_at'] }}">Converting…</time></p>
-      <p class="sab-wiki-schedule-time"><time datetime="{{ $event['next_event_at'] }}">{{ $event['eastern_time'] }}</time> · {{ $event['recurrence_label'] }} ({{ $event['duration_label'] }})</p>
+      <p class="sab-wiki-schedule-local">Your local time: <time data-admin-abuse-local datetime="{{ $event['next_event_at'] }}">{{ $event['full_dual_time'] ?? $event['eastern_time'] }}</time></p>
+      <p class="sab-wiki-schedule-time"><time datetime="{{ $event['next_event_at'] }}">{{ $event['eastern_time'] }}</time>{{ !empty($event['pacific_clock']) ? ' · '.$event['pacific_clock'].' / '.$event['utc_clock'] : '' }} · {{ $event['recurrence_label'] }} ({{ $event['duration_label'] }})</p>
       <div class="sab-admin-card-foot">
         <button type="button" class="sab-admin-copy-btn" data-copy-discord="{{ $discordTag }}">Copy Discord Time</button>
         @if(!empty($event['note']))
@@ -137,10 +150,37 @@
     </article>
     @endforeach
   </div>
-  <p class="sab-wiki-source-note"@if($adminEvent || $tacoEvent || $specialEvent) id="admin-abuse-quick"@endif>
-    @if($adminEvent || $tacoEvent || $specialEvent)<strong>Quick Answer:</strong> Developer-hosted window, not an exploit. @endif
+  <p class="sab-wiki-source-note">
     Source checked: {{ $adminSchedule['source_checked_label'] ?? 'Unknown' }} · <a href="{{ \App\Services\Seo\SabWikiAdminAbuseScheduleService::ADMIN_ABUSE_SOURCE }}" rel="nofollow noopener">Admin Abuse source</a> · <a href="{{ \App\Services\Seo\SabWikiAdminAbuseScheduleService::TACO_TUESDAY_SOURCE }}" rel="nofollow noopener">Taco Tuesday source</a>
   </p>
+</section>
+
+<section class="sab-wiki-panel" id="early-bird-and-schedule-shifts" aria-labelledby="early-bird-shifts-title">
+  <h2 id="early-bird-shifts-title">Early Bird Drops, New Year's &amp; Holiday Schedule Shifts</h2>
+  <p>Standard weekly times can expand with pre-event warm-up drops, major holiday rotations, or surprise mini-events. Unconfirmed dates are omitted from the countdown cards until verified.</p>
+  <div class="sab-wiki-definition-grid">
+    <div class="sab-wiki-definition">
+      <strong>Early Bird drops (~1 hour early)</strong>
+      @php
+        $earlySlotParts = [];
+        if (!empty($adminEvent['early_bird_dual_clock'])) {
+          $earlySlotParts[] = $adminEvent['early_bird_dual_clock'].' on Saturdays';
+        }
+        if (!empty($tacoEvent['early_bird_dual_clock'])) {
+          $earlySlotParts[] = $tacoEvent['early_bird_dual_clock'].' on Tuesdays';
+        }
+      @endphp
+      <p>Hosts regularly drop an Early Bird reward (most commonly a Secret Lucky Block) to players already logged into a server around 30 to 60 minutes before the main window starts.{{ $earlySlotParts !== [] ? ' For the current stored slots, Early Bird check-in opens around '.implode(' and ', $earlySlotParts).'.' : '' }}</p>
+    </div>
+    <div class="sab-wiki-definition">
+      <strong>New Year's (Update 81) &amp; holiday shifts</strong>
+      <p>Holiday stretches and milestone patches can shift or add extra server-wide windows, such as December's <a href="{{ rtrim($urlPrefix ?? '', '/') }}/news/steal-a-brainrot-christmas-update-80-wish-token-krampus-merchant-candy-cane-shop-ice-fishing">Update 80 40x Luck Christmas rotations</a>, the upcoming Update 81 New Year's Saturday window, and occasional Friday or Sunday mini-events. Major roadmap teasers also air during live banners, including Sammy's <a href="{{ rtrim($urlPrefix ?? '', '/') }}/news/steal-a-brainrot-2-release-date-summer-2027-update-no-wipe">Summer 2027 Steal a Brainrot 2 big-update announcement</a>.</p>
+    </div>
+    <div class="sab-wiki-definition">
+      <strong>Verify real scarcity after drops</strong>
+      <p>Event hype often inflates short-term trade offers. Before trading a fresh drop, check its live <a href="{{ $existCountHref }}">SAB Exist Count</a> and <a href="{{ $valueListHref }}">SAB Values</a>, then test multi-item offers in the <a href="{{ $calculatorHref }}">SAB Calculator</a> to separate common Lucky Block supply from scarce stock-capped collectibles.</p>
+    </div>
+  </div>
 </section>
 
 @if($updateEntries !== [])

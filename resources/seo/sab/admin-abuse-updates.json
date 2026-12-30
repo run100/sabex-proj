@@ -1,7 +1,28 @@
 {
-    "verified_at": "2026-12-27",
+    "verified_at": "2026-12-30",
     "special_window": null,
     "entries": [
+        {
+            "id": "2026-12-27-weekend-sab2-banner-holiday-rotation",
+            "date": "2026-12-27",
+            "window_type": "saturday",
+            "badge": "Late-Dec Window",
+            "luck_multiplier": "SAB 2 Teaser",
+            "title": "Late-December Admin Abuse Banner — SAB 2 (Summer 2027) Clarification & Holiday Carryover",
+            "summary": "During the December 27 server-wide Admin Abuse session, SpyderSammy aired an in-game banner hinting at SAB 2 in 2027, then confirmed on December 28 that Steal a Brainrot 2 will ship as a major Summer 2027 in-place update with no inventory wipe.",
+            "highlights": [
+                "In-game Admin Abuse banner teased 'SAB 2 might be releasing in 2027' while Update 80 holiday event stations remained active.",
+                "Sammy officially clarified SAB 2 is an expansion inside Steal a Brainrot rather than a separate sequel, preserving all Brainrots, traits, mutations, and rebirth progress.",
+                "Scarce limited-cap collectibles and OG items retained stable trade demand ahead of Update 81's January 2, 2027 New Year's slot."
+            ],
+            "featured_item_slugs": [
+                "strawberry-elephant",
+                "dragon-cannelloni",
+                "festivora"
+            ],
+            "codes_dropped": [],
+            "news_slug": "steal-a-brainrot-2-release-date-summer-2027-update-no-wipe"
+        },
         {
             "id": "2026-12-25-update-80-holiday-40x",
             "date": "2026-12-25",
@@ -187,10 +208,10 @@
                 "Rare Brainrot spawns"
             ],
             "source_url": "https://stealabrainrot.fandom.com/wiki/Taco_Tuesday",
-            "next_event_at": "2026-12-29T18:00:00-05:00",
+            "next_event_at": "2027-01-05T18:00:00-05:00",
             "duration_max_minutes": 60,
             "duration_min_minutes": 30
         },
-        "source_checked_at": "2026-12-27T11:00:48+00:00"
+        "source_checked_at": "2026-12-30T11:23:55+00:00"
     }
 }

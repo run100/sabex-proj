@@ -204,6 +204,8 @@ class SabAdminAbuseLogCommand extends Command
         try {
             $response = Http::acceptJson()
                 ->withToken($token)
+                ->withUserAgent('Mozilla/5.0 (compatible; SABExistCountAdminAbuseSync/1.0)')
+                ->withOptions(['version' => 1.1])
                 ->timeout(20)
                 ->post($url, $payload);
         } catch (\Throwable $e) {

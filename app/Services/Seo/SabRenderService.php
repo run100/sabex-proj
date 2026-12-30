@@ -2046,7 +2046,7 @@ class SabRenderService
             'wikiMeta' => $isRebirthGuide
                 ? number_format((int) ($rebirths['max_level'] ?? 0)).' Rebirth levels · Updated '.($wikiUpdatedAt?->locale('en')->isoFormat('MMM D, YYYY') ?: 'Unknown')
                 : ($isAdminAbuse
-                    ? (($adminAbuse['status_label'] ?? 'Not Confirmed').' · Source checked '.($adminAbuse['source_checked_label'] ?? 'Unknown'))
+                    ? (($adminAbuse['status_label'] ?? 'Not Confirmed').' · Source checked '.($adminAbuse['source_checked_label'] ?? 'Unknown').(! empty($adminAbuseUpdates['verified_at']) ? ' · Drop log verified '.$adminAbuseUpdates['verified_at'] : ''))
                     : ($isMutations
                         ? number_format(count($mutationsGuide['rows'] ?? [])).' mutations · Income 1x–14x · Updated '.($mutationsGuide['syncedLabel'] ?? 'Unknown')
                         : ($isTraits
@@ -2100,7 +2100,12 @@ class SabRenderService
                     'description' => $copy['description'],
                     'dateModified' => $wikiUpdatedAt?->toDateString(),
                     'keywords' => 'steal a brainrot rebirth list, steal a brainrot rebirth requirements, steal a brainrot rebirth rewards, steal a brainrot max rebirth, rebirth 19',
-                ] : null,
+                ] : ($isAdminAbuse ? [
+                    'headline' => $copy['h1'],
+                    'description' => $copy['description'],
+                    'dateModified' => $wikiUpdatedAt?->toIso8601String(),
+                    'keywords' => 'what time is sab admin abuse today, steal a brainrot admin abuse time, sab taco tuesday time, sab early bird admin abuse, steal a brainrot admin abuse countdown',
+                ] : null),
                 $isAdminAbuse ? $this->adminAbuseEventSchemas($adminAbuse ?? [], $canonical) : [],
                 $isAdminAbuse ? 'WebPage' : null,
             ),
@@ -2118,27 +2123,87 @@ class SabRenderService
     {
         $admin = is_array($schedule['admin_abuse'] ?? null) ? $schedule['admin_abuse'] : [];
         $taco = is_array($schedule['taco_tuesday'] ?? null) ? $schedule['taco_tuesday'] : [];
-        $adminTime = (string) ($admin['eastern_time'] ?? 'Not confirmed');
-        $tacoTime = (string) ($taco['eastern_time'] ?? 'Not confirmed');
+        $special = is_array($schedule['special_window'] ?? null) ? $schedule['special_window'] : [];
+        $nextUp = is_array($schedule['next_up'] ?? null) ? $schedule['next_up'] : [];
+
+        $adminTime = (string) ($admin['full_dual_time'] ?? $admin['eastern_time'] ?? 'Not confirmed');
+        $tacoTime = (string) ($taco['full_dual_time'] ?? $taco['eastern_time'] ?? 'Not confirmed');
+        $adminDual = (string) ($admin['dual_clock'] ?? $admin['eastern_time'] ?? 'Not confirmed');
+        $tacoDual = (string) ($taco['dual_clock'] ?? $taco['eastern_time'] ?? 'Not confirmed');
+        $adminEarly = (string) ($admin['early_bird_dual_clock'] ?? '');
+        $tacoEarly = (string) ($taco['early_bird_dual_clock'] ?? '');
         $adminDuration = (string) ($admin['duration_label'] ?? 'Not confirmed');
+        $tacoDuration = (string) ($taco['duration_label'] ?? 'Not confirmed');
         $mechanics = $schedule['mechanics'] ?? [];
         $mechanicsText = $mechanics === [] ? 'No mechanics are confirmed in the stored source.' : implode(', ', $mechanics).'.';
         $related = (int) ($schedule['related_items_count'] ?? 0);
-        $adminStatus = (string) ($admin['status'] ?? '');
-        $todayAnswer = match ($adminStatus) {
-            'live' => 'Admin Abuse is Live Now on the status card. The stored start is '.$adminTime.'.',
-            'today' => 'Yes. The stored Admin Abuse window is today, '.$adminTime.'.',
-            default => $adminTime === 'Not confirmed'
-                ? 'Not confirmed. The page does not guess a date when the stored schedule is missing.'
-                : 'Not today. The next stored Admin Abuse is '.$adminTime.'. Taco Tuesday is listed separately.',
-        };
+
+        $liveEvent = collect([$special, $admin, $taco])->first(
+            static fn (array $evt): bool => ($evt['status'] ?? '') === 'live'
+        );
+        $todayEvent = $liveEvent ?? collect([$special, $admin, $taco])->first(
+            static fn (array $evt): bool => ($evt['status'] ?? '') === 'today'
+        );
+        $hasConfirmed = $admin !== [] || $taco !== [] || $special !== [];
+
+        if (is_array($liveEvent)) {
+            $liveLabel = (string) ($liveEvent['label'] ?? 'Admin Abuse');
+            $liveTime = (string) ($liveEvent['full_dual_time'] ?? $liveEvent['eastern_time'] ?? 'now');
+            $whatTimeTodayAnswer = $liveLabel.' is Live Now ('.$liveTime.'). Check the SAB Exist Count status card for remaining window time and verified drops.';
+            $todayAnswer = 'Yes. '.$liveLabel.' is Live Now on the status card ('.$liveTime.').';
+        } elseif (is_array($todayEvent)) {
+            $isTodayTaco = ($todayEvent['key'] ?? '') === 'taco_tuesday';
+            $todayLabel = $isTodayTaco ? 'Taco Tuesday Admin Abuse' : (string) ($todayEvent['label'] ?? 'Admin Abuse');
+            $todayTime = (string) ($todayEvent['full_dual_time'] ?? $todayEvent['eastern_time'] ?? 'today');
+            $todayEarly = (string) ($todayEvent['early_bird_dual_clock'] ?? '');
+            $todayDuration = (string) ($todayEvent['duration_label'] ?? 'Not confirmed');
+            $earlyClause = $todayEarly !== ''
+                ? ' Early Bird pre-event rewards often drop about 1 hour early around '.$todayEarly.'.'
+                : '';
+            $followUpClause = ($isTodayTaco && $admin !== [])
+                ? ' Weekly Saturday update Admin Abuse follows on '.$adminTime.'.'
+                : ((! $isTodayTaco && $taco !== []) ? ' Taco Tuesday follows on '.$tacoTime.'.' : '');
+            $whatTimeTodayAnswer = "Today's ".$todayLabel.' in Steal a Brainrot is scheduled for '.$todayTime.' (duration: '.$todayDuration.').'.$earlyClause.$followUpClause;
+            $todayAnswer = 'Yes. Today features '.$todayLabel.' at '.$todayTime.' (duration: '.$todayDuration.').'.$earlyClause;
+        } elseif ($hasConfirmed) {
+            $nextLabel = (string) ($nextUp['label'] ?? ($admin !== [] ? 'Admin Abuse' : 'Taco Tuesday'));
+            $nextTime = (string) ($nextUp['full_dual_time'] ?? $nextUp['eastern_time'] ?? ($admin !== [] ? $adminTime : $tacoTime));
+            $nextEarly = (string) ($nextUp['early_bird_dual_clock'] ?? '');
+            $regularSlots = [];
+            if ($admin !== []) {
+                $regularSlots[] = 'Saturdays at '.$adminDual;
+            }
+            if ($taco !== []) {
+                $regularSlots[] = 'Taco Tuesdays at '.$tacoDual;
+            }
+            $slotsClause = $regularSlots !== [] ? ' Regular windows run '.implode(' and ', $regularSlots).'.' : '';
+            $whatTimeTodayAnswer = 'No window is scheduled today; the next confirmed Steal a Brainrot window is '.$nextLabel.' on '.$nextTime.($nextEarly !== '' ? ' (Early Bird check-in around '.$nextEarly.')' : '').'.'.$slotsClause.' Check the SAB Exist Count status card for live countdowns.';
+            $todayAnswer = 'Not today. The next stored window is '.$nextLabel.' on '.$nextTime.'.'.$slotsClause;
+        } else {
+            $whatTimeTodayAnswer = 'The next stored Admin Abuse time is Not confirmed. Check the SAB Exist Count status card for Today, Live Now, Upcoming, or Not Confirmed.';
+            $todayAnswer = 'Not confirmed. The page does not guess a date when the stored schedule is missing.';
+        }
+
+        $earlyParts = [];
+        if ($adminEarly !== '') {
+            $earlyParts[] = 'around '.$adminEarly.' before Saturday Admin Abuse';
+        }
+        if ($tacoEarly !== '') {
+            $earlyParts[] = 'around '.$tacoEarly.' before Taco Tuesday';
+        }
+        $earlyBirdAnswer = $earlyParts !== []
+            ? 'Sammy and event hosts regularly hand out an Early Bird reward (commonly a Secret Lucky Block) to players already in a server roughly 1 hour before the main event starts, '.implode(' and ', $earlyParts).'. Log in 30 to 60 minutes early with open base slots.'
+            : 'When a confirmed window runs, hosts often drop an Early Bird reward (commonly a Secret Lucky Block) roughly 30 to 60 minutes before the main start time. No Early Bird clock is guessed while the schedule is Not confirmed.';
+
         $faqs = [
-            ['question' => 'What time is Admin Abuse in Steal a Brainrot today?', 'answer' => 'The next stored Admin Abuse time is '.$adminTime.'. Check the SAB Exist Count status card for Today, Live Now, Upcoming, or Not Confirmed.'],
+            ['question' => 'What time is Admin Abuse in Steal a Brainrot today?', 'answer' => $whatTimeTodayAnswer],
             ['question' => 'Is there Admin Abuse in Steal a Brainrot today?', 'answer' => $todayAnswer],
-            ['question' => 'When is the next Steal a Brainrot Admin Abuse?', 'answer' => 'The next stored Admin Abuse occurrence is '.$adminTime.'. Past dates are rejected; the schedule is recalculated from its recurring weekday when possible. Use the SAB Calculator when you prepare a trade around a limited event.'],
-            ['question' => 'What time is Taco Tuesday in Steal a Brainrot?', 'answer' => 'The next stored Taco Tuesday time is '.$tacoTime.'. Eastern Time is shown first and the page adds your local browser time.'],
-            ['question' => 'Is Taco Tuesday an Admin Abuse event?', 'answer' => 'Taco Tuesday is a separate recurring event. It is listed beside Admin Abuse so both search intents resolve without treating them as one event.'],
-            ['question' => 'How do I convert Admin Abuse time to my timezone?', 'answer' => 'Eastern Time is the source display. The timezone table converts the next stored occurrence into Hawaii, Pacific, Mountain, Central, UTC, London, Paris, Dubai, India, Singapore, Japan, and Sydney. The browser also adds your local time on the status card. Daylight saving time is applied automatically.'],
+            ['question' => 'When is the next Steal a Brainrot Admin Abuse?', 'answer' => 'The next stored Saturday Admin Abuse occurrence is '.$adminTime.'. Past dates are rejected; the schedule is recalculated from its recurring weekday when possible. Use the SAB Calculator when you prepare a trade around a limited event.'],
+            ['question' => 'What time is Taco Tuesday in Steal a Brainrot?', 'answer' => 'The next stored Taco Tuesday time is '.$tacoTime.($tacoDuration !== 'Not confirmed' ? ' (duration: '.$tacoDuration.')' : '').'. Pacific, Eastern, and UTC times are listed alongside your local browser time.'],
+            ['question' => 'Is Taco Tuesday an Admin Abuse event?', 'answer' => 'Yes. Taco Tuesday is Steal a Brainrot\'s recurring Tuesday Admin Abuse window, tracked separately from the weekly Saturday update Admin Abuse so both countdowns and timezone conversions stay distinct.'],
+            ['question' => 'What time do Early Bird drops start before Admin Abuse?', 'answer' => $earlyBirdAnswer],
+            ['question' => 'Does Sammy run special Holiday, New Year\'s, or weekend mini Admin Abuse events?', 'answer' => 'Yes. Holiday stretches such as Christmas and New Year\'s updates (including Update 81), plus occasional Friday or Sunday mini-events, can shift or add extra server-wide windows beyond the regular Tuesday and Saturday slots. Confirmed special windows appear on the live status card above, and verified drops are tracked with SAB Exist Count and SAB Values.'],
+            ['question' => 'How do I convert Admin Abuse time to my timezone?', 'answer' => 'Pacific, Eastern, and UTC times are rendered directly on each status card. The timezone table also converts the next stored occurrence into Hawaii, Pacific, Mountain, Central, Eastern, UTC, London, Paris, Dubai, India, Singapore, Japan, and Sydney, and your browser highlights your local timezone automatically with daylight saving time applied.'],
             ['question' => 'How long does Admin Abuse last?', 'answer' => 'The latest stored Admin Abuse duration is '.$adminDuration.'. Missing duration data stays Not confirmed.'],
             ['question' => 'What happens during Admin Abuse?', 'answer' => $mechanicsText.' Unconfirmed community claims are omitted.'],
             ['question' => 'Can you get banned for joining Admin Abuse?', 'answer' => 'No. Admin Abuse is a developer-hosted window, not a glitch or exploit. Joining the event is not a ban reason. This site is still an independent reference and not an official Roblox page.'],
@@ -2340,6 +2405,8 @@ class SabRenderService
         if (($schedule['source_status'] ?? 'unconfirmed') !== 'confirmed') {
             return [];
         }
+        $siteBase = preg_replace('#/wiki/admin-abuse$#', '', $canonical) ?: $canonical;
+        $eventImage = rtrim($siteBase, '/').'/static/img/og-image.png';
         $events = [];
         foreach ((array) ($schedule['events'] ?? []) as $event) {
             if (! is_array($event) || empty($event['next_event_at'])) {
@@ -2357,21 +2424,44 @@ class SabRenderService
             if (! empty($event['duration_max_minutes'])) {
                 $end = $start->copy()->addMinutes((int) $event['duration_max_minutes'])->toIso8601String();
             }
+            $dualSummary = (string) ($event['full_dual_time'] ?? $event['eastern_time'] ?? '');
+            $earlySummary = ! empty($event['early_bird_dual_clock'])
+                ? ' Early Bird pre-event drops often begin ~1 hour prior ('.$event['early_bird_dual_clock'].').'
+                : '';
             $node = [
                 '@type' => 'Event',
                 '@id' => $canonical.'#'.strtolower(str_replace(' ', '-', (string) $event['label'])),
                 'name' => 'Steal a Brainrot '.$event['label'],
-                'description' => 'Community-confirmed '.$event['label'].' schedule for Steal a Brainrot.',
+                'description' => 'Confirmed '.$event['label'].' window for Steal a Brainrot'.($dualSummary !== '' ? ' on '.$dualSummary : '').'.'.$earlySummary,
+                'image' => [$eventImage],
                 'startDate' => $start->toIso8601String(),
                 'eventStatus' => ($event['event_status'] ?? 'confirmed') === 'postponed'
                     ? 'https://schema.org/EventPostponed'
                     : 'https://schema.org/EventScheduled',
                 'eventAttendanceMode' => 'https://schema.org/OnlineEventAttendanceMode',
                 'location' => ['@type' => 'VirtualLocation', 'url' => $canonical],
+                'organizer' => [
+                    '@type' => 'Organization',
+                    'name' => 'BRAZILIAN SPYDER / Do Big Studios',
+                    'url' => 'https://www.roblox.com/communities/35815907',
+                ],
                 'url' => $canonical,
             ];
             if ($end !== null) {
                 $node['endDate'] = $end;
+            }
+            $weekday = (string) ($event['weekday'] ?? '');
+            $clock24 = (string) ($event['time'] ?? '');
+            if (($event['key'] ?? '') !== 'special_window'
+                && in_array($weekday, ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], true)
+                && preg_match('/^\d{2}:\d{2}$/', $clock24) === 1) {
+                $node['eventSchedule'] = [
+                    '@type' => 'Schedule',
+                    'repeatFrequency' => 'P1W',
+                    'byDay' => 'https://schema.org/'.$weekday,
+                    'startTime' => $clock24.':00',
+                    'scheduleTimezone' => SabWikiAdminAbuseScheduleService::TIMEZONE,
+                ];
             }
             $events[] = $node;
         }

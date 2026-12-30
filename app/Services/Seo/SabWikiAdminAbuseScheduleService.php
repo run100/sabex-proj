@@ -502,6 +502,7 @@ final class SabWikiAdminAbuseScheduleService
             'time' => $time,
             'recurrence_label' => 'Every '.$weekday.' at '.$this->formatTime($time).' '.$tzLabel,
             'eastern_time' => $start->format('M j, Y').' at '.$start->format('g:i A').' '.$tzLabel,
+            ...$this->buildClockFields($start),
             'local_iso' => $start->toIso8601String(),
             'next_event_at' => $start->toIso8601String(),
             'unix_ts' => $start->getTimestamp(),
@@ -571,6 +572,7 @@ final class SabWikiAdminAbuseScheduleService
             'time' => $start->format('H:i'),
             'recurrence_label' => 'Special one-off window',
             'eastern_time' => $start->format('M j, Y').' at '.$start->format('g:i A').' '.$tzLabel,
+            ...$this->buildClockFields($start),
             'local_iso' => $start->toIso8601String(),
             'next_event_at' => $start->toIso8601String(),
             'unix_ts' => $start->getTimestamp(),
@@ -595,6 +597,30 @@ final class SabWikiAdminAbuseScheduleService
             'note' => trim((string) ($raw['note'] ?? '')),
             'source' => 'manual',
             'event_status' => 'confirmed',
+        ];
+    }
+
+    /** @return array<string, string> */
+    private function buildClockFields(CarbonImmutable $start): array
+    {
+        $easternTz = $start->format('T');
+        $pacific = $start->setTimezone('America/Los_Angeles');
+        $pacificTz = $pacific->format('T');
+        $utc = $start->setTimezone('UTC');
+        $earlyEastern = $start->subHour();
+        $earlyPacific = $earlyEastern->setTimezone('America/Los_Angeles');
+
+        $easternClock = $start->format('g:i A').' '.$easternTz;
+        $pacificClock = $pacific->format('g:i A').' '.$pacificTz;
+        $utcClock = $utc->format('g:i A').' UTC';
+
+        return [
+            'eastern_clock' => $easternClock,
+            'pacific_clock' => $pacificClock,
+            'utc_clock' => $utcClock,
+            'dual_clock' => $pacificClock.' ('.$easternClock.')',
+            'full_dual_time' => $start->format('M j, Y').' at '.$pacificClock.' / '.$easternClock.' ('.$utcClock.')',
+            'early_bird_dual_clock' => $earlyPacific->format('g:i A').' '.$pacificTz.' ('.$earlyEastern->format('g:i A').' '.$easternTz.')',
         ];
     }
 

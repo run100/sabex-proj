@@ -104,6 +104,12 @@ class SeoCacheAndNavTest extends TestCase
             ->assertSee('href="'.\App\Support\TradePaths::create().'"', false)
             ->assertSee('href="'.\App\Support\TradePaths::marketplace().'"', false)
             ->assertSee('sab-calc-trade-pills', false);
+
+        $adminAbuse = $this->get('http://www.sabex.lab/wiki/admin-abuse');
+        $adminAbuse->assertOk();
+        $this->assertStringContainsString('s-maxage=300', (string) $adminAbuse->headers->get('Cache-Control'));
+        $this->assertSame('max-age=300', $adminAbuse->headers->get('Cloudflare-CDN-Cache-Control'));
+        $this->assertFalse($adminAbuse->headers->has('Set-Cookie'));
     }
 
     public function test_home_value_list_and_calculator_promote_live_trade_ads(): void

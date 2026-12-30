@@ -201,6 +201,11 @@ class SabWikiAdminAbuseScheduleServiceTest extends TestCase
 
         $this->assertSame('Nov 7, 2026 at 3:00 PM EST', $page['admin_abuse']['eastern_time']);
         $this->assertSame('EST', $page['admin_abuse']['timezone_label']);
+        $this->assertSame('12:00 PM PST', $page['admin_abuse']['pacific_clock']);
+        $this->assertSame('8:00 PM UTC', $page['admin_abuse']['utc_clock']);
+        $this->assertSame('12:00 PM PST (3:00 PM EST)', $page['admin_abuse']['dual_clock']);
+        $this->assertSame('Nov 7, 2026 at 12:00 PM PST / 3:00 PM EST (8:00 PM UTC)', $page['admin_abuse']['full_dual_time']);
+        $this->assertSame('11:00 AM PST (2:00 PM EST)', $page['admin_abuse']['early_bird_dual_clock']);
     }
 
     public function test_page_data_computes_next_up_verdict_and_special_window(): void
@@ -646,6 +651,7 @@ class SabWikiAdminAbuseScheduleServiceTest extends TestCase
             Http::assertSent(function ($request) {
                 return $request->url() === 'https://sabexistcount.com/api/internal/admin-abuse/sync'
                     && $request->hasHeader('Authorization', 'Bearer cli-push-token')
+                    && str_contains((string) ($request->header('User-Agent')[0] ?? ''), 'Mozilla/5.0')
                     && data_get($request->data(), 'verified_at') === '2026-12-27'
                     && data_get($request->data(), 'entries.0.id') === 'entry-1';
             });

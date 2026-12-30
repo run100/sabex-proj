@@ -259,6 +259,7 @@
   .sab-verdict-highlight.is-live { color:#4ade80; }
   .sab-verdict-highlight.is-today { color:#fbbf24; }
   .sab-admin-verdict-local { display:inline; margin-left:.25rem; color:#7dd3fc; font-weight:700; }
+  .sab-admin-quick-summary { margin:.45rem 0 0 !important; padding:.6rem .78rem; border-left:3px solid rgba(56,189,248,.65); border-radius:.45rem; background:rgba(15,23,42,.62); font-size:.86rem !important; color:#e2e8f0 !important; line-height:1.5 !important; }
   .sab-wiki-schedule-grid.is-three { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .sab-admin-tracker .sab-wiki-schedule-grid { margin-top:.65rem; gap:.7rem; }
   .sab-admin-tracker .sab-wiki-schedule-card { border:1px solid rgba(148,163,184,.08); border-radius:.85rem; background:rgba(15,23,42,.48); padding:.9rem 1rem; }
@@ -324,6 +325,7 @@
   .sab-admin-tz-badge { display:inline-flex; margin-left:.35rem; border-radius:999px; background:rgba(34,211,238,.22); color:#a5f3fc; padding:.1rem .42rem; font-size:.64rem; font-weight:900; text-transform:uppercase; }
 
   #window-update-log { scroll-margin-top:6rem; }
+  #early-bird-and-schedule-shifts,
   #window-update-log,
   #admin-abuse-timezones,
   #saturday-updates,
