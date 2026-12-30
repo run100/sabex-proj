@@ -7,6 +7,7 @@ use App\Models\SeoSite;
 use App\Services\Seo\SabRenderService;
 use App\Support\TradePresenter;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Support\Facades\Http;
 use Tests\Concerns\CreatesSabWikiTables;
 use Tests\Concerns\CreatesTradeTables;
 use Tests\TestCase;
@@ -79,5 +80,57 @@ class TradeRobloxAuthTest extends TestCase
     {
         $this->get('http://sabex.lab/auth/roblox')
             ->assertRedirect('http://www.sabex.lab/auth/roblox');
+    }
+
+    public function test_oauth_callback_access_denied_redirects_without_500(): void
+    {
+        config([
+            'services.roblox.client_id' => 'test-client-id',
+            'services.roblox.client_secret' => 'test-client-secret',
+        ]);
+        Http::fake([
+            '*' => Http::response([
+                'error' => 'invalid_request',
+                'error_description' => 'Required parameter is missing: code',
+            ], 400),
+        ]);
+
+        $response = $this->withSession([
+            'roblox_oauth_state' => 'state-123',
+            'roblox_oauth_verifier' => 'verifier-123',
+            'roblox_oauth_nonce' => 'nonce-123',
+        ])->get('http://www.sabex.lab/auth/roblox/callback?error=access_denied&error_description=User+denied&state=state-123');
+
+        $response->assertRedirect('/auth/roblox')
+            ->assertSessionHas('trade_error', 'Roblox sign-in was cancelled.')
+            ->assertSessionMissing('roblox_oauth_verifier')
+            ->assertSessionMissing('roblox_oauth_nonce');
+        Http::assertNothingSent();
+    }
+
+    public function test_oauth_callback_missing_code_redirects_without_500(): void
+    {
+        config([
+            'services.roblox.client_id' => 'test-client-id',
+            'services.roblox.client_secret' => 'test-client-secret',
+        ]);
+        Http::fake([
+            '*' => Http::response([
+                'error' => 'invalid_request',
+                'error_description' => 'Required parameter is missing: code',
+            ], 400),
+        ]);
+
+        $response = $this->withSession([
+            'roblox_oauth_state' => 'state-456',
+            'roblox_oauth_verifier' => 'verifier-456',
+            'roblox_oauth_nonce' => 'nonce-456',
+        ])->get('http://www.sabex.lab/auth/roblox/callback?state=state-456');
+
+        $response->assertRedirect('/auth/roblox')
+            ->assertSessionHas('trade_error', 'Roblox sign-in could not be completed. Please try again.')
+            ->assertSessionMissing('roblox_oauth_verifier')
+            ->assertSessionMissing('roblox_oauth_nonce');
+        Http::assertNothingSent();
     }
 }

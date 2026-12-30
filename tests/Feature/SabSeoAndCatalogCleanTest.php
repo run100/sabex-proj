@@ -853,6 +853,9 @@ class SabSeoAndCatalogCleanTest extends TestCase
         $this->assertStringContainsString('cost $200B', $metaDesc);
         $this->assertLessThanOrEqual(155, mb_strlen($metaDesc));
         $this->assertStringContainsString('How much does Dragon Cannelloni make and cost in Steal a Brainrot?', $productHtml);
+        $this->assertStringContainsString('column-gap:1.5rem;row-gap:.65rem', $productHtml);
+        $this->assertStringContainsString('gap:.45rem;white-space:nowrap', $productHtml);
+        $this->assertStringNotContainsString('-mx-2 -my-2', $productHtml);
 
         $esHome = (string) $this->get('http://www.sabex.lab/es')->assertOk()->getContent();
         $this->assertStringContainsString('<title>Existencias de Brainrots (Roba un Brainrot) | SABExistCount</title>', $esHome);
@@ -871,6 +874,8 @@ class SabSeoAndCatalogCleanTest extends TestCase
 
         $calcHtml = (string) $this->get('http://www.sabex.lab/steal-a-brainrot-trading-calculator')->assertOk()->getContent();
         $this->assertStringContainsString('SAB Values List', $calcHtml);
+        $this->assertStringContainsString('SAB / SABR', $calcHtml);
+        $this->assertStringContainsString('SABR values', $valuesHtml);
 
         $expectedValueList = [
             'pt' => 'Valores de Roube um Brainrot',

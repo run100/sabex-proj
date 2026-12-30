@@ -5,7 +5,9 @@ namespace Tests\Unit;
 use App\Services\Seo\SabCanonicalExistCountService;
 use App\Services\Seo\SabExistCountSyncService;
 use App\Services\Seo\SabRenderService;
+use App\Models\SeoItem;
 use App\Models\SeoSite;
+use Illuminate\Support\Collection;
 use ReflectionMethod;
 use Tests\TestCase;
 
@@ -127,5 +129,19 @@ LUA;
 
         $result = $method->invoke($service, $defaults, $site);
         $this->assertSame($defaults['exist_counts_list_meta_title'], $result['exist_counts_list_meta_title']);
+    }
+
+    public function test_fandom_typo_aliases_match_canonical_items(): void
+    {
+        $service = app(SabExistCountSyncService::class);
+        $buildLookup = new ReflectionMethod($service, 'buildItemLookup');
+        $matchItem = new ReflectionMethod($service, 'matchItem');
+
+        $scorpino = new SeoItem(['slug' => 'scorpino-coasterino', 'name' => 'Scorpino Coasterino']);
+        $foxini = new SeoItem(['slug' => 'foxini-lanternini', 'name' => 'Foxini Lanternini']);
+        $lookup = $buildLookup->invoke($service, new Collection([$scorpino, $foxini]));
+
+        $this->assertSame($scorpino, $matchItem->invoke($service, 'Scorpino Coasternio', $lookup));
+        $this->assertSame($foxini, $matchItem->invoke($service, 'Foxini Lanterini', $lookup));
     }
 }

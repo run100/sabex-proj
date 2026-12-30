@@ -644,7 +644,7 @@
 
   @if($hasVerifiedGameStats)
   <div class="mt-4 rounded-xl border border-white/10 bg-slate-900/80 px-4 py-3 text-sm">
-    <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+    <div class="flex flex-wrap items-center gap-x-6 gap-y-2" style="column-gap:1.5rem;row-gap:.65rem">
       @if($baseCostFmt !== null)
       <div>
         <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Base Cost</span>
@@ -818,7 +818,7 @@
         <th class="px-4 py-3 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">{{ $t['variant_name'] }}</th>
         <th class="px-4 py-3 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">{{ $t['exist_count'] }}</th>
         <th class="px-4 py-3 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider" aria-sort="none">
-          <button type="button" class="-mx-2 -my-2 inline-flex items-center gap-1.5 rounded-md bg-cyan-400/10 px-2.5 py-1.5 uppercase tracking-wider text-cyan-200 hover:bg-cyan-400/20 hover:text-cyan-100" title="Sort by value" data-variants-value-sort>
+          <button type="button" class="inline-flex items-center rounded-md bg-cyan-400/10 px-2.5 py-1.5 uppercase tracking-wider text-cyan-200 hover:bg-cyan-400/20 hover:text-cyan-100" style="display:inline-flex;align-items:center;gap:.45rem;white-space:nowrap" title="Sort by value" data-variants-value-sort>
             <span>{{ $t['value'] }}</span>
             <span class="rounded bg-cyan-400/10 px-1.5 py-0.5 text-[10px] font-black tracking-normal text-cyan-200" data-variants-value-sort-icon>↕ Sort</span>
           </button>

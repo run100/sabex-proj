@@ -626,6 +626,12 @@ class SabExistCountSyncService
     /**
      * @param  array{by_slug: array<string, SeoItem>, by_alnum: array<string, SeoItem>}  $lookup
      */
+    /** Fandom Exist_Counts typo aliases mapped to canonical seo_items slugs. */
+    private const FANDOM_SLUG_ALIASES = [
+        'scorpino-coasternio' => 'scorpino-coasterino',
+        'foxini-lanterini' => 'foxini-lanternini',
+    ];
+
     private function matchItem(string $rawName, array $lookup): ?SeoItem
     {
         $clean = trim((string) preg_replace('/[^\p{L}\p{N}\s-]+/u', '', $rawName));
@@ -633,6 +639,9 @@ class SabExistCountSyncService
             return null;
         }
         $slug = Str::slug($clean);
+        if ($slug !== '' && isset(self::FANDOM_SLUG_ALIASES[$slug])) {
+            $slug = self::FANDOM_SLUG_ALIASES[$slug];
+        }
         if ($slug !== '' && isset($lookup['by_slug'][$slug])) {
             return $lookup['by_slug'][$slug];
         }

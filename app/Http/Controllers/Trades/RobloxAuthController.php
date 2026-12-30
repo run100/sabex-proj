@@ -52,8 +52,19 @@ class RobloxAuthController extends Controller
         abort_unless($oauth->configured() && TradeSchema::ready(), 404);
         abort_unless(hash_equals((string) $request->session()->pull('roblox_oauth_state'), (string) $request->query('state')), 404);
 
+        $oauthError = trim((string) $request->query('error', ''));
+        $code = trim((string) $request->query('code', ''));
+        if ($oauthError !== '' || $code === '') {
+            $request->session()->forget(['roblox_oauth_verifier', 'roblox_oauth_nonce']);
+            $message = $oauthError === 'access_denied'
+                ? 'Roblox sign-in was cancelled.'
+                : 'Roblox sign-in could not be completed. Please try again.';
+
+            return redirect('/auth/roblox')->with('trade_error', $message);
+        }
+
         $profile = $oauth->userFromCallback(
-            (string) $request->query('code'),
+            $code,
             (string) $request->session()->pull('roblox_oauth_verifier')
         );
 

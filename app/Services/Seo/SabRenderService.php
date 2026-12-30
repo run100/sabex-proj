@@ -644,7 +644,7 @@ class SabRenderService
         'value_list_faq_exist_count_link' => 'Exist Count List',
         'value_list_faq_calculator_link' => 'SAB Trading Calculator',
         'value_list_faq_q1' => 'What is the Steal a Brainrot Values List?',
-        'value_list_faq_a1' => 'The Steal a Brainrot Values List is a searchable list of Brainrots showing current value, previous value, value change, demand, and trend information.',
+        'value_list_faq_a1' => 'The Steal a Brainrot Values List (also searched as SAB values or SABR values) is a searchable list of Brainrots showing current value, previous value, value change, demand, and trend information.',
         'value_list_faq_q2' => 'What is the most valuable Brainrot right now?',
         'value_list_faq_a2' => 'Based on current tracked data, {top_items} rank among the highest tracked values. Demand and mutations can shift rankings quickly, so confirm the latest number before you trade.',
         'value_list_faq_a2_empty' => 'The most valuable Brainrot changes frequently based on market conditions. Check the list above sorted by current value to see the latest rankings.',
