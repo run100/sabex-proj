@@ -24,4 +24,5 @@ return [
     'admin_abuse_auto_sync_enabled' => filter_var(env('SAB_ADMIN_ABUSE_AUTO_SYNC_ENABLED', true), FILTER_VALIDATE_BOOL),
     'admin_abuse_sync_token' => (string) env('SAB_ADMIN_ABUSE_SYNC_TOKEN', ''),
     'admin_abuse_push_url' => (string) env('SAB_ADMIN_ABUSE_PUSH_URL', ''),
+    'news_push_url' => (string) env('SAB_NEWS_PUSH_URL', ''),
 ];

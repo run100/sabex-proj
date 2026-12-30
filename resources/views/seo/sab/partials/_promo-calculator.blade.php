@@ -1,13 +1,15 @@
 @php
   $wwwOrigin = rtrim(\App\Support\SabHost::origin('www'), '/');
   $onWwwHost = request()->getHost() === \App\Support\SabHost::host('www');
-  $promoTradesHref = ($onWwwHost ? '' : $wwwOrigin).\App\Support\TradePaths::marketplace();
+  $englishPrefix = str_starts_with((string) ($urlPrefix ?? ''), '/seo/sab/preview') ? '/seo/sab/preview' : '';
+  $promoNewsPath = $englishPrefix.'/news/steal-a-brainrot-2-release-date-summer-2027-update-no-wipe';
+  $promoNewsHref = ($onWwwHost ? '' : $wwwOrigin).$promoNewsPath;
 @endphp
 <div class="sab-calc-promo" role="note" data-sab-calc-promo>
   <div class="sab-calc-promo-inner">
-    <span>New: Trade ads are live — post what you have or browse open trades</span>
-    <a href="{{ $promoTradesHref }}">
-      Open Trades <span aria-hidden="true">→</span>
+    <span>News: Sammy confirms Steal a Brainrot 2 is a Summer 2027 update with no data wipe</span>
+    <a href="{{ $promoNewsHref }}">
+      Read Update <span aria-hidden="true">→</span>
     </a>
   </div>
   <button type="button" class="sab-calc-promo-close" aria-label="Close" data-sab-calc-promo-close>
@@ -18,7 +20,7 @@
 </div>
 <script>
 (function(){
-  var k='sab_trades_promo_closed',el=document.querySelector('[data-sab-calc-promo]');
+  var k='sab_sab2_news_promo_closed',el=document.querySelector('[data-sab-calc-promo]');
   if(!el)return;
   if(sessionStorage.getItem(k)){el.remove();return;}
   el.querySelector('[data-sab-calc-promo-close]').addEventListener('click',function(){

@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\SeoNewsArticle;
 use App\Services\Seo\HtmlSanitizerService;
 use App\Services\Seo\SabRenderService;
+use App\Services\Seo\SabSitemapBuilder;
 use App\Support\SabHost;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -56,6 +58,7 @@ class NewsController extends Controller
     public function store(Request $request): JsonResponse
     {
         $article = SeoNewsArticle::query()->create($this->payload($request));
+        $this->forgetNewsCaches((int) $article->seo_site_id);
 
         return response()->json([
             'article' => $this->serialize($article->load('site:id,slug,name')),
@@ -66,10 +69,17 @@ class NewsController extends Controller
     {
         $article->fill($this->payload($request, $article->id));
         $article->save();
+        $this->forgetNewsCaches((int) $article->seo_site_id);
 
         return response()->json([
             'article' => $this->serialize($article->refresh()->load('site:id,slug,name')),
         ]);
+    }
+
+    private function forgetNewsCaches(int $siteId): void
+    {
+        SabSitemapBuilder::forgetCache();
+        Cache::forget('sab:wiki:published_news:v1:'.$siteId);
     }
 
     public function uploadImage(Request $request): JsonResponse

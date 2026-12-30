@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\InternalAdminAbuseSyncController;
+use App\Http\Controllers\Api\InternalNewsSyncController;
 use App\Http\Controllers\Trades\Api\BrainrotController;
 use App\Http\Controllers\Trades\Api\JoinRequestController;
 use App\Http\Controllers\Trades\Api\MeController;
@@ -53,4 +54,7 @@ Route::middleware([TradeApiNoIndex::class, 'cache.private'])->prefix('api/v1')->
 });
 
 Route::post('/api/internal/admin-abuse/sync', InternalAdminAbuseSyncController::class)
+    ->middleware([TradeApiNoIndex::class, 'cache.private', 'throttle:10,1']);
+
+Route::post('/api/internal/news/sync', InternalNewsSyncController::class)
     ->middleware([TradeApiNoIndex::class, 'cache.private', 'throttle:10,1']);

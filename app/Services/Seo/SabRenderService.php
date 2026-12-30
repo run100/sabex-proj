@@ -10312,12 +10312,77 @@ class SabRenderService
             ],
         ];
 
+        $graph = [$articleNode, $breadcrumbNode];
+        if ($isRegularNews) {
+            $faqItems = $this->extractNewsFaqSchemaItems((string) $article->body_html);
+            if ($faqItems !== []) {
+                $graph[] = [
+                    '@type' => 'FAQPage',
+                    '@id' => $url . '#faq-schema',
+                    'mainEntity' => array_map(
+                        static fn (array $faq): array => [
+                            '@type' => 'Question',
+                            'name' => $faq['question'],
+                            'acceptedAnswer' => [
+                                '@type' => 'Answer',
+                                'text' => $faq['answer'],
+                            ],
+                        ],
+                        $faqItems,
+                    ),
+                ];
+            }
+        }
+
         $schema = [
             '@context' => 'https://schema.org',
-            '@graph' => [$articleNode, $breadcrumbNode],
+            '@graph' => $graph,
         ];
 
         return '<script type="application/ld+json">' . json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . '</script>';
+    }
+
+    /**
+     * @return list<array{question: string, answer: string}>
+     */
+    private function extractNewsFaqSchemaItems(string $bodyHtml): array
+    {
+        if (trim($bodyHtml) === '') {
+            return [];
+        }
+
+        if (preg_match('/<h2\b[^>]*>[^<]*(?:\bfaq\b|frequently\s+asked\s+questions)[^<]*<\/h2>(.*?)(?=<h2\b|\z)/isu', $bodyHtml, $sectionMatch) !== 1) {
+            return [];
+        }
+
+        $faqSection = $sectionMatch[1];
+        if (preg_match_all('/<h3\b[^>]*>(.*?)<\/h3>\s*(<p\b[^>]*>.*?<\/p>(?:\s*<p\b[^>]*>.*?<\/p>)*)/isu', $faqSection, $pairMatches, PREG_SET_ORDER) < 1) {
+            return [];
+        }
+
+        $items = [];
+        foreach ($pairMatches as $match) {
+            $question = $this->plainSchemaText($match[1]);
+            $answer = $this->plainSchemaText($match[2]);
+            if ($question === '' || $answer === '') {
+                continue;
+            }
+            $items[] = [
+                'question' => $question,
+                'answer' => $answer,
+            ];
+        }
+
+        return $items;
+    }
+
+    private function plainSchemaText(string $htmlFragment): string
+    {
+        $spaced = preg_replace('/<\/p>\s*<p\b[^>]*>/iu', ' ', $htmlFragment) ?? $htmlFragment;
+        $decoded = html_entity_decode(strip_tags($spaced), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $normalized = preg_replace('/\s+/u', ' ', $decoded) ?? $decoded;
+
+        return trim($normalized);
     }
 
     /**

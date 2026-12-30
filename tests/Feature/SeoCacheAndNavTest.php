@@ -108,12 +108,16 @@ class SeoCacheAndNavTest extends TestCase
 
     public function test_home_value_list_and_calculator_promote_live_trade_ads(): void
     {
+        $expectedNotice = 'News · Sammy confirms Steal a Brainrot 2 for Summer 2027 (big update, no wipe)';
+        $expectedHref = '/news/steal-a-brainrot-2-release-date-summer-2027-update-no-wipe';
+
         foreach (['/', '/sab-value-list', '/steal-a-brainrot-trading-calculator'] as $path) {
             $this->get('http://www.sabex.lab'.$path)
                 ->assertOk()
-                ->assertSee('New · Trade ads are live — browse open Steal a Brainrot trades')
-                ->assertSee('href="'.\App\Support\TradePaths::marketplace().'"', false)
+                ->assertSee($expectedNotice)
+                ->assertSee('href="'.$expectedHref.'"', false)
                 ->assertSee('data-sab-trades-launch-notice', false)
+                ->assertDontSee('New · Trade ads are live — browse open Steal a Brainrot trades')
                 ->assertDontSee('New · Steal a Brainrot Admin Abuse Time Today');
         }
 
@@ -121,13 +125,14 @@ class SeoCacheAndNavTest extends TestCase
         $calculator->assertOk()
             ->assertDontSee('News · Aug 19')
             ->assertDontSee('Headless Horseman rebounds');
-        $this->assertSame(1, substr_count($calculator->getContent(), 'New · Trade ads are live — browse open Steal a Brainrot trades'));
+        $this->assertSame(1, substr_count($calculator->getContent(), $expectedNotice));
 
         $promo = view('seo.sab.partials._promo-calculator')->render();
-        $this->assertStringContainsString('Open Trades', $promo);
-        $this->assertStringContainsString('New: Trade ads are live — post what you have or browse open trades', $promo);
-        $this->assertStringContainsString('href="'.\App\Support\TradePaths::marketplace().'"', $promo);
-        $this->assertStringContainsString('sab_trades_promo_closed', $promo);
+        $this->assertStringContainsString('Read Update', $promo);
+        $this->assertStringContainsString('News: Sammy confirms Steal a Brainrot 2 is a Summer 2027 update with no data wipe', $promo);
+        $this->assertStringContainsString($expectedHref, $promo);
+        $this->assertStringContainsString('sab_sab2_news_promo_closed', $promo);
+        $this->assertStringNotContainsString('Trade ads are live', $promo);
         $this->assertStringNotContainsString('SABExistCount Calculator', $promo);
         $this->assertStringNotContainsString('sab_calc_promo_closed', $promo);
     }

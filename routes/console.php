@@ -1,18 +1,26 @@
 <?php
 
-use App\Services\Seo\SabGeoflowFileSyncService;
+use App\Models\SeoNewsArticle;
+use App\Models\SeoSite;
+use App\Services\Seo\HtmlSanitizerService;
 use App\Services\Seo\SabCalculatorCatalogService;
 use App\Services\Seo\SabExistCountCatalogService;
+use App\Services\Seo\SabGeoflowFileSyncService;
 use App\Services\Seo\SabRenderService;
 use App\Services\Seo\SabRotCalculatorSyncService;
+use App\Services\Seo\SabSitemapBuilder;
 use App\Services\Seo\SabWikiCatalogService;
 use App\Services\Seo\SabWikiMissingItemsService;
-use App\Models\SeoSite;
 use App\Services\Trades\TradeListingService;
 use App\Support\TradeSchema;
+use Carbon\Carbon;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -348,3 +356,145 @@ Artisan::command('seo:sab-geoflow-sync {--dry-run} {--files-only} {--tables-only
 
     return 0;
 })->purpose('Upsert GEOFlow SAB tables (read-only source) and checksum-copy support JSON files');
+
+Artisan::command('seo:sab-news-upsert {path : Path to news article JSON payload} {--dry-run : Validate payload without writing to database} {--skip-wiki-catalog : Skip regenerating sab-wiki-catalog.json} {--push : Push news payload to remote internal news sync endpoint} {--push-url= : Override remote news sync URL} {--push-token= : Override remote Bearer token}', function () {
+    $rawPath = trim((string) $this->argument('path'));
+    $resolvedPath = str_starts_with($rawPath, '/') ? $rawPath : base_path($rawPath);
+    if (! File::isFile($resolvedPath) || ! is_readable($resolvedPath)) {
+        $this->error('News JSON file not readable: '.$resolvedPath);
+
+        return 1;
+    }
+
+    $decoded = json_decode((string) File::get($resolvedPath), true);
+    if (! is_array($decoded)) {
+        $this->error('Invalid JSON in file: '.$resolvedPath);
+
+        return 1;
+    }
+
+    $slug = Str::slug((string) ($decoded['slug'] ?? ''));
+    $title = trim((string) ($decoded['title'] ?? ''));
+    $locale = trim((string) ($decoded['locale'] ?? SabRenderService::DEFAULT_LOCALE));
+    $status = trim((string) ($decoded['status'] ?? 'published'));
+    if ($slug === '' || $title === '' || ! in_array($status, ['draft', 'published'], true)) {
+        $this->error('Payload requires valid non-empty slug, title, and status (draft|published).');
+
+        return 1;
+    }
+
+    $type = (int) ($decoded['type'] ?? SeoNewsArticle::TYPE_NEWS);
+    if (! in_array($type, [SeoNewsArticle::TYPE_STATIC_PAGE, SeoNewsArticle::TYPE_NEWS], true)) {
+        $this->error('Invalid article type: '.$type);
+
+        return 1;
+    }
+
+    $isSystemLog = (bool) ($decoded['is_system_log'] ?? false);
+    $sanitizer = app(HtmlSanitizerService::class);
+    $rawBody = (string) ($decoded['body_html'] ?? '');
+    $sanitizedBody = $isSystemLog
+        ? $sanitizer->sanitize($rawBody, HtmlSanitizerService::PROFILE_SYSTEM_LOG)
+        : $sanitizer->sanitize($rawBody);
+
+    if (trim($rawBody) !== '' && trim($sanitizedBody) === '') {
+        $this->error('Sanitized body_html became empty.');
+
+        return 1;
+    }
+
+    $site = SeoSite::query()->where('slug', SabRenderService::SITE_SLUG)->firstOrFail();
+    $publishedAt = ! empty($decoded['published_at'])
+        ? Carbon::parse((string) $decoded['published_at'], 'UTC')
+        : now('UTC');
+
+    $attributes = [
+        'type' => $type,
+        'title' => $title,
+        'excerpt' => trim((string) ($decoded['excerpt'] ?? '')),
+        'cover_image_url' => trim((string) ($decoded['cover_image_url'] ?? '')),
+        'body_html' => $sanitizedBody,
+        'status' => $status,
+        'published_at' => $publishedAt,
+        'meta_title' => trim((string) ($decoded['meta_title'] ?? '')),
+        'meta_description' => trim((string) ($decoded['meta_description'] ?? '')),
+        'sort_order' => (int) ($decoded['sort_order'] ?? 10),
+        'is_system_log' => $isSystemLog,
+    ];
+
+    if ((bool) $this->option('dry-run')) {
+        $this->info('Dry-run OK for slug='.$slug.' (locale='.$locale.', sanitized_bytes='.strlen($sanitizedBody).').');
+
+        return 0;
+    }
+
+    $article = SeoNewsArticle::query()->updateOrCreate(
+        [
+            'seo_site_id' => $site->id,
+            'locale' => $locale,
+            'slug' => $slug,
+        ],
+        $attributes,
+    );
+
+    SabSitemapBuilder::forgetCache();
+    Cache::forget('sab:wiki:published_news:v1:'.$site->id);
+
+    if (! (bool) $this->option('skip-wiki-catalog')) {
+        $this->call('seo:sab-wiki-catalog');
+    }
+
+    $this->info(sprintf(
+        'Upserted news article id=%d slug=%s status=%s sort_order=%d.',
+        $article->id,
+        $article->slug,
+        $article->status,
+        (int) $article->sort_order,
+    ));
+
+    if ((bool) $this->option('push')) {
+        $configuredPushUrl = trim((string) ($this->option('push-url') ?: config('sab.news_push_url', '')));
+        if ($configuredPushUrl === '') {
+            $abuseUrl = trim((string) config('sab.admin_abuse_push_url', ''));
+            if ($abuseUrl !== '' && str_contains($abuseUrl, '/api/internal/admin-abuse/sync')) {
+                $configuredPushUrl = str_replace('/api/internal/admin-abuse/sync', '/api/internal/news/sync', $abuseUrl);
+            }
+        }
+        $pushToken = trim((string) ($this->option('push-token') ?: config('sab.admin_abuse_sync_token', '')));
+        if ($configuredPushUrl === '' || $pushToken === '') {
+            $this->error('Missing push URL or token. Configure SAB_NEWS_PUSH_URL / SAB_ADMIN_ABUSE_SYNC_TOKEN or pass --push-url / --push-token.');
+
+            return 1;
+        }
+
+        try {
+            $response = Http::acceptJson()
+                ->withToken($pushToken)
+                ->withUserAgent('Mozilla/5.0 (compatible; SABExistCountNewsSync/1.0)')
+                ->withOptions(['version' => 1.1])
+                ->timeout(25)
+                ->post($configuredPushUrl, $decoded);
+        } catch (\Throwable $e) {
+            $this->error('Remote news push failed: '.$e->getMessage());
+
+            return 1;
+        }
+
+        if (! $response->successful()) {
+            $snippet = mb_substr(trim(strip_tags($response->body())), 0, 220);
+            $this->error('Remote news push rejected (HTTP '.$response->status().'): '.$snippet);
+
+            return 1;
+        }
+
+        $remoteJson = $response->json();
+        $this->info(sprintf(
+            'Pushed news article to %s (HTTP %d, remote_id=%s).',
+            $configuredPushUrl,
+            $response->status(),
+            is_array($remoteJson) ? (string) ($remoteJson['id'] ?? '?') : '?',
+        ));
+    }
+
+    return 0;
+})->purpose('Idempotently upsert a SAB news article from a JSON file and bust sitemap/wiki caches');

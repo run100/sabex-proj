@@ -73,6 +73,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->preventRequestForgery(except: [
             'api/internal/admin-abuse/sync',
+            'api/internal/news/sync',
         ]);
         $middleware->alias([
             'admin.ip' => AdminAllowIp::class,

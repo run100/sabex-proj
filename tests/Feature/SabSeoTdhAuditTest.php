@@ -2,17 +2,21 @@
 
 namespace Tests\Feature;
 
+use App\Models\SeoGame;
 use App\Models\SeoItem;
 use App\Models\SeoNewsArticle;
+use App\Models\SeoSite;
 use App\Services\Seo\SabRenderService;
 use App\Services\Seo\SabSitemapBuilder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use ReflectionMethod;
+use Tests\Concerns\CreatesSabWikiTables;
 use Tests\Concerns\CreatesTradeTables;
 use Tests\TestCase;
 
 class SabSeoTdhAuditTest extends TestCase
 {
+    use CreatesSabWikiTables;
     use CreatesTradeTables;
     use RefreshDatabase;
 
@@ -112,5 +116,177 @@ class SabSeoTdhAuditTest extends TestCase
         $this->assertNotSame($en['h1'], $pt['h1']);
         $this->assertLessThanOrEqual(68, mb_strlen($pt['title']));
         $this->assertLessThanOrEqual(160, mb_strlen($de['description']));
+    }
+
+    public function test_news_upsert_command_publishes_sab2_article_with_faq_jsonld_and_internal_links(): void
+    {
+        config(['sab.hosts.www' => 'www.sabex.lab']);
+        $this->createSeoTables();
+        $this->createTradeTables();
+
+        $site = SeoSite::query()->create([
+            'slug' => SabRenderService::SITE_SLUG,
+            'name' => 'SAB Exist Count',
+            'domain' => 'sabexistcount.com',
+            'base_url' => 'https://sabexistcount.com',
+            'output_path' => '',
+            'settings_json' => [],
+        ]);
+        SeoGame::query()->create([
+            'seo_site_id' => $site->id,
+            'slug' => 'steal-a-brainrot',
+            'name' => 'Steal a Brainrot',
+        ]);
+
+        $jsonRelPath = 'resources/seo/sab/news/sab2-announcement-2026-12-30.json';
+        $this->assertFileExists(base_path($jsonRelPath));
+
+        $this->artisan('seo:sab-news-upsert', [
+            'path' => $jsonRelPath,
+            '--skip-wiki-catalog' => true,
+        ])->assertSuccessful();
+
+        $slug = 'steal-a-brainrot-2-release-date-summer-2027-update-no-wipe';
+        $article = SeoNewsArticle::query()->where('slug', $slug)->first();
+        $this->assertNotNull($article);
+        $this->assertLessThanOrEqual(60, mb_strlen((string) $article->meta_title));
+        $this->assertGreaterThanOrEqual(140, mb_strlen((string) $article->meta_description));
+        $this->assertLessThanOrEqual(160, mb_strlen((string) $article->meta_description));
+        $this->assertStringNotContainsString('—', (string) $article->title);
+        $this->assertStringNotContainsString('—', (string) $article->meta_description);
+        $this->assertStringNotContainsString('—', (string) $article->body_html);
+
+        $this->assertFileExists(public_path('static/img/sab-news/'.$slug.'.webp'));
+        $this->assertFileExists(public_path('static/img/sab-news/steal-a-brainrot-2-dobigleaks-sammy-announcement-x-post.webp'));
+        $this->assertFileExists(public_path('static/img/sab-news/steal-a-brainrot-2-summer-2027-mm2-model-vs-lookalikes.webp'));
+
+        $html = (string) $this->get('http://www.sabex.lab/news/'.$slug)->assertOk()->getContent();
+        $this->assertStringContainsString(
+            '<title>Steal a Brainrot 2 Release Date: Summer 2027 Update, No Wipe</title>',
+            $html,
+        );
+        $this->assertStringContainsString(
+            'content="https://sabexistcount.com/static/img/sab-news/'.$slug.'.webp"',
+            $html,
+        );
+        $this->assertStringNotContainsString('bloxb', strtolower($html));
+        $this->assertStringNotContainsString('starpets', strtolower($html));
+        $this->assertStringNotContainsString('eldorado', strtolower($html));
+
+        foreach ([
+            '/sab-exist-count-list',
+            '/sab-value-list',
+            '/steal-a-brainrot-trading-calculator',
+            '/value-changes',
+            '/trading',
+            '/wiki/admin-abuse',
+            '/wiki/all-og-brainrots',
+            '/wiki/all-secret-brainrots',
+            '/wiki/steal-a-brainrot-rebirth-list',
+            '/wiki/rituals',
+            '/products/strawberry-elephant',
+            '/products/meowl',
+            '/products/dragon-frostini',
+            '/products/dragon-cannelloni',
+            '/products/la-yummy-combinasion',
+        ] as $expectedInternalHref) {
+            $this->assertStringContainsString('href="'.$expectedInternalHref.'"', $html);
+        }
+
+        preg_match_all('#<script type="application/ld\+json">(.*?)</script>#s', $html, $ldMatches);
+        $this->assertNotEmpty($ldMatches[1]);
+
+        $foundNewsArticle = false;
+        $foundBreadcrumb = false;
+        $faqQuestions = [];
+
+        foreach ($ldMatches[1] as $rawJson) {
+            $decoded = json_decode($rawJson, true);
+            $this->assertIsArray($decoded, 'Invalid JSON-LD block rendered on news page.');
+            foreach ($decoded['@graph'] ?? [$decoded] as $node) {
+                $type = $node['@type'] ?? '';
+                if ($type === 'NewsArticle') {
+                    $foundNewsArticle = true;
+                    $this->assertSame($article->title, $node['headline'] ?? '');
+                } elseif ($type === 'BreadcrumbList') {
+                    $foundBreadcrumb = true;
+                } elseif ($type === 'FAQPage') {
+                    foreach ($node['mainEntity'] ?? [] as $qNode) {
+                        $faqQuestions[] = (string) ($qNode['name'] ?? '');
+                    }
+                }
+            }
+        }
+
+        $this->assertTrue($foundNewsArticle, 'NewsArticle JSON-LD node must be present.');
+        $this->assertTrue($foundBreadcrumb, 'BreadcrumbList JSON-LD node must be present.');
+        $this->assertCount(6, $faqQuestions, 'FAQPage JSON-LD node must extract all 6 FAQ questions.');
+        $this->assertContains('When is Steal a Brainrot 2 coming out?', $faqQuestions);
+    }
+
+    public function test_internal_news_sync_endpoint_enforces_token_and_upserts_sanitized_article(): void
+    {
+        config(['sab.hosts.www' => 'www.sabex.lab']);
+        $this->createSeoTables();
+        $this->createTradeTables();
+
+        $site = SeoSite::query()->create([
+            'slug' => SabRenderService::SITE_SLUG,
+            'name' => 'SAB Exist Count',
+            'domain' => 'sabexistcount.com',
+            'base_url' => 'https://sabexistcount.com',
+            'output_path' => '',
+            'settings_json' => [],
+        ]);
+        SeoGame::query()->create([
+            'seo_site_id' => $site->id,
+            'slug' => 'steal-a-brainrot',
+            'name' => 'Steal a Brainrot',
+        ]);
+
+        $payload = [
+            'slug' => 'test-internal-sync-news',
+            'locale' => 'en',
+            'status' => 'published',
+            'sort_order' => 88,
+            'title' => 'Test Internal Sync News',
+            'meta_title' => 'Test Internal Sync News',
+            'meta_description' => 'Test internal sync description.',
+            'cover_image_url' => '/static/img/sab-news/steal-a-brainrot-2-release-date-summer-2027-update-no-wipe.webp',
+            'body_html' => '<p>Safe text</p><script>alert(1)</script>',
+        ];
+
+        config(['sab.admin_abuse_sync_token' => '']);
+        $this->postJson('http://www.sabex.lab/api/internal/news/sync', $payload)
+            ->assertStatus(503);
+
+        config(['sab.admin_abuse_sync_token' => 'secret-sync-token-123']);
+        $this->postJson('http://www.sabex.lab/api/internal/news/sync', $payload)
+            ->assertStatus(401);
+
+        $this->withToken('wrong-token')
+            ->postJson('http://www.sabex.lab/api/internal/news/sync', $payload)
+            ->assertStatus(401);
+
+        $this->withToken('secret-sync-token-123')
+            ->postJson('http://www.sabex.lab/api/internal/news/sync', array_merge($payload, [
+                'cover_image_url' => 'javascript:alert(1)',
+            ]))
+            ->assertStatus(422);
+
+        $this->withToken('secret-sync-token-123')
+            ->postJson('http://www.sabex.lab/api/internal/news/sync', $payload)
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'slug' => 'test-internal-sync-news',
+                'status' => 'published',
+                'sort_order' => 88,
+            ]);
+
+        $saved = SeoNewsArticle::query()->where('slug', 'test-internal-sync-news')->first();
+        $this->assertNotNull($saved);
+        $this->assertStringContainsString('<p>Safe text</p>', (string) $saved->body_html);
+        $this->assertStringNotContainsString('<script', (string) $saved->body_html);
     }
 }
