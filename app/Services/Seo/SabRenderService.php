@@ -147,6 +147,20 @@ class SabRenderService
         'value_list_meta_description',
         'value_list_h1',
         'value_list_intro',
+        'value_list_hero_badge',
+        'value_list_today_title',
+        'value_list_biggest_gain',
+        'value_list_biggest_drop',
+        'value_list_no_movers',
+        'value_list_rarity_label',
+        'value_list_demand_label',
+        'value_list_trend_label',
+        'value_list_prev_label',
+        'value_list_change_label',
+        'value_list_open_calculator',
+        'value_list_table_h2',
+        'value_list_top10_h2',
+        'value_list_top10_intro',
         'value_list_updated',
         'value_list_faq_h2',
         'value_list_faq_exist_count_link',
@@ -629,11 +643,24 @@ class SabRenderService
             ['Why do some exist counts or images change?', 'Counts and images can change after game updates, new public leaks, source corrections, spawns, deletions, fusing, or community page edits. Treat the gallery as a current reference, not an official Roblox database.'],
         ],
 
-        'value_list_meta_title'       => 'Steal a Brainrot Values ({month}) – SAB Value List',
-        'value_list_meta_description' => 'Check live Steal a Brainrot values ({month}): SAB trading values, rarity tiers, mutation multipliers, demand, and daily value changes before you trade.',
-        'value_list_h1'               => 'Steal a Brainrot Value List (Updated {month})',
-        'value_list_intro'            => 'This page shows current value, previous value, change, demand, and trend for each tracked Brainrot. All data comes from the SAB Trading Calculator on this site. Previous values and movement are shown when history is available. These are community references — not official prices or guaranteed trade outcomes.',
-        'value_list_table_h2'         => 'Brainrots with a listed value',
+        'value_list_meta_title'       => 'SAB Values ({month}) – Steal a Brainrot Value List',
+        'value_list_meta_description' => 'Check live SAB values ({month}) & SAB trading values for Steal a Brainrot: Robux prices, demand, trends, mutations, and daily movers.',
+        'value_list_h1'               => 'SAB Values – Steal a Brainrot Value List ({month})',
+        'value_list_intro'            => 'Track live SAB values and Steal a Brainrot trading values with current Robux value, previous value, daily change, demand, and trend for every tracked Brainrot. Data syncs with the SAB Trading Calculator on this site as a community reference.',
+        'value_list_hero_badge'       => 'Live market index',
+        'value_list_today_title'      => "Today's summary",
+        'value_list_biggest_gain'     => 'Biggest gain',
+        'value_list_biggest_drop'     => 'Biggest drop',
+        'value_list_no_movers'        => 'No movers today yet.',
+        'value_list_rarity_label'     => 'Rarity',
+        'value_list_demand_label'     => 'Demand',
+        'value_list_trend_label'      => 'Trend',
+        'value_list_prev_label'       => 'Previous',
+        'value_list_change_label'     => 'Change',
+        'value_list_open_calculator'  => 'Open SAB Trading Calculator',
+        'value_list_table_h2'         => 'All SAB Values & Brainrot Trading Values',
+        'value_list_top10_h2'         => 'Top 10 Highest SAB Values ({month})',
+        'value_list_top10_intro'      => 'Quick reference table of the highest-valued Brainrots in Steal a Brainrot (SAB / SABR), ranked by current Robux trade value.',
         'value_list_table_caption'    => 'Steal a Brainrot value list — Brainrot item, current value, previous value, demand, and trend',
         'value_list_updated'          => 'Values sync with the SAB Trading Calculator data on this site. Previous values and movement are shown when calculator history is available.',
         'value_list_stat_label'       => 'Brainrots tracked',
@@ -6091,6 +6118,7 @@ class SabRenderService
         $seoTitle = str_replace(array_keys($replacePairs), array_values($replacePairs), (string) $t['value_list_meta_title']);
         $seoDescription = str_replace(array_keys($replacePairs), array_values($replacePairs), (string) $t['value_list_meta_description']);
         $t['value_list_h1'] = str_replace(array_keys($replacePairs), array_values($replacePairs), (string) $t['value_list_h1']);
+        $t['value_list_top10_h2'] = str_replace(array_keys($replacePairs), array_values($replacePairs), (string) ($t['value_list_top10_h2'] ?? self::I18N_EN['value_list_top10_h2']));
 
         $pageUrl = $this->localePublicUrl($baseUrl, $locale, self::PAGE_VALUE_LIST);
         $precomputedTopItems = null;
@@ -6147,6 +6175,35 @@ class SabRenderService
             $todayTopLoser = $this->enrichValueChangeRows($valueChanges->topLosers(1, 1), $urlPrefix, collect())[0] ?? null;
         }
 
+        $itemListEntries = [];
+        foreach ($ssrValueListRows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $name = trim((string) ($row['n'] ?? $row['name'] ?? ''));
+            $canOpen = ! empty($row['link'] ?? $row['canOpenProduct'] ?? false);
+            $slug = trim((string) ($row['s'] ?? ''));
+            $entryUrl = '';
+            if ($canOpen && $slug !== '') {
+                $entryUrl = $this->localePublicUrl($baseUrl, self::DEFAULT_LOCALE, 'products/' . self::productPublicSlug($slug));
+            } elseif ($canOpen && ! empty($row['productUrl'] ?? null)) {
+                $rawUrl = trim((string) $row['productUrl']);
+                $entryUrl = str_starts_with($rawUrl, 'http') ? $rawUrl : rtrim($baseUrl, '/') . '/' . ltrim($rawUrl, '/');
+            }
+            if ($name === '' || $entryUrl === '') {
+                continue;
+            }
+            $itemListEntries[] = [
+                'name' => $name,
+                'url' => $entryUrl,
+            ];
+            if (count($itemListEntries) >= 20) {
+                break;
+            }
+        }
+        $homePublicUrl = $this->localePublicUrl($baseUrl, $locale, '');
+        $valueListBreadcrumbLabel = (string) ($t['nav_value_list'] ?? 'SAB Values');
+
         return [
             'locale'         => $locale,
             'urlPrefix'      => $urlPrefix,
@@ -6171,10 +6228,21 @@ class SabRenderService
             'calculatorLastUpdatedAt' => $lastUpdate['at'],
             'calculatorLastUpdatedLabel' => $lastUpdate['label'],
             'valueChangesHref' => rtrim($productUrlPrefix, '/') . '/' . self::PAGE_VALUE_CHANGES,
+            'calculatorHref' => rtrim($urlPrefix, '/') . '/' . self::PAGE_TRADING_CALCULATOR,
+            'mutationsHref'  => rtrim($productUrlPrefix, '/') . '/' . SabWikiPageDefinitions::PAGE_WIKI_MUTATIONS,
             'todayTopGainer' => $todayTopGainer,
             'todayTopLoser' => $todayTopLoser,
             'websiteJsonLd'  => $this->websiteJsonLd($baseUrl, $seoDescription),
-            'jsonLd'         => $this->valueListPageJsonLd($seoTitle, $seoDescription, $pageUrl, $locale, $faqItems),
+            'jsonLd'         => $this->valueListPageJsonLd(
+                $seoTitle,
+                $seoDescription,
+                $pageUrl,
+                $locale,
+                $faqItems,
+                $itemListEntries,
+                $valueListBreadcrumbLabel,
+                $homePublicUrl,
+            ),
             'cssHref'        => $cssHref,
         ];
     }
@@ -6419,13 +6487,22 @@ class SabRenderService
 
     /**
      * @param  array<int, array{question: string, answer: string}>  $faqItems
+     * @param  list<array{name: string, url: string}>  $itemListEntries
      */
-    private function valueListPageJsonLd(string $title, string $desc, string $url, string $locale, array $faqItems): string
-    {
+    private function valueListPageJsonLd(
+        string $title,
+        string $desc,
+        string $url,
+        string $locale,
+        array $faqItems,
+        array $itemListEntries = [],
+        ?string $breadcrumbLabel = null,
+        string $homeUrl = '',
+    ): string {
         $blocks = [
             [
                 '@context' => 'https://schema.org',
-                '@type' => 'WebPage',
+                '@type' => 'CollectionPage',
                 'name' => $title,
                 'url' => $url,
                 'description' => $desc,
@@ -6433,6 +6510,46 @@ class SabRenderService
                 'inLanguage' => $locale,
             ],
         ];
+
+        if ($breadcrumbLabel !== null && $breadcrumbLabel !== '' && $homeUrl !== '') {
+            $blocks[] = [
+                '@context' => 'https://schema.org',
+                '@type' => 'BreadcrumbList',
+                'itemListElement' => [
+                    [
+                        '@type' => 'ListItem',
+                        'position' => 1,
+                        'name' => 'Home',
+                        'item' => $homeUrl,
+                    ],
+                    [
+                        '@type' => 'ListItem',
+                        'position' => 2,
+                        'name' => $breadcrumbLabel,
+                        'item' => $url,
+                    ],
+                ],
+            ];
+        }
+
+        if ($itemListEntries !== []) {
+            $listElements = [];
+            foreach (array_values($itemListEntries) as $idx => $entry) {
+                $listElements[] = [
+                    '@type' => 'ListItem',
+                    'position' => $idx + 1,
+                    'name' => $entry['name'],
+                    'url' => $entry['url'],
+                ];
+            }
+            $blocks[] = [
+                '@context' => 'https://schema.org',
+                '@type' => 'ItemList',
+                'name' => $title,
+                'numberOfItems' => count($listElements),
+                'itemListElement' => $listElements,
+            ];
+        }
 
         if ($faqItems !== []) {
             $blocks[] = [
@@ -6485,7 +6602,7 @@ class SabRenderService
 
         $latestAt = $service->latestObservedAt($days);
         $updatedAgoLabel = $latestAt?->diffForHumans() ?? 'not yet published';
-        $seoTitle = $t['value_changes_meta_title'] ?? 'Steal a Brainrot Value Changes — Daily Price Updates & Trends';
+        $seoTitle = $t['value_changes_meta_title'] ?? 'SAB Value Changes – Daily Steal a Brainrot Price Trends';
         $seoDescription = $t['value_changes_meta_description'] ?? 'Track Steal a Brainrot value changes daily. See which brainrots are rising or falling, biggest price swings, and recent ROBUX value history.';
         $pageUrl = $this->localePublicUrl($baseUrl, $locale, self::PAGE_VALUE_CHANGES);
         $faqTopGainers = $clientViews['views']['7']['all']['recent']['topGainers'] ?? $topGainers;
@@ -9064,33 +9181,145 @@ class SabRenderService
             'hero_h1_cyan' => 'Roba un Brainrot',
             'value_list_meta_title' => 'Valores de Roba un Brainrot ({month}) – SAB',
             'value_list_meta_description' => 'Consulta los valores actualizados de Roba un Brainrot (Steal a Brainrot, {month}): precios de intercambio, demanda, mutaciones y tendencias.',
+            'value_list_h1' => 'Valores SAB – Roba un Brainrot ({month})',
+            'value_list_hero_badge' => 'Índice del mercado en vivo',
+            'value_list_today_title' => 'Resumen de hoy',
+            'value_list_biggest_gain' => 'Mayor subida',
+            'value_list_biggest_drop' => 'Mayor caída',
+            'value_list_no_movers' => 'Sin movimientos destacados hoy.',
+            'value_list_table_h2' => 'Todos los Valores de Roba un Brainrot (SAB)',
+            'value_list_top10_h2' => 'Top 10 Valores más Altos de SAB ({month})',
+            'value_list_top10_intro' => 'Tabla de referencia rápida con los Brainrots de mayor valor en Roba un Brainrot (SAB / SABR), ordenados por valor actual en Robux.',
+            'value_list_faq_h2' => 'Preguntas Frecuentes sobre Valores SAB',
+            'value_list_rarity_label' => 'Rareza',
+            'value_list_demand_label' => 'Demanda',
+            'value_list_trend_label' => 'Tendencia',
+            'value_list_prev_label' => 'Anterior',
+            'value_list_change_label' => 'Cambio',
+            'value_list_open_calculator' => 'Abrir Calculadora SAB',
         ],
         'pt' => [
             'meta_title' => 'Quantos Brainrots Existem (Roube um Brainrot) | SABExistCount',
             'meta_description' => 'Confira quantas unidades de cada Brainrot existem em Roube um Brainrot (Steal a Brainrot): raridades, valores de troca, mutações e histórico.',
             'value_list_meta_title' => 'Valores de Roube um Brainrot ({month}) – Lista SAB',
             'value_list_meta_description' => 'Confira os valores atualizados de Roube um Brainrot (Steal a Brainrot, {month}): preços de troca SAB, demanda, mutações e tendências diárias.',
+            'value_list_h1' => 'Valores SAB – Roube um Brainrot ({month})',
+            'value_list_hero_badge' => 'Índice do mercado ao vivo',
+            'value_list_today_title' => 'Resumo de hoje',
+            'value_list_biggest_gain' => 'Maior alta',
+            'value_list_biggest_drop' => 'Maior queda',
+            'value_list_no_movers' => 'Sem variações registradas hoje.',
+            'value_list_table_h2' => 'Todos os Valores de Roube um Brainrot (SAB)',
+            'value_list_top10_h2' => 'Top 10 Maiores Valores SAB ({month})',
+            'value_list_top10_intro' => 'Tabela rápida com os Brainrots mais valiosos em Roube um Brainrot (SAB / SABR), classificados pelo valor atual em Robux.',
+            'value_list_faq_h2' => 'Perguntas Frequentes sobre Valores SAB',
+            'value_list_rarity_label' => 'Raridade',
+            'value_list_demand_label' => 'Demanda',
+            'value_list_trend_label' => 'Tendência',
+            'value_list_prev_label' => 'Anterior',
+            'value_list_change_label' => 'Variação',
+            'value_list_open_calculator' => 'Abrir Calculadora SAB',
         ],
         'fr' => [
             'meta_title' => 'Exist Count & Valeurs Steal a Brainrot | SABExistCount',
             'value_list_meta_title' => 'Valeurs Steal a Brainrot ({month}) – Liste SAB',
             'value_list_meta_description' => 'Consultez les valeurs Steal a Brainrot ({month}) : prix d’échange SAB, rareté, demande, mutations et variations quotidiennes.',
+            'value_list_h1' => 'Valeurs SAB – Steal a Brainrot ({month})',
+            'value_list_hero_badge' => 'Indice du marché en direct',
+            'value_list_today_title' => 'Résumé du jour',
+            'value_list_biggest_gain' => 'Plus forte hausse',
+            'value_list_biggest_drop' => 'Plus forte baisse',
+            'value_list_no_movers' => 'Aucun mouvement notable aujourd’hui.',
+            'value_list_table_h2' => 'Toutes les Valeurs Steal a Brainrot (SAB)',
+            'value_list_top10_h2' => 'Top 10 des Valeurs SAB ({month})',
+            'value_list_top10_intro' => 'Tableau rapide des Brainrots les plus précieux dans Steal a Brainrot (SAB / SABR), classés par valeur d’échange en Robux.',
+            'value_list_faq_h2' => 'FAQ sur les Valeurs SAB',
+            'value_list_rarity_label' => 'Rareté',
+            'value_list_demand_label' => 'Demande',
+            'value_list_trend_label' => 'Tendance',
+            'value_list_prev_label' => 'Précédent',
+            'value_list_change_label' => 'Variation',
+            'value_list_open_calculator' => 'Ouvrir le Calculateur SAB',
         ],
         'de' => [
-            'value_list_meta_title' => 'Steal a Brainrot Werte Liste ({month}) – Live SAB Werte',
+            'value_list_meta_title' => 'SAB Werte ({month}) – Steal a Brainrot Werteliste',
             'value_list_meta_description' => 'Aktuelle Steal a Brainrot Werte ({month}): SAB Tauschwerte, Seltenheit, Nachfrage, Mutationen und tägliche Wertänderungen im Überblick.',
+            'value_list_h1' => 'SAB Werte – Steal a Brainrot Werteliste ({month})',
+            'value_list_hero_badge' => 'Live-Marktindex',
+            'value_list_today_title' => 'Heutige Übersicht',
+            'value_list_biggest_gain' => 'Größter Gewinn',
+            'value_list_biggest_drop' => 'Größter Verlust',
+            'value_list_no_movers' => 'Heute noch keine Wertänderungen.',
+            'value_list_table_h2' => 'Alle Steal a Brainrot Werte (SAB)',
+            'value_list_top10_h2' => 'Top 10 Höchste SAB Werte ({month})',
+            'value_list_top10_intro' => 'Schnellübersicht der wertvollsten Brainrots in Steal a Brainrot (SAB / SABR), sortiert nach aktuellem Robux-Tauschwert.',
+            'value_list_faq_h2' => 'FAQ zu Steal a Brainrot Werten',
+            'value_list_rarity_label' => 'Seltenheit',
+            'value_list_demand_label' => 'Nachfrage',
+            'value_list_trend_label' => 'Trend',
+            'value_list_prev_label' => 'Vorher',
+            'value_list_change_label' => 'Änderung',
+            'value_list_open_calculator' => 'SAB Rechner öffnen',
         ],
         'pl' => [
             'value_list_meta_title' => 'Wartości Steal a Brainrot ({month}) – Lista SAB',
             'value_list_meta_description' => 'Sprawdź aktualne wartości Steal a Brainrot ({month}): ceny wymian SAB, rzadkość, popyt, mutacje i dzienne zmiany wartości.',
+            'value_list_h1' => 'Wartości SAB – Steal a Brainrot ({month})',
+            'value_list_hero_badge' => 'Indeks rynku na żywo',
+            'value_list_today_title' => 'Podsumowanie dnia',
+            'value_list_biggest_gain' => 'Największy wzrost',
+            'value_list_biggest_drop' => 'Największy spadek',
+            'value_list_no_movers' => 'Brak większych zmian dzisiaj.',
+            'value_list_table_h2' => 'Wszystkie Wartości Steal a Brainrot (SAB)',
+            'value_list_top10_h2' => 'Top 10 Najwyższych Wartości SAB ({month})',
+            'value_list_top10_intro' => 'Szybka tabela najcenniejszych Brainrotów w Steal a Brainrot (SAB / SABR), uszeregowana według aktualnej wartości w Robux.',
+            'value_list_faq_h2' => 'FAQ o Wartościach SAB',
+            'value_list_rarity_label' => 'Rzadkość',
+            'value_list_demand_label' => 'Popyt',
+            'value_list_trend_label' => 'Trend',
+            'value_list_prev_label' => 'Poprzednio',
+            'value_list_change_label' => 'Zmiana',
+            'value_list_open_calculator' => 'Otwórz Kalkulator SAB',
         ],
         'ru' => [
             'value_list_meta_title' => 'Цены Укради Брейнрот ({month}) — список SAB',
             'value_list_meta_description' => 'Актуальные цены и стоимость обменов в Укради Брейнрот (Steal a Brainrot, {month}): спрос, мутации, редкость и тренды SAB.',
+            'value_list_h1' => 'Цены SAB – Укради Брейнрот ({month})',
+            'value_list_hero_badge' => 'Индекс рынка онлайн',
+            'value_list_today_title' => 'Сводка за сегодня',
+            'value_list_biggest_gain' => 'Лидер роста',
+            'value_list_biggest_drop' => 'Лидер падения',
+            'value_list_no_movers' => 'Сегодня изменений пока нет.',
+            'value_list_table_h2' => 'Все цены Укради Брейнрот (SAB)',
+            'value_list_top10_h2' => 'Топ-10 самых дорогих Brainrot SAB ({month})',
+            'value_list_top10_intro' => 'Краткая таблица самых дорогих Brainrot в Укради Брейнрот (SAB / SABR) по текущей обменной цене в Robux.',
+            'value_list_faq_h2' => 'Вопросы и ответы о ценах SAB',
+            'value_list_rarity_label' => 'Редкость',
+            'value_list_demand_label' => 'Спрос',
+            'value_list_trend_label' => 'Тренд',
+            'value_list_prev_label' => 'Ранее',
+            'value_list_change_label' => 'Изменение',
+            'value_list_open_calculator' => 'Открыть калькулятор SAB',
         ],
         'tr' => [
             'value_list_meta_title' => 'Steal a Brainrot Değerleri ({month}) – SAB Liste',
             'value_list_meta_description' => 'Güncel Steal a Brainrot değerleri ({month}): SAB takas fiyatları, nadirlik, talep, mutasyonlar ve günlük değer değişimleri.',
+            'value_list_h1' => 'SAB Değerleri – Steal a Brainrot ({month})',
+            'value_list_hero_badge' => 'Canlı piyasa endeksi',
+            'value_list_today_title' => 'Bugünün özeti',
+            'value_list_biggest_gain' => 'En yüksek artış',
+            'value_list_biggest_drop' => 'En büyük düşüş',
+            'value_list_no_movers' => 'Bugün henüz değişim yok.',
+            'value_list_table_h2' => 'Tüm Steal a Brainrot Değerleri (SAB)',
+            'value_list_top10_h2' => 'En Yüksek 10 SAB Değeri ({month})',
+            'value_list_top10_intro' => 'Steal a Brainrot (SAB / SABR) içindeki en değerli Brainrot’ların güncel Robux takas değerine göre hızlı tablosu.',
+            'value_list_faq_h2' => 'SAB Değerleri SSS',
+            'value_list_rarity_label' => 'Nadirlik',
+            'value_list_demand_label' => 'Talep',
+            'value_list_trend_label' => 'Trend',
+            'value_list_prev_label' => 'Önceki',
+            'value_list_change_label' => 'Değişim',
+            'value_list_open_calculator' => 'SAB Hesaplayıcıyı Aç',
         ],
     ];
 

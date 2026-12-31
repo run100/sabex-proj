@@ -846,6 +846,8 @@ class SabSeoAndCatalogCleanTest extends TestCase
         ]);
 
         $productHtml = (string) $this->get('http://www.sabex.lab/products/dragon-cannelloni')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<nav[^>]*aria-label="Item value tools"[^>]*>.*?href="[^"]*\/sab-value-list"[^>]*>SAB Values<\/a>.*?href="[^"]*\/steal-a-brainrot-trading-calculator"[^>]*>SAB Trading Calculator<\/a>/s', $productHtml);
+        $this->assertMatchesRegularExpression('/href="[^"]*\/sab-value-list"[^>]*>SAB Values<\/a>/', $productHtml);
         $this->assertStringContainsString('Value, Income &amp; Exist Count', $productHtml);
         $this->assertDoesNotMatchRegularExpression('/pending market observation/i', (string) preg_replace('/<script\b[^>]*>.*?<\/script>/is', '', (string) $this->extractMetaDescription($productHtml)));
         $metaDesc = $this->extractMetaDescription($productHtml);
@@ -865,8 +867,46 @@ class SabSeoAndCatalogCleanTest extends TestCase
 
         $valuesHtml = (string) $this->get('http://www.sabex.lab/sab-value-list')->assertOk()->getContent();
         $this->assertSame(1, preg_match('/<title>(.*?)<\/title>/s', $valuesHtml, $valTitle));
-        $this->assertStringContainsString('Steal a Brainrot Values', html_entity_decode($valTitle[1]));
-        $this->assertLessThanOrEqual(60, mb_strlen(html_entity_decode($valTitle[1])));
+        $decodedValTitle = html_entity_decode($valTitle[1], ENT_QUOTES | ENT_HTML5);
+        $this->assertStringContainsString('SAB Values', $decodedValTitle);
+        $this->assertLessThanOrEqual(60, mb_strlen($decodedValTitle));
+        $valMetaDesc = (string) $this->extractMetaDescription($valuesHtml);
+        $this->assertStringContainsString('SAB trading values', $valMetaDesc);
+        $this->assertLessThanOrEqual(150, mb_strlen($valMetaDesc));
+        $this->assertSame(1, preg_match('/<h1[^>]*>(.*?)<\/h1>/s', $valuesHtml, $valH1));
+        $this->assertStringContainsString('SAB Values', html_entity_decode(strip_tags($valH1[1]), ENT_QUOTES | ENT_HTML5));
+        $this->assertStringContainsString('data-rarity-filter="SECRET"', $valuesHtml);
+        $this->assertStringContainsString('"@type":"CollectionPage"', $valuesHtml);
+        $this->assertStringContainsString('"@type":"BreadcrumbList"', $valuesHtml);
+        $this->assertStringContainsString('"@type":"ItemList"', $valuesHtml);
+        $this->assertStringContainsString('All SAB Values &amp; Brainrot Trading Values', $valuesHtml);
+        $this->assertStringContainsString('id="top-values"', $valuesHtml);
+        $this->assertStringContainsString('<table', $valuesHtml);
+        $this->assertMatchesRegularExpression('/<nav[^>]*aria-label="Value tools"[^>]*>.*?href="[^"]*\/steal-a-brainrot-trading-calculator"[^>]*>.*?Open SAB Trading Calculator/s', $valuesHtml);
+
+        $valueChangesHtml = (string) $this->get('http://www.sabex.lab/value-changes')->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/<title>(.*?)<\/title>/s', $valueChangesHtml, $vcTitle));
+        $decodedVcTitle = html_entity_decode($vcTitle[1], ENT_QUOTES | ENT_HTML5);
+        $this->assertSame('SAB Value Changes – Daily Steal a Brainrot Price Trends', $decodedVcTitle);
+        $this->assertLessThanOrEqual(60, mb_strlen($decodedVcTitle));
+        $this->assertMatchesRegularExpression('/<nav[^>]*aria-label="Value tools"[^>]*>.*?href="[^"]*\/sab-value-list"[^>]*>All SAB Values<\/a>/s', $valueChangesHtml);
+
+        $esValuesHtml = (string) $this->get('http://www.sabex.lab/es/sab-value-list')->assertOk()->getContent();
+        $this->assertStringNotContainsString("Today's summary", $esValuesHtml);
+        $this->assertStringNotContainsString('Steal a Brainrot Value List FAQ', $esValuesHtml);
+        $this->assertStringContainsString('Valores SAB – Roba un Brainrot', $esValuesHtml);
+        $this->assertStringContainsString('Resumen de hoy', $esValuesHtml);
+        $this->assertStringContainsString('Preguntas Frecuentes sobre Valores SAB', $esValuesHtml);
+
+        $deValuesHtml = (string) $this->get('http://www.sabex.lab/de/sab-value-list')->assertOk()->getContent();
+        $this->assertStringNotContainsString("Today's summary", $deValuesHtml);
+        $this->assertStringNotContainsString('Steal a Brainrot Value List FAQ', $deValuesHtml);
+        $this->assertStringContainsString('SAB Werte – Steal a Brainrot Werteliste', $deValuesHtml);
+        $this->assertStringContainsString('Heutige Übersicht', $deValuesHtml);
+        $this->assertStringContainsString('FAQ zu Steal a Brainrot Werten', $deValuesHtml);
+
+        $homeHtml = (string) $this->get('http://www.sabex.lab/')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<nav[^>]*aria-label="Quick tools"[^>]*>.*?href="[^"]*\/sab-value-list"[^>]*>\s*SAB Values\s*<\/a>/s', $homeHtml);
 
         $tradingHtml = (string) $this->get('http://www.sabex.lab/trading')->assertOk()->getContent();
         $this->assertStringNotContainsString('What is a Steal a Brainrot exist count?', $tradingHtml);
@@ -874,23 +914,30 @@ class SabSeoAndCatalogCleanTest extends TestCase
 
         $calcHtml = (string) $this->get('http://www.sabex.lab/steal-a-brainrot-trading-calculator')->assertOk()->getContent();
         $this->assertStringContainsString('SAB Values List', $calcHtml);
+        $this->assertSame(1, preg_match('/<title>(.*?)<\/title>/s', $calcHtml, $calcTitle));
+        $this->assertSame('Steal a Brainrot Trading Calculator – SAB Values & W/F/L', html_entity_decode($calcTitle[1], ENT_QUOTES | ENT_HTML5));
+        $this->assertSame(1, preg_match('/<h1[^>]*>(.*?)<\/h1>/s', $calcHtml, $calcH1));
+        $this->assertSame('Steal a Brainrot Trading Calculator', trim(html_entity_decode(strip_tags($calcH1[1]), ENT_QUOTES | ENT_HTML5)));
         $this->assertStringContainsString('SAB / SABR', $calcHtml);
         $this->assertStringContainsString('SABR values', $valuesHtml);
 
         $expectedValueList = [
-            'pt' => 'Valores de Roube um Brainrot',
-            'de' => 'Steal a Brainrot Werte Liste',
-            'fr' => 'Valeurs Steal a Brainrot',
-            'pl' => 'Wartości Steal a Brainrot',
-            'ru' => 'Цены Укради Брейнрот',
-            'tr' => 'Steal a Brainrot Değerleri',
+            'pt' => ['title' => 'Valores de Roube um Brainrot', 'h1' => 'Valores SAB – Roube um Brainrot'],
+            'de' => ['title' => 'SAB Werte', 'h1' => 'SAB Werte – Steal a Brainrot Werteliste'],
+            'fr' => ['title' => 'Valeurs Steal a Brainrot', 'h1' => 'Valeurs SAB – Steal a Brainrot'],
+            'pl' => ['title' => 'Wartości Steal a Brainrot', 'h1' => 'Wartości SAB – Steal a Brainrot'],
+            'ru' => ['title' => 'Цены Укради Брейнрот', 'h1' => 'Цены SAB – Укради Брейнрот'],
+            'tr' => ['title' => 'Steal a Brainrot Değerleri', 'h1' => 'SAB Değerleri – Steal a Brainrot'],
         ];
-        foreach ($expectedValueList as $locale => $needle) {
+        foreach ($expectedValueList as $locale => $expected) {
             $html = (string) $this->get("http://www.sabex.lab/{$locale}/sab-value-list")->assertOk()->getContent();
             $this->assertSame(1, preg_match('/<title>(.*?)<\/title>/s', $html, $m));
             $title = html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5);
-            $this->assertStringContainsString($needle, $title, "{$locale} value-list title mismatch");
-            $this->assertLessThanOrEqual(65, mb_strlen($title), "{$locale} value-list title too long: {$title}");
+            $this->assertStringContainsString($expected['title'], $title, "{$locale} value-list title mismatch");
+            $this->assertLessThanOrEqual(60, mb_strlen($title), "{$locale} value-list title too long: {$title}");
+            $this->assertSame(1, preg_match('/<h1[^>]*>(.*?)<\/h1>/s', $html, $hm));
+            $h1 = trim(html_entity_decode(strip_tags($hm[1]), ENT_QUOTES | ENT_HTML5));
+            $this->assertStringContainsString($expected['h1'], $h1, "{$locale} value-list h1 mismatch");
         }
 
         $expectedCodes = [

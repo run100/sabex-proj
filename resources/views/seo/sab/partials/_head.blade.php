@@ -113,7 +113,16 @@
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4457622474147266"
         crossorigin="anonymous"></script>
 
-<link rel="stylesheet" href="/static/css/sab-tokens.css?v={{ filemtime(public_path('static/css/sab-tokens.css')) }}" />
+@php
+  static $sabTokensInlineCss = null;
+  if ($sabTokensInlineCss === null) {
+    $tokensPath = public_path('static/css/sab-tokens.css');
+    $sabTokensInlineCss = is_file($tokensPath) ? trim((string) file_get_contents($tokensPath)) : '';
+  }
+@endphp
+@if($sabTokensInlineCss !== '')
+<style>{!! $sabTokensInlineCss !!}</style>
+@endif
 @php
   $mainCssHref = $cssHref ?? \App\Services\Seo\SabRenderService::CSS_HREF_LARAVEL;
   $mainCssPath = public_path(ltrim($mainCssHref, '/'));

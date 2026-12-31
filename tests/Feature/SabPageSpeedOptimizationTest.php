@@ -133,7 +133,8 @@ class SabPageSpeedOptimizationTest extends TestCase
         $this->assertSame(1, substr_count($html, 'rel="preconnect" href="https://pagead2.googlesyndication.com"'));
         $this->assertStringNotContainsString('rel="preload" href="/static/css/sabexistcount.css" as="style"', $html);
         $this->assertStringContainsString('/static/css/sab-chrome.css?v=', $html);
-        $this->assertStringContainsString('/static/css/sab-tokens.css?v=', $html);
+        $this->assertStringNotContainsString('<link rel="stylesheet" href="/static/css/sab-tokens.css', $html);
+        $this->assertStringContainsString('--sab-bg:', $html);
         $this->assertStringContainsString('fetchpriority="high"', $html);
     }
 

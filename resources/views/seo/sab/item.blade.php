@@ -642,6 +642,16 @@
     </div>
   </div>
 
+  @php
+    $itemToolsPrefix = rtrim((string) ($urlPrefix ?? ''), '/');
+    $itemValuesHref = $itemToolsPrefix . '/' . \App\Services\Seo\SabRenderService::PAGE_VALUE_LIST;
+    $itemCleanCalcHref = $itemToolsPrefix . '/' . \App\Services\Seo\SabRenderService::PAGE_TRADING_CALCULATOR;
+  @endphp
+  <nav aria-label="Item value tools" style="display:flex;flex-wrap:wrap;align-items:center;gap:0.5rem;margin-top:0.75rem;">
+    <a href="{{ $itemValuesHref }}" style="display:inline-flex;align-items:center;padding:0.35rem 0.8rem;border-radius:9999px;border:1px solid rgba(34,211,238,0.4);background:rgba(15,23,42,0.85);color:#67e8f9;font-size:0.75rem;font-weight:700;text-decoration:none;white-space:nowrap;">SAB Values</a>
+    <a href="{{ $itemCleanCalcHref }}" style="display:inline-flex;align-items:center;padding:0.35rem 0.8rem;border-radius:9999px;border:1px solid rgba(255,255,255,0.16);background:rgba(15,23,42,0.85);color:#e2e8f0;font-size:0.75rem;font-weight:700;text-decoration:none;white-space:nowrap;">SAB Trading Calculator</a>
+  </nav>
+
   @if($hasVerifiedGameStats)
   <div class="mt-4 rounded-xl border border-white/10 bg-slate-900/80 px-4 py-3 text-sm">
     <div class="flex flex-wrap items-center gap-x-6 gap-y-2" style="column-gap:1.5rem;row-gap:.65rem">
@@ -948,11 +958,13 @@
       : '';
 
   // ── Q0: What is the [name] value? Same resolver as the snapshot card. ─
+  $valueListHref = rtrim((string) ($urlPrefix ?? ''), '/') . '/' . \App\Services\Seo\SabRenderService::PAGE_VALUE_LIST;
+  $faqValueListLink = '<a href="' . e($valueListHref) . '" class="text-cyan-300 hover:text-cyan-200">SAB Values</a>';
   $faqCalculatorLink = '<a href="' . e($calculatorItemHref) . '" class="text-cyan-300 hover:text-cyan-200">Add To SAB Calculator</a>';
   if ($valueDisplay['kind'] === 'robux' && $valueDisplay['amount'] !== null) {
-      $faqQ0Answer = 'The current ' . e($displayName) . ' value in Steal a Brainrot is <strong>' . number_format((float) $valueDisplay['amount']) . ' ROBUX</strong>. Community ROBUX values can change with demand and mutations. Use ' . $faqCalculatorLink . ' to compare both sides before you trade.';
+      $faqQ0Answer = 'The current ' . e($displayName) . ' value in Steal a Brainrot is <strong>' . number_format((float) $valueDisplay['amount']) . ' ROBUX</strong>. Community ROBUX values can change with demand and mutations. Browse all ' . $faqValueListLink . ' or use ' . $faqCalculatorLink . ' to compare both sides before you trade.';
   } elseif ($valueDisplay['kind'] === 'coins' && $valueDisplay['amount'] !== null) {
-      $faqQ0Answer = 'Community trading data shows an average value of around <strong>' . number_format((float) $valueDisplay['amount']) . ' coins</strong> for ' . e($displayName) . ' in Steal a Brainrot. Use ' . $faqCalculatorLink . ' to compare both sides before you trade.';
+      $faqQ0Answer = 'Community trading data shows an average value of around <strong>' . number_format((float) $valueDisplay['amount']) . ' coins</strong> for ' . e($displayName) . ' in Steal a Brainrot. Browse all ' . $faqValueListLink . ' or use ' . $faqCalculatorLink . ' to compare both sides before you trade.';
   } else {
       $inGameDetails = [];
       if ($baseCostFmt !== null) {
@@ -967,7 +979,7 @@
       $inGameSentence = $inGameDetails !== []
           ? ' Verified in-game parameters are ' . implode(', ', $inGameDetails) . ' (in-game purchase cost and per-second cash output are distinct from player-to-player trade value).'
           : '';
-      $faqQ0Answer = '<strong>Valuation pending market observation.</strong> Community trade value for ' . e($displayName) . ' has not been confirmed yet.' . $inGameSentence . (!empty($calculatorBrainrot) ? ' Use ' . $faqCalculatorLink . ' to compare income output while trade pricing stabilizes.' : '');
+      $faqQ0Answer = '<strong>Valuation pending market observation.</strong> Community trade value for ' . e($displayName) . ' has not been confirmed yet.' . $inGameSentence . ' Check ' . $faqValueListLink . ' for tracked prices' . (!empty($calculatorBrainrot) ? ' or use ' . $faqCalculatorLink . ' to compare income output while trade pricing stabilizes.' : '.');
   }
 
   // ── Q_income: How much does [name] make and/or cost? ─────────────────────

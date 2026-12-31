@@ -25,6 +25,15 @@
     {{ $t['value_changes_intro'] ?? "Track real-time value changes for every Steal a Brainrot item. See what's rising, what's falling, and the biggest movers today." }}
     {{ $t['value_changes_updated_ago'] ?? 'Updated' }} {{ $updatedAgoLabel ?? 'not yet published' }}.
   </p>
+  @php
+    $vcToolsPrefix = rtrim((string) ($urlPrefix ?? ''), '/');
+    $vcValuesHref = $vcToolsPrefix . '/' . \App\Services\Seo\SabRenderService::PAGE_VALUE_LIST;
+    $vcCalcHref = $vcToolsPrefix . '/' . \App\Services\Seo\SabRenderService::PAGE_TRADING_CALCULATOR;
+  @endphp
+  <nav aria-label="Value tools" style="display:flex;flex-wrap:wrap;align-items:center;gap:0.5rem;margin-top:0.75rem;">
+    <a href="{{ $vcValuesHref }}" style="display:inline-flex;align-items:center;padding:0.35rem 0.8rem;border-radius:9999px;border:1px solid rgba(34,211,238,0.4);background:rgba(15,23,42,0.85);color:#67e8f9;font-size:0.75rem;font-weight:700;text-decoration:none;white-space:nowrap;">All SAB Values</a>
+    <a href="{{ $vcCalcHref }}" style="display:inline-flex;align-items:center;padding:0.35rem 0.8rem;border-radius:9999px;border:1px solid rgba(255,255,255,0.16);background:rgba(15,23,42,0.85);color:#e2e8f0;font-size:0.75rem;font-weight:700;text-decoration:none;white-space:nowrap;">SAB Trading Calculator</a>
+  </nav>
 </header>
 
 <section class="mt-8 grid gap-6 lg:grid-cols-2">

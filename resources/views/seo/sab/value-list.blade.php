@@ -14,6 +14,7 @@
   $ssrRenderedCount = count($ssrRows);
   $initialRemaining = max(0, $trackedTotal - $ssrRenderedCount);
   $initialNextBatch = min($listPerPage, $initialRemaining);
+  $rarityFilters = ['ALL', 'OG', 'SECRET', 'BRAINROT GOD', 'MYTHIC', 'LEGENDARY'];
   $demandFilters = ['ALL', 'AMAZING', 'HIGH', 'NORMAL', 'LOW', 'TERRIBLE'];
   $trendFilters = ['ALL', 'RISING', 'STABLE', 'LOWERING'];
   $formatCompactRobux = static function (?float $value): string {
@@ -60,8 +61,25 @@
   };
 @endphp
 
+@php
+  $heroBadge = (string) ($t['value_list_hero_badge'] ?? 'Live market index');
+  $todayTitle = (string) ($t['value_list_today_title'] ?? "Today's summary");
+  $biggestGainLabel = (string) ($t['value_list_biggest_gain'] ?? 'Biggest gain');
+  $biggestDropLabel = (string) ($t['value_list_biggest_drop'] ?? 'Biggest drop');
+  $noMoversLabel = (string) ($t['value_list_no_movers'] ?? 'No movers today yet.');
+  $rarityLabelHeading = (string) ($t['value_list_rarity_label'] ?? 'Rarity');
+  $demandLabelHeading = (string) ($t['value_list_demand_label'] ?? 'Demand');
+  $trendLabelHeading = (string) ($t['value_list_trend_label'] ?? 'Trend');
+  $prevLabelHeading = (string) ($t['value_list_prev_label'] ?? 'Previous');
+  $changeLabelHeading = (string) ($t['value_list_change_label'] ?? 'Change');
+  $openCalculatorLabel = (string) ($t['value_list_open_calculator'] ?? 'Open SAB Trading Calculator');
+  $vlCalcHref = $calculatorHref ?? (rtrim((string) ($urlPrefix ?? ''), '/') . '/' . \App\Services\Seo\SabRenderService::PAGE_TRADING_CALCULATOR);
+  $vlMutationsHref = $mutationsHref ?? (rtrim((string) ($productUrlPrefix ?? ''), '/') . '/' . \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_MUTATIONS);
+  $top10Rows = array_slice($ssrRows, 0, 10);
+@endphp
+
 <header class="py-5">
-  <span class="sab-vl-hero-label">Live market index</span>
+  <span class="sab-vl-hero-label">{{ $heroBadge }}</span>
   <h1 class="mt-3 text-3xl md:text-4xl font-black tracking-tight text-slate-100">
     {{ $t['value_list_h1'] }}
   </h1>
@@ -74,6 +92,16 @@
     @endif
   </p>
   @endif
+  <nav aria-label="Value tools" style="display:flex;flex-wrap:wrap;align-items:center;gap:0.5rem;margin-top:0.75rem;">
+    <a href="{{ $vlCalcHref }}" style="display:inline-flex;align-items:center;padding:0.35rem 0.85rem;border-radius:9999px;border:1px solid rgba(34,211,238,0.45);background:rgba(15,23,42,0.9);color:#67e8f9;font-size:0.75rem;font-weight:700;text-decoration:none;white-space:nowrap;">{{ $openCalculatorLabel }}</a>
+    @if(!empty($valueChangesHref ?? null))
+    <a href="{{ $valueChangesHref }}" style="display:inline-flex;align-items:center;padding:0.35rem 0.85rem;border-radius:9999px;border:1px solid rgba(255,255,255,0.16);background:rgba(15,23,42,0.85);color:#e2e8f0;font-size:0.75rem;font-weight:700;text-decoration:none;white-space:nowrap;">{{ $valueTrendsLabel ?? 'Daily Value Changes' }}</a>
+    @endif
+    <a href="{{ $vlMutationsHref }}" style="display:inline-flex;align-items:center;padding:0.35rem 0.85rem;border-radius:9999px;border:1px solid rgba(255,255,255,0.16);background:rgba(15,23,42,0.85);color:#e2e8f0;font-size:0.75rem;font-weight:700;text-decoration:none;white-space:nowrap;">Mutations Guide</a>
+    @if($top10Rows !== [])
+    <a href="#top-values" style="display:inline-flex;align-items:center;padding:0.35rem 0.85rem;border-radius:9999px;border:1px solid rgba(255,255,255,0.16);background:rgba(15,23,42,0.85);color:#cbd5e1;font-size:0.75rem;font-weight:700;text-decoration:none;white-space:nowrap;">Top 10 Table</a>
+    @endif
+  </nav>
   @if(($locale ?? 'en') === 'en')
   @include('seo.sab.partials._trades-launch-notice')
   @endif
@@ -82,11 +110,11 @@
     $todayTopLoser = is_array($todayTopLoser ?? null) ? $todayTopLoser : null;
   @endphp
   <div class="sab-vl-today">
-    <h2 class="sab-vl-today__title">Today's summary</h2>
+    <h2 class="sab-vl-today__title">{{ $todayTitle }}</h2>
     @if($todayTopGainer || $todayTopLoser)
     <div class="sab-vl-today__list">
       <div class="sab-vl-today__row">
-        <span class="sab-vl-today__label">Biggest gain</span>
+        <span class="sab-vl-today__label">{{ $biggestGainLabel }}</span>
         @if($todayTopGainer)
           @if(!empty($todayTopGainer['productUrl']))
           <a class="sab-vl-today__name" href="{{ $todayTopGainer['productUrl'] }}">{{ $todayTopGainer['itemName'] ?? '—' }}</a>
@@ -100,7 +128,7 @@
         @endif
       </div>
       <div class="sab-vl-today__row">
-        <span class="sab-vl-today__label">Biggest drop</span>
+        <span class="sab-vl-today__label">{{ $biggestDropLabel }}</span>
         @if($todayTopLoser)
           @if(!empty($todayTopLoser['productUrl']))
           <a class="sab-vl-today__name" href="{{ $todayTopLoser['productUrl'] }}">{{ $todayTopLoser['itemName'] ?? '—' }}</a>
@@ -115,12 +143,13 @@
       </div>
     </div>
     @else
-    <p class="sab-vl-today__empty">No movers today yet.</p>
+    <p class="sab-vl-today__empty">{{ $noMoversLabel }}</p>
     @endif
   </div>
 </header>
 
 <section id="list" class="mb-16 mt-2 scroll-mt-20">
+  <h2 class="text-lg md:text-xl font-black tracking-tight text-slate-100 mb-3">{{ $t['value_list_table_h2'] ?? 'All SAB Values & Brainrot Trading Values' }}</h2>
   <div class="sab-vl-toolbar">
     <label class="sab-vl-search">
       <span class="sr-only">{{ $t['search_placeholder'] ?? 'Search' }}</span>
@@ -148,14 +177,20 @@
   </p>
 
   <div class="sab-vl-filters">
+    <div class="sab-vl-filter-row" role="group" aria-label="Filter by rarity" data-filter-group="rarity">
+      <span class="sab-vl-filter-label">{{ $rarityLabelHeading }}</span>
+      @foreach($rarityFilters as $filter)
+        <button type="button" class="sab-vl-chip{{ $filter === 'ALL' ? ' is-active' : '' }}" data-rarity-filter="{{ $filter }}" aria-pressed="{{ $filter === 'ALL' ? 'true' : 'false' }}">{{ $filter }}</button>
+      @endforeach
+    </div>
     <div class="sab-vl-filter-row" role="group" aria-label="Filter by demand" data-filter-group="demand">
-      <span class="sab-vl-filter-label">Demand</span>
+      <span class="sab-vl-filter-label">{{ $demandLabelHeading }}</span>
       @foreach($demandFilters as $filter)
         <button type="button" class="sab-vl-chip{{ $filter === 'ALL' ? ' is-active' : '' }}" data-demand-filter="{{ $filter }}" aria-pressed="{{ $filter === 'ALL' ? 'true' : 'false' }}">{{ $filter }}</button>
       @endforeach
     </div>
     <div class="sab-vl-filter-row" role="group" aria-label="Filter by trend" data-filter-group="trend">
-      <span class="sab-vl-filter-label">Trend</span>
+      <span class="sab-vl-filter-label">{{ $trendLabelHeading }}</span>
       @foreach($trendFilters as $filter)
         <button type="button" class="sab-vl-chip{{ $filter === 'ALL' ? ' is-active' : '' }}" data-trend-filter="{{ $filter }}" aria-pressed="{{ $filter === 'ALL' ? 'true' : 'false' }}">{{ $filter }}</button>
       @endforeach
@@ -232,16 +267,16 @@
         </div>
       </div>
       <div class="sab-vl-meta">
-        <div class="sab-vl-meta__row"><span>Previous</span><strong>{{ $row['pv'] ?? ($row['previousValueLabel'] ?? '—') }}</strong></div>
+        <div class="sab-vl-meta__row"><span>{{ $prevLabelHeading }}</span><strong>{{ $row['pv'] ?? ($row['previousValueLabel'] ?? '—') }}</strong></div>
         <div class="sab-vl-meta__row">
-          <span>Change</span>
+          <span>{{ $changeLabelHeading }}</span>
           <strong class="sab-vl-delta {{ $changeClass }}">
             {{ $row['dl'] ?? ($row['directionLabel'] ?? 'Stable') }}
             @if(($row['dp'] ?? ($row['deltaPctLabel'] ?? '—')) !== '—') {{ $row['dp'] ?? $row['deltaPctLabel'] }} @endif
             @if(($row['dd'] ?? ($row['deltaLabel'] ?? '—')) !== '—') · {{ $row['dd'] ?? $row['deltaLabel'] }} @endif
           </strong>
         </div>
-        <div class="sab-vl-meta__row"><span>Trend</span><strong>{{ $trendLabel }}</strong></div>
+        <div class="sab-vl-meta__row"><span>{{ $trendLabelHeading }}</span><strong>{{ $trendLabel }}</strong></div>
       </div>
       @if($visibleMuts !== [])
       <div class="sab-vl-muts">
@@ -277,6 +312,52 @@
   </nav>
 </section>
 
+@if($top10Rows !== [])
+<section id="top-values" class="mb-14 scroll-mt-20">
+  <h2 class="text-xl font-black text-slate-100 mb-2">{{ $t['value_list_top10_h2'] ?? 'Top 10 Highest SAB Values' }}</h2>
+  <p class="text-sm text-slate-400 mb-4">{{ $t['value_list_top10_intro'] ?? 'Quick reference table of the highest-valued Brainrots in Steal a Brainrot (SAB / SABR), ranked by current Robux trade value.' }}</p>
+  <div style="overflow-x:auto;border:1px solid rgba(255,255,255,0.12);border-radius:0.75rem;background:rgba(15,23,42,0.75);">
+    <table style="width:100%;border-collapse:collapse;font-size:0.875rem;text-align:left;">
+      <thead style="background:rgba(255,255,255,0.04);color:#cbd5e1;">
+        <tr>
+          <th style="padding:0.65rem 0.85rem;border-bottom:1px solid rgba(255,255,255,0.1);"># / Brainrot</th>
+          <th style="padding:0.65rem 0.85rem;border-bottom:1px solid rgba(255,255,255,0.1);white-space:nowrap;">{{ $rarityLabelHeading }}</th>
+          <th style="padding:0.65rem 0.85rem;border-bottom:1px solid rgba(255,255,255,0.1);white-space:nowrap;">Robux Value</th>
+          <th style="padding:0.65rem 0.85rem;border-bottom:1px solid rgba(255,255,255,0.1);white-space:nowrap;">{{ $demandLabelHeading }} / {{ $trendLabelHeading }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @foreach($top10Rows as $tRow)
+        @php
+          $tName = (string) ($tRow['n'] ?? $tRow['name'] ?? '');
+          $tSlug = (string) ($tRow['s'] ?? '');
+          $tCanLink = (bool) ($tRow['link'] ?? $tRow['canOpenProduct'] ?? false) && $tSlug !== '';
+          $tHref = $tCanLink ? rtrim((string) ($productUrlPrefix ?? ''), '/') . '/products/' . $tSlug : '';
+          $tVal = is_numeric($tRow['cvn'] ?? ($tRow['currentValue'] ?? null)) ? (float) ($tRow['cvn'] ?? $tRow['currentValue']) : null;
+          $tRarity = (string) ($tRow['r'] ?? $tRow['rarityLabel'] ?? '—');
+          $tDemand = (string) ($tRow['dm'] ?? $tRow['demandLabel'] ?? '—');
+          $tTrend = (string) ($tRow['tr'] ?? $tRow['trendLabel'] ?? '—');
+        @endphp
+        <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
+          <td style="padding:0.6rem 0.85rem;color:#f1f5f9;">
+            <span style="color:#64748b;margin-right:0.35rem;">{{ $loop->iteration }}.</span>
+            @if($tHref !== '')
+            <a href="{{ $tHref }}" class="text-cyan-300 hover:text-cyan-200 font-semibold">{{ $tName }}</a>
+            @else
+            <span class="font-semibold">{{ $tName }}</span>
+            @endif
+          </td>
+          <td style="padding:0.6rem 0.85rem;color:#cbd5e1;white-space:nowrap;">{{ $tRarity !== '' ? $tRarity : '—' }}</td>
+          <td style="padding:0.6rem 0.85rem;color:#c084fc;font-weight:700;white-space:nowrap;">{{ $tVal !== null ? number_format($tVal) : '—' }}</td>
+          <td style="padding:0.6rem 0.85rem;color:#94a3b8;white-space:nowrap;">{{ $tDemand }} · {{ $tTrend }}</td>
+        </tr>
+        @endforeach
+      </tbody>
+    </table>
+  </div>
+</section>
+@endif
+
 <section id="faq" class="mb-16 scroll-mt-20">
   <h2 class="text-xl font-black text-slate-100 mb-4">{{ $t['value_list_faq_h2'] ?? 'Steal a Brainrot Value List FAQ' }}</h2>
   <div class="grid gap-4 md:grid-cols-2">
@@ -295,6 +376,9 @@
   (() => {
     const PER_PAGE = {{ (int) $listPerPage }};
     const PRODUCT_PREFIX = {!! json_encode($productUrlPrefix ?? '', JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!};
+    const PREV_LABEL = {!! json_encode($prevLabelHeading, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!};
+    const CHANGE_LABEL = {!! json_encode($changeLabelHeading, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!};
+    const TREND_LABEL = {!! json_encode($trendLabelHeading, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!};
     var DATA_URL = {!! json_encode($valueListDataUrl ?? '', JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!};
     let ALL_ROWS = {!! !empty($valueListDataUrl) ? '[]' : json_encode($ssrRows ?? [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!};
     const INITIAL_VISIBLE = {{ (int) $ssrRenderedCount }};
@@ -319,6 +403,7 @@
       : (idx < 6 ? 'decoding="async"' : 'loading="lazy" decoding="async"');
 
     let visibleCount = INITIAL_VISIBLE > 0 ? INITIAL_VISIBLE : Math.min(PER_PAGE, total);
+    let rarityFilter = 'ALL';
     let demandFilter = 'ALL';
     let trendFilter = 'ALL';
     let dataLoaded = !DATA_URL;
@@ -410,9 +495,9 @@
           </div>
         </div>
         <div class="sab-vl-meta">
-          <div class="sab-vl-meta__row"><span>Previous</span><strong>${esc(row.pv || '—')}</strong></div>
-          <div class="sab-vl-meta__row"><span>Change</span><strong class="sab-vl-delta ${cClass}">${esc(row.dl || 'Stable')}${pct}${delta}</strong></div>
-          <div class="sab-vl-meta__row"><span>Trend</span><strong>${esc(row.tr || '—')}</strong></div>
+          <div class="sab-vl-meta__row"><span>${esc(PREV_LABEL)}</span><strong>${esc(row.pv || '—')}</strong></div>
+          <div class="sab-vl-meta__row"><span>${esc(CHANGE_LABEL)}</span><strong class="sab-vl-delta ${cClass}">${esc(row.dl || 'Stable')}${pct}${delta}</strong></div>
+          <div class="sab-vl-meta__row"><span>${esc(TREND_LABEL)}</span><strong>${esc(row.tr || '—')}</strong></div>
         </div>
         ${mutHtml}
       ${tagClose}`;
@@ -439,6 +524,7 @@
       const q = normalize(input?.value || '');
       return sortRows(ALL_ROWS.filter(row => {
         if (q && !normalize(row.q || '').includes(q)) return false;
+        if (rarityFilter !== 'ALL' && normalize(row.rk || row.r).replace(/_/g, ' ') !== normalize(rarityFilter)) return false;
         if (demandFilter !== 'ALL' && normalize(row.dm) !== normalize(demandFilter)) return false;
         if (trendFilter !== 'ALL' && normalize(row.tr) !== normalize(trendFilter)) return false;
         return true;
@@ -522,6 +608,19 @@
       return loadPromise;
     };
 
+    document.querySelectorAll('[data-rarity-filter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextRarity = btn.getAttribute('data-rarity-filter') || 'ALL';
+        rarityFilter = nextRarity;
+        setChipActive('rarity', rarityFilter);
+        yieldToPaint(() => {
+          ensureDataLoaded().then(ok => {
+            if (!ok) return;
+            update({ resetVisible: true });
+          });
+        });
+      });
+    });
     document.querySelectorAll('[data-demand-filter]').forEach(btn => {
       btn.addEventListener('click', () => {
         const nextDemand = btn.getAttribute('data-demand-filter') || 'ALL';
