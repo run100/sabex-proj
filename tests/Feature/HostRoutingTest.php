@@ -180,6 +180,63 @@ class HostRoutingTest extends TestCase
             ->assertDontSee('Disallow: /auth/');
     }
 
+    public function test_malformed_quoted_product_urls_redirect_301_for_published_items_and_404_for_missing(): void
+    {
+        $this->seedPublicSite();
+        \App\Models\SeoItem::query()->create([
+            'seo_game_id' => 1,
+            'slug' => 'cola-cat',
+            'name' => 'Cola Cat',
+            'rarity' => 'Secret',
+            'description' => '',
+            'summary' => '',
+            'is_publish_html' => true,
+            'is_listed' => true,
+            'image_url' => '',
+            'local_image_url' => '',
+            'avg_coins_raw' => '',
+            'attributes_json' => [],
+            'sort_order' => 0,
+        ]);
+        \App\Models\SeoItem::query()->create([
+            'seo_game_id' => 1,
+            'slug' => 'hidden-draft-cat',
+            'name' => 'Hidden Draft Cat',
+            'rarity' => 'Common',
+            'description' => '',
+            'summary' => '',
+            'is_publish_html' => false,
+            'is_listed' => false,
+            'image_url' => '',
+            'local_image_url' => '',
+            'avg_coins_raw' => '',
+            'attributes_json' => [],
+            'sort_order' => 1,
+        ]);
+
+        $this->get('http://www.sabex.lab/products/cola-cat%22')
+            ->assertStatus(301)
+            ->assertRedirect('http://www.sabex.lab/products/cola-cat');
+
+        $this->get('http://www.sabex.lab/products/Cola-Cat.html%22/')
+            ->assertStatus(301)
+            ->assertRedirect('http://www.sabex.lab/products/cola-cat');
+
+        $this->get('http://www.sabex.lab/%22/products/cola-cat%22?utm_source=chatgpt.com')
+            ->assertStatus(301)
+            ->assertRedirect('http://www.sabex.lab/products/cola-cat?utm_source=chatgpt.com');
+
+        $this->get('http://www.sabex.lab/pl/%22/products/cola-cat%22')
+            ->assertStatus(301)
+            ->assertRedirect('http://www.sabex.lab/products/cola-cat');
+
+        $this->get('http://www.sabex.lab/products/missing-ghost-item%22')
+            ->assertNotFound();
+
+        $this->get('http://www.sabex.lab/products/hidden-draft-cat%22')
+            ->assertNotFound();
+    }
+
     private function seedPublicSite(): void
     {
         \App\Models\SeoSite::query()->create([

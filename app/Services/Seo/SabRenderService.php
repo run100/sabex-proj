@@ -5090,6 +5090,24 @@ class SabRenderService
         );
     }
 
+    public function hasPublishedProductSlug(string $slug): bool
+    {
+        if ($slug === '') {
+            return false;
+        }
+        $site = SeoSite::where('slug', self::SITE_SLUG)->first();
+        if (! $site) {
+            return false;
+        }
+        $game = SeoGame::where('seo_site_id', $site->id)->where('slug', self::GAME_SLUG)->first();
+        if (! $game) {
+            return false;
+        }
+        $item = SeoItem::where('seo_game_id', $game->id)->where('slug', $slug)->first();
+
+        return $item instanceof SeoItem && self::shouldRenderProductHtml($item);
+    }
+
     public function itemViewContext(string $slug, string $locale = self::DEFAULT_LOCALE): array
     {
         $locale = self::DEFAULT_LOCALE;
