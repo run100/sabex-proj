@@ -53,6 +53,8 @@ Route::withoutMiddleware($statelessMiddleware)->group(function () use ($localePa
         Route::get('/exist-count-gallery', [SabPublicController::class, 'existCountGallery']);
         Route::get('/sab-value-list', [SabPublicController::class, 'valueList']);
         Route::get('/value-changes', [SabPublicController::class, 'valueChanges']);
+        Route::permanentRedirect('/wiki/lucky-blocks', '/wiki/all-lucky-blocks');
+        Route::permanentRedirect('/wiki/fusions', '/wiki/all-fusions');
         Route::get('/wiki/{slug}', [SabPublicController::class, 'wikiNestedTopic'])
             ->where('slug', implode('|', array_map(
                 fn (string $slug): string => $slug.'(?:\\.html)?',

@@ -88,7 +88,19 @@ class SabSeoTdhAuditTest extends TestCase
         $long = $method->invoke($service, $item, 'Garama and Madundung Very Long Variant');
 
         $this->assertStringEndsWith('| Steal a Brainrot', $short);
+        $this->assertStringNotContainsString('2026', $short);
         $this->assertStringEndsWith('| SAB', $long);
+
+        $garama = new SeoItem([
+            'rarity' => 'Secret',
+            'attributes_json' => [
+                'rot_rocks' => ['robux_value' => 15000],
+                'verified_stats' => ['base_income' => '$50M/s', 'base_cost' => '$10B'],
+            ],
+        ]);
+        $garamaTitle = $method->invoke($service, $garama, 'Garama and Madundung');
+        $this->assertLessThanOrEqual(60, mb_strlen($garamaTitle));
+        $this->assertStringEndsWith('| SAB', $garamaTitle);
     }
 
     public function test_sitemap_omits_empty_profiles_shard(): void
@@ -288,5 +300,100 @@ class SabSeoTdhAuditTest extends TestCase
         $this->assertNotNull($saved);
         $this->assertStringContainsString('<p>Safe text</p>', (string) $saved->body_html);
         $this->assertStringNotContainsString('<script', (string) $saved->body_html);
+    }
+
+    public function test_january_2027_rollover_wiki_redirects_and_news_articles(): void
+    {
+        config(['sab.hosts.www' => 'www.sabex.lab']);
+        $this->createSeoTables();
+        $this->createTradeTables();
+
+        $site = SeoSite::query()->create([
+            'slug' => SabRenderService::SITE_SLUG,
+            'name' => 'SAB Exist Count',
+            'domain' => 'sabexistcount.com',
+            'base_url' => 'https://sabexistcount.com',
+            'output_path' => '',
+            'settings_json' => [],
+        ]);
+        SeoGame::query()->create([
+            'seo_site_id' => $site->id,
+            'slug' => 'steal-a-brainrot',
+            'name' => 'Steal a Brainrot',
+        ]);
+
+        $this->get('http://www.sabex.lab/wiki/lucky-blocks')
+            ->assertStatus(301)
+            ->assertRedirect('http://www.sabex.lab/wiki/all-lucky-blocks');
+        $this->get('http://www.sabex.lab/wiki/fusions')
+            ->assertStatus(301)
+            ->assertRedirect('http://www.sabex.lab/wiki/all-fusions');
+
+        $codesHtml = (string) $this->get('http://www.sabex.lab/steal-a-brainrot-codes')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<title>Steal a Brainrot Codes \(January 2027\)/', $codesHtml);
+
+        $rebirthHtml = (string) $this->get('http://www.sabex.lab/wiki/steal-a-brainrot-rebirth-list')->assertOk()->getContent();
+        $this->assertStringContainsString('(Jan 2027)</title>', $rebirthHtml);
+
+        $traitsHtml = (string) $this->get('http://www.sabex.lab/wiki/traits')->assertOk()->getContent();
+        $this->assertStringNotContainsString('Traits List (2026)', $traitsHtml);
+        $this->assertMatchesRegularExpression('/<title>Steal a Brainrot Traits List \([A-Z][a-z]{2} 20\d{2}\)/', $traitsHtml);
+
+        $newsFiles = [
+            'resources/seo/sab/news/sab-values-market-watch-january-2027.json' => 'steal-a-brainrot-sab-values-market-watch-january-2027-top-secrets-christmas-limiteds',
+            'resources/seo/sab/news/january-2027-admin-abuse-codes-schedule.json' => 'steal-a-brainrot-january-2027-admin-abuse-schedule-codes-post-christmas-guide',
+        ];
+
+        foreach ($newsFiles as $relPath => $slug) {
+            $this->assertFileExists(base_path($relPath));
+            $this->artisan('seo:sab-news-upsert', [
+                'path' => $relPath,
+                '--skip-wiki-catalog' => true,
+            ])->assertSuccessful();
+
+            $article = SeoNewsArticle::query()->where('slug', $slug)->first();
+            $this->assertNotNull($article);
+            $this->assertLessThanOrEqual(60, mb_strlen((string) $article->meta_title));
+            $this->assertGreaterThanOrEqual(140, mb_strlen((string) $article->meta_description));
+            $this->assertLessThanOrEqual(160, mb_strlen((string) $article->meta_description));
+            $this->assertStringNotContainsString('—', (string) $article->title);
+            $this->assertStringNotContainsString('—', (string) $article->meta_description);
+            $this->assertStringNotContainsString('—', (string) $article->body_html);
+
+            $coverPath = public_path('static/img/sab-news/'.$slug.'.webp');
+            $this->assertFileExists($coverPath);
+            $imgSize = getimagesize($coverPath);
+            $this->assertIsArray($imgSize);
+            $this->assertSame(1200, $imgSize[0]);
+            $this->assertSame(675, $imgSize[1]);
+
+            $html = (string) $this->get('http://www.sabex.lab/news/'.$slug)->assertOk()->getContent();
+            $this->assertStringNotContainsString('bloxb', strtolower($html));
+            $this->assertStringNotContainsString('starpets', strtolower($html));
+            $this->assertStringNotContainsString('eldorado', strtolower($html));
+            $this->assertStringContainsString('href="/sab-value-list"', $html);
+            $this->assertStringContainsString('href="/steal-a-brainrot-trading-calculator"', $html);
+
+            preg_match_all('#<script type="application/ld\+json">(.*?)</script>#s', $html, $ldMatches);
+            $foundNews = false;
+            $foundCrumb = false;
+            $faqCount = 0;
+            foreach ($ldMatches[1] as $rawJson) {
+                $decoded = json_decode($rawJson, true);
+                $this->assertIsArray($decoded);
+                foreach ($decoded['@graph'] ?? [$decoded] as $node) {
+                    if (($node['@type'] ?? '') === 'NewsArticle') {
+                        $foundNews = true;
+                    } elseif (($node['@type'] ?? '') === 'BreadcrumbList') {
+                        $foundCrumb = true;
+                    } elseif (($node['@type'] ?? '') === 'FAQPage') {
+                        $faqCount += count($node['mainEntity'] ?? []);
+                    }
+                }
+            }
+            $this->assertTrue($foundNews, "NewsArticle JSON-LD missing for {$slug}");
+            $this->assertTrue($foundCrumb, "BreadcrumbList JSON-LD missing for {$slug}");
+            $this->assertSame(6, $faqCount, "Expected 6 FAQ questions for {$slug}");
+        }
     }
 }

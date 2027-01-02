@@ -96,7 +96,7 @@ class SabRenderService
         ],
         [
             'slug' => 'how-to-trade-in-steal-a-brainrot-sab-trading-guide',
-            'title' => 'SAB Trading Guide 2026',
+            'title' => 'SAB Trading Guide',
             'desc' => 'Trade smarter and avoid bad deals',
         ],
         [
@@ -1949,7 +1949,7 @@ class SabRenderService
             $copy['title'] = str_replace('{month}', $monthLabel, $copy['title']);
             $copy['description'] = str_replace('{month}', $monthLabel, $copy['description']);
         }
-        if ($isAdminAbuse) {
+        if ($isAdminAbuse || $isTraits) {
             $adminMonthLabel = \Carbon\CarbonImmutable::now(SabWikiAdminAbuseScheduleService::TIMEZONE)
                 ->locale('en')
                 ->isoFormat('MMM YYYY');
@@ -9701,16 +9701,16 @@ class SabRenderService
         } elseif (! $hasValue && $hasIncome) {
             $title = "{$displayName} Income & Exist Count | Steal a Brainrot";
         } elseif ($hasValue && $hasRarity) {
-            $title = "{$displayName} Exist Count, Value & Rarity 2026 | Steal a Brainrot";
+            $title = "{$displayName} Exist Count, Value & Rarity | Steal a Brainrot";
         } elseif ($hasRarity) {
-            $title = "{$displayName} Exist Count & Rarity 2026 | Steal a Brainrot";
+            $title = "{$displayName} Exist Count & Rarity | Steal a Brainrot";
         } elseif ($hasValue) {
-            $title = "{$displayName} Exist Count & Value 2026 | Steal a Brainrot";
+            $title = "{$displayName} Exist Count & Value | Steal a Brainrot";
         } else {
-            $title = "{$displayName} Exist Count 2026 | Steal a Brainrot";
+            $title = "{$displayName} Exist Count | Steal a Brainrot";
         }
 
-        if (mb_strlen($title) <= 68) {
+        if (mb_strlen($title) <= 60) {
             return $title;
         }
 
@@ -9823,9 +9823,9 @@ class SabRenderService
             $parts[] = 'Value';
         }
         if ($parts === []) {
-            return "{$displayName} 2026 | SAB Calculator";
+            return "{$displayName} | SAB Calculator";
         }
-        return "{$displayName} " . implode(' & ', $parts) . " 2026 | SAB Calculator";
+        return "{$displayName} " . implode(' & ', $parts) . " | SAB Calculator";
     }
 
     private function calculatorItemSeoDescription(string $displayName, ?array $brainrotData): string

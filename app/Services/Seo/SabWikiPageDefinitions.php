@@ -519,7 +519,7 @@ final class SabWikiPageDefinitions
                 ],
             ],
             self::PAGE_WIKI_TRAITS => [
-                'title' => 'Steal a Brainrot Traits List (2026) — All Multipliers',
+                'title' => 'Steal a Brainrot Traits List ({month}) — All Multipliers',
                 'description' => 'Steal a Brainrot traits reference with income and trade value multipliers. Search and sort every tracked trait before trading or calculating W/F/L.',
                 'h1' => 'Steal a Brainrot Traits List',
                 'lead' => 'Search and sort every tracked Steal a Brainrot trait by in-game income multiplier and community trade value multiplier. Compare high-impact traits like Strawberry, Meowl, John Pork, and Skibidi before building a trade.',
