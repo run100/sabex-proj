@@ -29,8 +29,9 @@
     $hasFusionsGuide = !empty($fusionsGuide);
     $hasLuckyBlocksGuide = !empty($luckyBlocksGuide);
     $hasRitualsGuide = !empty($ritualsGuide);
-    $wikiBelowFold = $hasRebirthsGuide || $hasAdminAbuseGuide || $hasMutationsGuide || $hasTraitsGuide || $hasFusionsGuide || $hasLuckyBlocksGuide || $hasRitualsGuide;
-    $hideEmptyCatalog = ($hasMutationsGuide || $hasTraitsGuide || $hasFusionsGuide || $hasLuckyBlocksGuide || $hasRitualsGuide || !empty($rebirthsGuide)) && (int) ($wikiPageTotal ?? 0) === 0;
+    $hasTierListGuide = !empty($tierListGuide);
+    $wikiBelowFold = $hasRebirthsGuide || $hasAdminAbuseGuide || $hasMutationsGuide || $hasTraitsGuide || $hasFusionsGuide || $hasLuckyBlocksGuide || $hasRitualsGuide || $hasTierListGuide;
+    $hideEmptyCatalog = ($hasMutationsGuide || $hasTraitsGuide || $hasFusionsGuide || $hasLuckyBlocksGuide || $hasRitualsGuide || $hasTierListGuide || !empty($rebirthsGuide)) && (int) ($wikiPageTotal ?? 0) === 0;
   @endphp
 
   @if($hasRebirthsGuide)
@@ -59,6 +60,10 @@
 
   @if($hasRitualsGuide)
   @include('seo.sab.partials._wiki-rituals-guide')
+  @endif
+
+  @if($hasTierListGuide)
+  @include('seo.sab.partials._wiki-tier-list-guide')
   @endif
 
   @if(!$hideEmptyCatalog)

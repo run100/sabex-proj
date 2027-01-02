@@ -20,6 +20,8 @@ final class SabWikiPageDefinitions
 
     public const PAGE_WIKI_TRAITS = 'wiki/traits';
 
+    public const PAGE_WIKI_TIER_LIST = 'wiki/tier-list';
+
     /**
      * Cloudflare Pages / Netlify `_redirects` rules. Trailing-slash URLs for
      * shipped pages must be hosted as 301s; Laravel .htaccess does not apply to the static mirror.
@@ -69,6 +71,7 @@ final class SabWikiPageDefinitions
         'admin-abuse' => self::PAGE_WIKI_ADMIN_ABUSE,
         'mutations' => self::PAGE_WIKI_MUTATIONS,
         'traits' => self::PAGE_WIKI_TRAITS,
+        'tier-list' => self::PAGE_WIKI_TIER_LIST,
     ];
 
     /** @var array<string, string> */
@@ -124,6 +127,7 @@ final class SabWikiPageDefinitions
     public static function shippingTopicPageSlugs(): array
     {
         return [
+            self::PAGE_WIKI_TIER_LIST,
             self::PAGE_WIKI_REBIRTHS,
             self::PAGE_WIKI_ADMIN_ABUSE,
             self::PAGE_WIKI_MUTATIONS,
@@ -626,6 +630,35 @@ final class SabWikiPageDefinitions
                     [
                         'question' => 'Where can I check when ritual-friendly events happen?',
                         'answer' => 'Visit the Admin Abuse & Taco Tuesday Wiki page for confirmed developer-hosted event schedules and timezone conversions.',
+                    ],
+                ],
+            ],
+            self::PAGE_WIKI_TIER_LIST => [
+                'title' => 'Steal a Brainrot Tier List ({month}) — Value & Income Tiers',
+                'description' => 'Live Steal a Brainrot (SAB) tier list for {month}: S+ to C rankings split by community Robux trading value and base cash-per-second ($/s) income.',
+                'h1' => 'Steal a Brainrot Tier List — Value & Income Rankings',
+                'lead' => 'Compare live S+ through C Brainrot tiers across two data-backed tracks: player-to-player Robux trade value and base in-game cash per second ($/s). Every tier updates automatically from our stored catalog.',
+                'og_alt' => 'Steal a Brainrot S+ to C tier list for trading value and base income.',
+                'faqs' => [
+                    [
+                        'question' => 'What is the best Brainrot in Steal a Brainrot right now?',
+                        'answer' => 'It depends on your goal: OGs and top Secrets like Headless Horseman and Plant Bros lead trading value and demand, while Strawberry Elephant ($750M/s), Meowl ($700M/s), Skibidi Toilet ($500M/s), and Krampus ($450M/s) lead base cash-per-second income.',
+                    ],
+                    [
+                        'question' => 'Why does this Steal a Brainrot tier list have separate Value and Income rankings?',
+                        'answer' => 'A Brainrot with limited supply or vaulted event scarcity can trade for tens of thousands of Robux even if its base $/s income is lower than newer fusion Secrets. Splitting Trading Value and Base Income prevents bad trades.',
+                    ],
+                    [
+                        'question' => 'How do mutations and traits change a Brainrot tier?',
+                        'answer' => 'High-tier mutations (such as Rainbow 10x or Hacker 14x) and stacked event traits multiply base income and trade value. An A-tier base Brainrot with top mutations can out-earn an unmutated S-tier copy.',
+                    ],
+                    [
+                        'question' => 'How are the S+ through C tier brackets calculated?',
+                        'answer' => 'Trading Value tiers group priced Brainrots from S+ (25,000+ ROBUX) down to C (<250 ROBUX), while Base Income tiers group verified earners from S+ ($300M+/s) down to C (<$1M/s) using live stored catalog data.',
+                    ],
+                    [
+                        'question' => 'How often is the SAB tier list updated?',
+                        'answer' => 'Rankings refresh automatically whenever our SAB Values catalog or verified Brainrot stats sync, so new Secret drops and market shifts appear without waiting for a manual rewrite.',
                     ],
                 ],
             ],

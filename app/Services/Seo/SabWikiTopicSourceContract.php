@@ -70,6 +70,14 @@ final class SabWikiTopicSourceContract
                 'confirmed_lock' => 'manual_update',
                 'status' => 'deferred',
             ],
+            'tier-list' => [
+                'page' => SabWikiPageDefinitions::TOPIC_PAGE_SLUGS['tier-list'],
+                'source_url' => null,
+                'fields' => ['current_value', 'income_per_sec', 'total_exists', 'rarity'],
+                'ttl_hours' => 24,
+                'confirmed_lock' => 'manual_update',
+                'status' => 'deferred',
+            ],
         ];
     }
 

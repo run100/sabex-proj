@@ -396,4 +396,78 @@ class SabSeoTdhAuditTest extends TestCase
             $this->assertSame(6, $faqCount, "Expected 6 FAQ questions for {$slug}");
         }
     }
+
+    public function test_value_list_exposes_income_exist_sorting_and_wiki_tier_list_renders_dual_rankings(): void
+    {
+        config(['sab.hosts.www' => 'www.sabex.lab']);
+        $this->createSeoTables();
+        $this->createTradeTables();
+
+        $site = SeoSite::query()->create([
+            'slug' => SabRenderService::SITE_SLUG,
+            'name' => 'SAB Exist Count',
+            'domain' => 'sabexistcount.com',
+            'base_url' => 'https://sabexistcount.com',
+            'output_path' => '',
+            'settings_json' => [],
+        ]);
+        $game = SeoGame::query()->create([
+            'seo_site_id' => $site->id,
+            'slug' => 'steal-a-brainrot',
+            'name' => 'Steal a Brainrot',
+        ]);
+
+        SeoItem::query()->create([
+            'seo_game_id' => $game->id,
+            'slug' => 'headless-horseman',
+            'name' => 'Headless Horseman',
+            'rarity' => 'OG',
+            'is_listed' => true,
+            'is_publish_html' => true,
+            'total_exists' => 540,
+            'attributes_json' => [
+                'rot_rocks' => [
+                    'robux_value' => 499998,
+                    'base_income' => 550000000,
+                    'base_cost' => 550000000000,
+                    'demand' => 'AMAZING',
+                    'trend' => 'RISING',
+                ],
+            ],
+        ]);
+
+        $vlHtml = (string) $this->get('http://www.sabex.lab/sab-value-list')->assertOk()->getContent();
+        $this->assertStringContainsString('value="income_desc"', $vlHtml);
+        $this->assertStringContainsString('value="exist_asc"', $vlHtml);
+        $this->assertStringContainsString('$550M/s', $vlHtml);
+        $this->assertStringContainsString('540', $vlHtml);
+
+        $esVlHtml = (string) $this->get('http://www.sabex.lab/es/sab-value-list')->assertOk()->getContent();
+        $this->assertStringContainsString('Ingresos ($/s) ↓', $esVlHtml);
+        $this->assertStringContainsString('Existencias', $esVlHtml);
+
+        $this->get('http://www.sabex.lab/steal-a-brainrot-tier-list')
+            ->assertStatus(301)
+            ->assertRedirect('http://www.sabex.lab/wiki/tier-list');
+        $this->get('http://www.sabex.lab/sab-tier-list')
+            ->assertStatus(301)
+            ->assertRedirect('http://www.sabex.lab/wiki/tier-list');
+
+        $tierHtml = (string) $this->get('http://www.sabex.lab/wiki/tier-list')->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/<title>(.*?)<\/title>/s', $tierHtml, $tm));
+        $tierTitle = html_entity_decode($tm[1], ENT_QUOTES | ENT_HTML5);
+        $this->assertStringContainsString('Steal a Brainrot Tier List', $tierTitle);
+        $this->assertLessThanOrEqual(60, mb_strlen($tierTitle));
+        $this->assertStringContainsString('id="trading-value-tier-list"', $tierHtml);
+        $this->assertStringContainsString('id="base-income-tier-list"', $tierHtml);
+        $this->assertStringContainsString('Headless Horseman', $tierHtml);
+        $this->assertStringContainsString('499,998 ROBUX', $tierHtml);
+        $this->assertStringContainsString('$550M/s', $tierHtml);
+
+        $wikiHubHtml = (string) $this->get('http://www.sabex.lab/wiki')->assertOk()->getContent();
+        $this->assertStringContainsString('href="/wiki/tier-list"', $wikiHubHtml);
+
+        $sitemapXml = (string) $this->get('http://www.sabex.lab/sitemaps/main.xml')->assertOk()->getContent();
+        $this->assertStringContainsString('<loc>https://sabexistcount.com/wiki/tier-list</loc>', $sitemapXml);
+    }
 }

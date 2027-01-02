@@ -44,6 +44,7 @@ class SabWikiTopicSourceContractTest extends TestCase
         $this->assertStringContainsString('/wiki/all-fusions/ /wiki/all-fusions 301', $rules);
         $this->assertStringContainsString('/wiki/mutations/ /wiki/mutations 301', $rules);
         $this->assertStringContainsString('/wiki/traits/ /wiki/traits 301', $rules);
+        $this->assertStringContainsString('/wiki/tier-list/ /wiki/tier-list 301', $rules);
         $this->assertStringContainsString('/wiki/all-lucky-blocks/ /wiki/all-lucky-blocks 301', $rules);
         $this->assertStringNotContainsString('/wiki/all-rebirths', $rules);
         $this->assertStringNotContainsString('/all-og-brainrots/ /all-og-brainrots 301', $rules);
@@ -59,6 +60,7 @@ class SabWikiTopicSourceContractTest extends TestCase
         $this->assertContains('admin-abuse', $routable);
         $this->assertContains('mutations', $routable);
         $this->assertContains('traits', $routable);
+        $this->assertContains('tier-list', $routable);
         $this->assertContains('all-fusions', $routable);
         $this->assertContains('rituals', $routable);
         $this->assertSame([], SabWikiPageDefinitions::previewOnlyTopicPageSlugs());
@@ -66,6 +68,7 @@ class SabWikiTopicSourceContractTest extends TestCase
         $this->assertContains(SabWikiPageDefinitions::PAGE_WIKI_RITUALS, SabWikiPageDefinitions::shippingPageSlugs());
         $this->assertContains(SabWikiPageDefinitions::PAGE_WIKI_MUTATIONS, SabWikiPageDefinitions::shippingPageSlugs());
         $this->assertContains(SabWikiPageDefinitions::PAGE_WIKI_TRAITS, SabWikiPageDefinitions::shippingPageSlugs());
+        $this->assertContains(SabWikiPageDefinitions::PAGE_WIKI_TIER_LIST, SabWikiPageDefinitions::shippingPageSlugs());
         $this->assertContains(SabWikiPageDefinitions::PAGE_WIKI_FUSIONS, SabWikiPageDefinitions::shippingPageSlugs());
     }
 }

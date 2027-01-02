@@ -55,6 +55,8 @@ Route::withoutMiddleware($statelessMiddleware)->group(function () use ($localePa
         Route::get('/value-changes', [SabPublicController::class, 'valueChanges']);
         Route::permanentRedirect('/wiki/lucky-blocks', '/wiki/all-lucky-blocks');
         Route::permanentRedirect('/wiki/fusions', '/wiki/all-fusions');
+        Route::permanentRedirect('/steal-a-brainrot-tier-list', '/wiki/tier-list');
+        Route::permanentRedirect('/sab-tier-list', '/wiki/tier-list');
         Route::get('/wiki/{slug}', [SabPublicController::class, 'wikiNestedTopic'])
             ->where('slug', implode('|', array_map(
                 fn (string $slug): string => $slug.'(?:\\.html)?',

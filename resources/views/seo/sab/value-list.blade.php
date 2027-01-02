@@ -72,6 +72,8 @@
   $trendLabelHeading = (string) ($t['value_list_trend_label'] ?? 'Trend');
   $prevLabelHeading = (string) ($t['value_list_prev_label'] ?? 'Previous');
   $changeLabelHeading = (string) ($t['value_list_change_label'] ?? 'Change');
+  $incomeLabelHeading = (string) ($t['value_list_income_label'] ?? 'Income');
+  $existLabelHeading = (string) ($t['value_list_exist_label'] ?? 'Exist Count');
   $openCalculatorLabel = (string) ($t['value_list_open_calculator'] ?? 'Open SAB Trading Calculator');
   $vlCalcHref = $calculatorHref ?? (rtrim((string) ($urlPrefix ?? ''), '/') . '/' . \App\Services\Seo\SabRenderService::PAGE_TRADING_CALCULATOR);
   $vlMutationsHref = $mutationsHref ?? (rtrim((string) ($productUrlPrefix ?? ''), '/') . '/' . \App\Services\Seo\SabWikiPageDefinitions::PAGE_WIKI_MUTATIONS);
@@ -163,6 +165,8 @@
       <select id="brainrot-sort" aria-label="Sort items">
         <option value="value_desc" selected>Value ↓</option>
         <option value="value_asc">Value ↑</option>
+        <option value="income_desc">{{ $incomeLabelHeading }} ($/s) ↓</option>
+        <option value="exist_asc">Rarest ({{ $existLabelHeading }} ↑)</option>
         <option value="name_asc">A–Z</option>
       </select>
       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -229,6 +233,8 @@
       $currentValue = is_numeric($row['cvn'] ?? ($row['currentValue'] ?? null))
         ? (float) ($row['cvn'] ?? $row['currentValue'])
         : null;
+      $incomeLabel = trim((string) ($row['inc'] ?? ($row['baseIncomeLabel'] ?? '')));
+      $existLabel = trim((string) ($row['ec'] ?? ($row['existCountLabel'] ?? '')));
       $tag = $canOpenProduct ? 'a' : 'div';
     @endphp
     <{{ $tag }} class="sab-vl-card"@if($canOpenProduct) href="{{ $productUrl }}"@endif>
@@ -267,6 +273,12 @@
         </div>
       </div>
       <div class="sab-vl-meta">
+        @if($incomeLabel !== '')
+        <div class="sab-vl-meta__row"><span>{{ $incomeLabelHeading }}</span><strong>{{ $incomeLabel }}</strong></div>
+        @endif
+        @if($existLabel !== '')
+        <div class="sab-vl-meta__row"><span>{{ $existLabelHeading }}</span><strong>{{ $existLabel }}</strong></div>
+        @endif
         <div class="sab-vl-meta__row"><span>{{ $prevLabelHeading }}</span><strong>{{ $row['pv'] ?? ($row['previousValueLabel'] ?? '—') }}</strong></div>
         <div class="sab-vl-meta__row">
           <span>{{ $changeLabelHeading }}</span>
@@ -322,6 +334,7 @@
         <tr>
           <th style="padding:0.65rem 0.85rem;border-bottom:1px solid rgba(255,255,255,0.1);"># / Brainrot</th>
           <th style="padding:0.65rem 0.85rem;border-bottom:1px solid rgba(255,255,255,0.1);white-space:nowrap;">{{ $rarityLabelHeading }}</th>
+          <th style="padding:0.65rem 0.85rem;border-bottom:1px solid rgba(255,255,255,0.1);white-space:nowrap;">{{ $incomeLabelHeading }}</th>
           <th style="padding:0.65rem 0.85rem;border-bottom:1px solid rgba(255,255,255,0.1);white-space:nowrap;">Robux Value</th>
           <th style="padding:0.65rem 0.85rem;border-bottom:1px solid rgba(255,255,255,0.1);white-space:nowrap;">{{ $demandLabelHeading }} / {{ $trendLabelHeading }}</th>
         </tr>
@@ -334,6 +347,7 @@
           $tCanLink = (bool) ($tRow['link'] ?? $tRow['canOpenProduct'] ?? false) && $tSlug !== '';
           $tHref = $tCanLink ? rtrim((string) ($productUrlPrefix ?? ''), '/') . '/products/' . $tSlug : '';
           $tVal = is_numeric($tRow['cvn'] ?? ($tRow['currentValue'] ?? null)) ? (float) ($tRow['cvn'] ?? $tRow['currentValue']) : null;
+          $tIncome = trim((string) ($tRow['inc'] ?? ($tRow['baseIncomeLabel'] ?? '')));
           $tRarity = (string) ($tRow['r'] ?? $tRow['rarityLabel'] ?? '—');
           $tDemand = (string) ($tRow['dm'] ?? $tRow['demandLabel'] ?? '—');
           $tTrend = (string) ($tRow['tr'] ?? $tRow['trendLabel'] ?? '—');
@@ -348,6 +362,7 @@
             @endif
           </td>
           <td style="padding:0.6rem 0.85rem;color:#cbd5e1;white-space:nowrap;">{{ $tRarity !== '' ? $tRarity : '—' }}</td>
+          <td style="padding:0.6rem 0.85rem;color:#34d399;font-weight:600;white-space:nowrap;">{{ $tIncome !== '' ? $tIncome : '—' }}</td>
           <td style="padding:0.6rem 0.85rem;color:#c084fc;font-weight:700;white-space:nowrap;">{{ $tVal !== null ? number_format($tVal) : '—' }}</td>
           <td style="padding:0.6rem 0.85rem;color:#94a3b8;white-space:nowrap;">{{ $tDemand }} · {{ $tTrend }}</td>
         </tr>
@@ -379,6 +394,8 @@
     const PREV_LABEL = {!! json_encode($prevLabelHeading, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!};
     const CHANGE_LABEL = {!! json_encode($changeLabelHeading, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!};
     const TREND_LABEL = {!! json_encode($trendLabelHeading, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!};
+    const INCOME_LABEL = {!! json_encode($incomeLabelHeading, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!};
+    const EXIST_LABEL = {!! json_encode($existLabelHeading, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!};
     var DATA_URL = {!! json_encode($valueListDataUrl ?? '', JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!};
     let ALL_ROWS = {!! !empty($valueListDataUrl) ? '[]' : json_encode($ssrRows ?? [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!};
     const INITIAL_VISIBLE = {{ (int) $ssrRenderedCount }};
@@ -480,6 +497,12 @@
       const mutHtml = shown.length
         ? `<div class="sab-vl-muts">${shown.map(m => `<span>${esc(m)}</span>`).join('')}${extra > 0 ? `<span>+${extra}</span>` : ''}</div>`
         : '';
+      const incHtml = row.inc
+        ? `<div class="sab-vl-meta__row"><span>${esc(INCOME_LABEL)}</span><strong>${esc(row.inc)}</strong></div>`
+        : '';
+      const ecHtml = row.ec
+        ? `<div class="sab-vl-meta__row"><span>${esc(EXIST_LABEL)}</span><strong>${esc(row.ec)}</strong></div>`
+        : '';
       return `${tagOpen}
         <div class="sab-vl-card__head">
           <div class="sab-vl-card__thumb">${thumb}</div>
@@ -495,6 +518,8 @@
           </div>
         </div>
         <div class="sab-vl-meta">
+          ${incHtml}
+          ${ecHtml}
           <div class="sab-vl-meta__row"><span>${esc(PREV_LABEL)}</span><strong>${esc(row.pv || '—')}</strong></div>
           <div class="sab-vl-meta__row"><span>${esc(CHANGE_LABEL)}</span><strong class="sab-vl-delta ${cClass}">${esc(row.dl || 'Stable')}${pct}${delta}</strong></div>
           <div class="sab-vl-meta__row"><span>${esc(TREND_LABEL)}</span><strong>${esc(row.tr || '—')}</strong></div>
@@ -507,6 +532,24 @@
       const mode = sortSelect?.value || 'value_desc';
       return rows.slice().sort((a, b) => {
         if (mode === 'name_asc') return String(a.n || '').localeCompare(String(b.n || ''));
+        if (mode === 'income_desc') {
+          const ai = Number(a.incn);
+          const bi = Number(b.incn);
+          const aHasI = Number.isFinite(ai) && ai > 0;
+          const bHasI = Number.isFinite(bi) && bi > 0;
+          if (aHasI !== bHasI) return aHasI ? -1 : 1;
+          if (aHasI && bHasI && bi !== ai) return bi - ai;
+          return String(a.n || '').localeCompare(String(b.n || ''));
+        }
+        if (mode === 'exist_asc') {
+          const ae = Number(a.ecn);
+          const be = Number(b.ecn);
+          const aHasE = Number.isFinite(ae) && ae > 0;
+          const bHasE = Number.isFinite(be) && be > 0;
+          if (aHasE !== bHasE) return aHasE ? -1 : 1;
+          if (aHasE && bHasE && ae !== be) return ae - be;
+          return String(a.n || '').localeCompare(String(b.n || ''));
+        }
         const av = a.cvn;
         const bv = b.cvn;
         const aHas = av !== null && av !== undefined;

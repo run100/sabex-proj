@@ -157,6 +157,8 @@ class SabRenderService
         'value_list_trend_label',
         'value_list_prev_label',
         'value_list_change_label',
+        'value_list_income_label',
+        'value_list_exist_label',
         'value_list_open_calculator',
         'value_list_table_h2',
         'value_list_top10_h2',
@@ -657,6 +659,8 @@ class SabRenderService
         'value_list_trend_label'      => 'Trend',
         'value_list_prev_label'       => 'Previous',
         'value_list_change_label'     => 'Change',
+        'value_list_income_label'     => 'Income',
+        'value_list_exist_label'      => 'Exist Count',
         'value_list_open_calculator'  => 'Open SAB Trading Calculator',
         'value_list_table_h2'         => 'All SAB Values & Brainrot Trading Values',
         'value_list_top10_h2'         => 'Top 10 Highest SAB Values ({month})',
@@ -1904,6 +1908,7 @@ class SabRenderService
         $isFusions = $pageSlug === SabWikiPageDefinitions::PAGE_WIKI_FUSIONS;
         $isLuckyBlocks = $pageSlug === SabWikiPageDefinitions::PAGE_WIKI_LUCKY_BLOCKS;
         $isRituals = $pageSlug === SabWikiPageDefinitions::PAGE_WIKI_RITUALS;
+        $isTierList = $pageSlug === SabWikiPageDefinitions::PAGE_WIKI_TIER_LIST;
         $pageRows = collect($catalog['rows']);
         if ($rarityKey !== null) {
             $pageRows = $pageRows->where('rarityKey', $rarityKey)->values();
@@ -1927,6 +1932,7 @@ class SabRenderService
         $fusionsGuide = $isFusions ? $this->fusionsGuideData() : null;
         $luckyBlocksGuide = $isLuckyBlocks ? $this->luckyBlocksGuideData() : null;
         $ritualsGuide = $isRituals ? $this->ritualsGuideData() : null;
+        $tierListGuide = $isTierList ? $this->tierListGuideData($catalog['rows'] ?? []) : null;
         $adminAbuseUpdates = $isAdminAbuse
             ? $this->adminAbuseUpdatesData($catalog['rows'] ?? [], $urlPrefix)
             : null;
@@ -1949,7 +1955,7 @@ class SabRenderService
             $copy['title'] = str_replace('{month}', $monthLabel, $copy['title']);
             $copy['description'] = str_replace('{month}', $monthLabel, $copy['description']);
         }
-        if ($isAdminAbuse || $isTraits) {
+        if ($isAdminAbuse || $isTraits || $isTierList) {
             $adminMonthLabel = \Carbon\CarbonImmutable::now(SabWikiAdminAbuseScheduleService::TIMEZONE)
                 ->locale('en')
                 ->isoFormat('MMM YYYY');
@@ -1994,7 +2000,13 @@ class SabRenderService
                             'slug' => $row['slug'],
                             'url' => $canonical.'#trait-'.$row['slug'],
                         ], array_slice($traitsGuide['rows'] ?? [], 0, 50))
-                        : $pageRows->all())));
+                        : ($isTierList
+                            ? array_map(fn (array $row): array => [
+                                'name' => $row['name'].' ('.$row['tier'].' Tier)',
+                                'slug' => $row['slug'],
+                                'url' => rtrim($baseUrl, '/').'/products/'.$row['slug'],
+                            ], array_slice($tierListGuide['itemListRows'] ?? [], 0, 30))
+                            : $pageRows->all()))));
         $adminCheckedAt = $adminAbuse && ! empty($adminAbuse['source_checked_at'])
             ? Carbon::parse((string) $adminAbuse['source_checked_at'])
             : null;
@@ -2021,7 +2033,7 @@ class SabRenderService
             ],
             array_filter(
                 $topics,
-                static fn (array $topic): bool => in_array($topic['key'], ['mutations', 'traits', 'fusions', 'lucky-blocks', 'rituals', 'rebirths', 'admin-abuse'], true)
+                static fn (array $topic): bool => in_array($topic['key'], ['tier-list', 'mutations', 'traits', 'fusions', 'lucky-blocks', 'rituals', 'rebirths', 'admin-abuse'], true)
                     && $topic['page'] !== $pageSlug
             ),
         ));
@@ -2078,7 +2090,9 @@ class SabRenderService
                         ? number_format(count($mutationsGuide['rows'] ?? [])).' mutations · Income 1x–14x · Updated '.($mutationsGuide['syncedLabel'] ?? 'Unknown')
                         : ($isTraits
                             ? number_format(count($traitsGuide['rows'] ?? [])).' traits · Max '.($traitsGuide['maxIncomeLabel'] ?? '—').' · Updated '.($traitsGuide['syncedLabel'] ?? 'Unknown')
-                            : number_format($pageRows->count()).' confirmed items · Updated '.($wikiUpdatedAt?->copy()->setTimezone('America/Los_Angeles')->locale('en')->isoFormat('MMM D, YYYY') ?: 'Unknown')))),
+                            : ($isTierList
+                                ? number_format((int) ($tierListGuide['valuedTotal'] ?? 0)).' priced · '.number_format((int) ($tierListGuide['incomeTotal'] ?? 0)).' income-ranked · Updated '.($wikiUpdatedAt?->copy()->setTimezone('America/Los_Angeles')->locale('en')->isoFormat('MMM D, YYYY') ?: 'Unknown')
+                                : number_format($pageRows->count()).' confirmed items · Updated '.($wikiUpdatedAt?->copy()->setTimezone('America/Los_Angeles')->locale('en')->isoFormat('MMM D, YYYY') ?: 'Unknown'))))),
             'rebirthsGuide' => $isRebirthGuide,
             'rebirths' => $rebirths,
             'mutationsGuide' => $mutationsGuide,
@@ -2086,6 +2100,7 @@ class SabRenderService
             'fusionsGuide' => $fusionsGuide,
             'luckyBlocksGuide' => $luckyBlocksGuide,
             'ritualsGuide' => $ritualsGuide,
+            'tierListGuide' => $tierListGuide,
             'rebirth19NewsHref' => $isRebirthGuide
                 ? rtrim($urlPrefix, '/').'/news/'.($rebirths['rebirth_19_news_slug'] ?? '')
                 : null,
@@ -3226,6 +3241,107 @@ class SabRenderService
                 'label' => 'Traits',
                 'description' => 'Searchable Steal a Brainrot traits table comparing income and trade value multipliers.',
             ],
+            [
+                'key' => 'tier-list',
+                'id' => 'tier-list',
+                'page' => SabWikiPageDefinitions::TOPIC_PAGE_SLUGS['tier-list'],
+                'label' => 'Tier List',
+                'description' => 'Live S+ to C Steal a Brainrot rankings split by community Robux trade value and base $/s income.',
+            ],
+        ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return array{
+     *     valuedTotal: int,
+     *     incomeTotal: int,
+     *     valueTiers: list<array<string, mixed>>,
+     *     incomeTiers: list<array<string, mixed>>,
+     *     itemListRows: list<array{name: string, slug: string, tier: string}>
+     * }
+     */
+    private function tierListGuideData(array $rows): array
+    {
+        $valued = array_values(array_filter(
+            $rows,
+            static fn (array $r): bool => is_numeric($r['tradeValue'] ?? null) && (float) $r['tradeValue'] > 0
+        ));
+        usort($valued, static fn (array $a, array $b): int => ((float) $b['tradeValue'] <=> (float) $a['tradeValue']) ?: strcasecmp((string) ($a['name'] ?? ''), (string) ($b['name'] ?? '')));
+
+        $incomeRanked = array_values(array_filter(
+            $rows,
+            static fn (array $r): bool => is_numeric($r['income'] ?? null) && (float) $r['income'] > 0
+        ));
+        usort($incomeRanked, static fn (array $a, array $b): int => ((float) $b['income'] <=> (float) $a['income']) ?: strcasecmp((string) ($a['name'] ?? ''), (string) ($b['name'] ?? '')));
+
+        $palette = [
+            'S+' => ['bg' => 'rgba(244,63,94,0.2)', 'fg' => '#fda4af', 'border' => 'rgba(244,63,94,0.45)'],
+            'S' => ['bg' => 'rgba(245,158,11,0.2)', 'fg' => '#fcd34d', 'border' => 'rgba(245,158,11,0.45)'],
+            'A' => ['bg' => 'rgba(168,85,247,0.2)', 'fg' => '#d8b4fe', 'border' => 'rgba(168,85,247,0.45)'],
+            'B' => ['bg' => 'rgba(34,211,238,0.18)', 'fg' => '#67e8f9', 'border' => 'rgba(34,211,238,0.4)'],
+            'C' => ['bg' => 'rgba(148,163,184,0.16)', 'fg' => '#cbd5e1', 'border' => 'rgba(148,163,184,0.35)'],
+        ];
+
+        $valueDefs = [
+            ['tier' => 'S+', 'label' => 'Apex Trophy & Flagship Collectibles', 'criteria' => '25,000+ ROBUX', 'match' => static fn (float $v): bool => $v >= 25_000],
+            ['tier' => 'S', 'label' => 'High-End Trading Anchors', 'criteria' => '5,000 - 24,999 ROBUX', 'match' => static fn (float $v): bool => $v >= 5_000 && $v < 25_000],
+            ['tier' => 'A', 'label' => 'Core Mid-High Secrets & Limiteds', 'criteria' => '1,000 - 4,999 ROBUX', 'match' => static fn (float $v): bool => $v >= 1_000 && $v < 5_000],
+            ['tier' => 'B', 'label' => 'Active Mid-Tier Trade Units', 'criteria' => '250 - 999 ROBUX', 'match' => static fn (float $v): bool => $v >= 250 && $v < 1_000],
+            ['tier' => 'C', 'label' => 'Entry & Filler Trade Units', 'criteria' => 'Under 250 ROBUX', 'match' => static fn (float $v): bool => $v < 250],
+        ];
+
+        $valueTiers = [];
+        $itemListRows = [];
+        foreach ($valueDefs as $def) {
+            $matched = array_values(array_filter($valued, static fn (array $r): bool => ($def['match'])((float) $r['tradeValue'])));
+            $topSlice = array_slice($matched, 0, 15);
+            foreach ($topSlice as $itemRow) {
+                if (count($itemListRows) < 30 && ! empty($itemRow['slug'])) {
+                    $itemListRows[] = [
+                        'name' => (string) $itemRow['name'],
+                        'slug' => (string) $itemRow['slug'],
+                        'tier' => $def['tier'],
+                    ];
+                }
+            }
+            $valueTiers[] = [
+                'tier' => $def['tier'],
+                'label' => $def['label'],
+                'criteria' => $def['criteria'],
+                'totalCount' => count($matched),
+                'rows' => $topSlice,
+                ...$palette[$def['tier']],
+            ];
+        }
+
+        $incomeDefs = [
+            ['tier' => 'S+', 'label' => 'Endgame Hyper-Earners', 'criteria' => '$300M+/s Base Income', 'match' => static fn (float $i): bool => $i >= 300_000_000],
+            ['tier' => 'S', 'label' => 'Top Conveyor & Event Secrets', 'criteria' => '$100M/s - $299.9M/s', 'match' => static fn (float $i): bool => $i >= 100_000_000 && $i < 300_000_000],
+            ['tier' => 'A', 'label' => 'Late-Game Base Builders', 'criteria' => '$20M/s - $99.9M/s', 'match' => static fn (float $i): bool => $i >= 20_000_000 && $i < 100_000_000],
+            ['tier' => 'B', 'label' => 'Mid-Game Rebirth Grinders', 'criteria' => '$1M/s - $19.9M/s', 'match' => static fn (float $i): bool => $i >= 1_000_000 && $i < 20_000_000],
+            ['tier' => 'C', 'label' => 'Starter & Early Progression Units', 'criteria' => 'Under $1M/s', 'match' => static fn (float $i): bool => $i < 1_000_000],
+        ];
+
+        $incomeTiers = [];
+        foreach ($incomeDefs as $def) {
+            $matched = array_values(array_filter($incomeRanked, static fn (array $r): bool => ($def['match'])((float) $r['income'])));
+            $incomeTiers[] = [
+                'tier' => $def['tier'],
+                'label' => $def['label'],
+                'criteria' => $def['criteria'],
+                'totalCount' => count($matched),
+                'rows' => array_slice($matched, 0, 15),
+                ...$palette[$def['tier']],
+            ];
+        }
+
+        return [
+            'valuedTotal' => count($valued),
+            'incomeTotal' => count($incomeRanked),
+            'valueTiers' => $valueTiers,
+            'incomeTiers' => $incomeTiers,
+            'itemListRows' => $itemListRows,
         ];
     }
 
@@ -6262,6 +6378,8 @@ class SabRenderService
                 ? self::productPublicSlug((string) ($item->slug ?? ''))
                 : '';
             $cvn = $row['currentValue'] ?? null;
+            $incn = $row['baseIncome'] ?? null;
+            $ecn = $row['existCount'] ?? null;
             $rows[] = [
                 'n' => (string) ($row['name'] ?? ''),
                 's' => $slug,
@@ -6269,6 +6387,10 @@ class SabRenderService
                 'link' => ! empty($row['canOpenProduct']) ? 1 : 0,
                 'cv' => (string) ($row['currentValueLabel'] ?? '—'),
                 'cvn' => is_numeric($cvn) ? (float) $cvn : null,
+                'inc' => (string) ($row['baseIncomeLabel'] ?? ''),
+                'incn' => is_numeric($incn) && (float) $incn > 0 ? (float) $incn : null,
+                'ec' => (string) ($row['existCountLabel'] ?? ''),
+                'ecn' => is_numeric($ecn) && (int) $ecn > 0 ? (int) $ecn : null,
                 'pv' => (string) ($row['previousValueLabel'] ?? '—'),
                 'd' => (string) ($row['direction'] ?? 'stable'),
                 'dl' => (string) ($row['directionLabel'] ?? 'Stable'),
@@ -6350,6 +6472,16 @@ class SabRenderService
                     ->filter()
                     ->implode(' ');
 
+                $resolvedBaseIncome = SabCanonicalValueResolver::resolveItemBaseIncome($item);
+                $baseIncome = $resolvedBaseIncome > 0 ? $resolvedBaseIncome : null;
+                $baseIncomeLabel = $baseIncome !== null
+                    ? (string) (self::formatItemGameMoney($baseIncome, true) ?? '')
+                    : '';
+                $existCount = $item->total_exists !== null && (int) $item->total_exists > 0
+                    ? (int) $item->total_exists
+                    : null;
+                $existCountLabel = $existCount !== null ? number_format($existCount) : '';
+
                 $searchBlob = implode(' ', array_filter([
                     $item->name,
                     $rarityKey,
@@ -6360,6 +6492,8 @@ class SabRenderService
                     $currentValue !== null ? number_format((float) $currentValue, 0, '', '') : null,
                     $previousValue !== null ? (string) (int) round($previousValue) : null,
                     $previousValue !== null ? number_format((float) $previousValue, 0, '', '') : null,
+                    $baseIncomeLabel,
+                    $existCountLabel,
                     $direction,
                     $demand,
                     $trend,
@@ -6375,6 +6509,10 @@ class SabRenderService
                     'productUrl' => $canOpenProduct ? rtrim($urlPrefix, '/') . '/products/' . $productSlug : null,
                     'currentValue' => $currentValue,
                     'currentValueLabel' => $currentValue !== null ? number_format($currentValue) : '—',
+                    'baseIncome' => $baseIncome,
+                    'baseIncomeLabel' => $baseIncomeLabel,
+                    'existCount' => $existCount,
+                    'existCountLabel' => $existCountLabel,
                     'previousValue' => $previousValue,
                     'previousValueLabel' => $previousValue !== null ? number_format($previousValue) : '—',
                     'direction' => $direction,
@@ -9196,6 +9334,8 @@ class SabRenderService
             'value_list_trend_label' => 'Tendencia',
             'value_list_prev_label' => 'Anterior',
             'value_list_change_label' => 'Cambio',
+            'value_list_income_label' => 'Ingresos',
+            'value_list_exist_label' => 'Existencias',
             'value_list_open_calculator' => 'Abrir Calculadora SAB',
         ],
         'pt' => [
@@ -9218,6 +9358,8 @@ class SabRenderService
             'value_list_trend_label' => 'Tendência',
             'value_list_prev_label' => 'Anterior',
             'value_list_change_label' => 'Variação',
+            'value_list_income_label' => 'Renda',
+            'value_list_exist_label' => 'Existências',
             'value_list_open_calculator' => 'Abrir Calculadora SAB',
         ],
         'fr' => [
@@ -9239,6 +9381,8 @@ class SabRenderService
             'value_list_trend_label' => 'Tendance',
             'value_list_prev_label' => 'Précédent',
             'value_list_change_label' => 'Variation',
+            'value_list_income_label' => 'Revenu',
+            'value_list_exist_label' => 'Existences',
             'value_list_open_calculator' => 'Ouvrir le Calculateur SAB',
         ],
         'de' => [
@@ -9259,6 +9403,8 @@ class SabRenderService
             'value_list_trend_label' => 'Trend',
             'value_list_prev_label' => 'Vorher',
             'value_list_change_label' => 'Änderung',
+            'value_list_income_label' => 'Einkommen',
+            'value_list_exist_label' => 'Bestand',
             'value_list_open_calculator' => 'SAB Rechner öffnen',
         ],
         'pl' => [
@@ -9279,6 +9425,8 @@ class SabRenderService
             'value_list_trend_label' => 'Trend',
             'value_list_prev_label' => 'Poprzednio',
             'value_list_change_label' => 'Zmiana',
+            'value_list_income_label' => 'Dochód',
+            'value_list_exist_label' => 'Liczba sztuk',
             'value_list_open_calculator' => 'Otwórz Kalkulator SAB',
         ],
         'ru' => [
@@ -9299,6 +9447,8 @@ class SabRenderService
             'value_list_trend_label' => 'Тренд',
             'value_list_prev_label' => 'Ранее',
             'value_list_change_label' => 'Изменение',
+            'value_list_income_label' => 'Доход',
+            'value_list_exist_label' => 'Тираж',
             'value_list_open_calculator' => 'Открыть калькулятор SAB',
         ],
         'tr' => [
@@ -9319,6 +9469,8 @@ class SabRenderService
             'value_list_trend_label' => 'Trend',
             'value_list_prev_label' => 'Önceki',
             'value_list_change_label' => 'Değişim',
+            'value_list_income_label' => 'Gelir',
+            'value_list_exist_label' => 'Mevcut Adet',
             'value_list_open_calculator' => 'SAB Hesaplayıcıyı Aç',
         ],
     ];

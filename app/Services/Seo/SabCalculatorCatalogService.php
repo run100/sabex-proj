@@ -120,6 +120,7 @@ class SabCalculatorCatalogService
                     || data_get($item->attributes_json, 'market_model') !== null
                     || (! $manualCleared && data_get($item->attributes_json, 'manual_valuation') !== null);
                 if ((bool) $item->is_listed && ($hasValuationAttrs || $hasSourceValue)) {
+                    $resolvedBaseIncome = SabCanonicalValueResolver::resolveItemBaseIncome($item);
                     $valueListSourceRows[] = [
                         'slug' => (string) $item->slug,
                         'name' => (string) $item->name,
@@ -128,6 +129,8 @@ class SabCalculatorCatalogService
                         'is_publish_html' => (bool) ($item->is_publish_html ?? false),
                         'image' => SabRenderService::listingImageSrc($item),
                         'currentValue' => SabCanonicalValueResolver::resolveItemRobuxValue($item, $baseCurrentValue, true),
+                        'baseIncome' => $resolvedBaseIncome > 0 ? $resolvedBaseIncome : null,
+                        'existCount' => $item->total_exists !== null && (int) $item->total_exists > 0 ? (int) $item->total_exists : null,
                         'currentDemand' => (string) ($baseCurrentValue?->demand ?? ''),
                         'demand' => SabCanonicalValueResolver::resolveItemDemand($item, $baseCurrentValue),
                         'trend' => SabCanonicalValueResolver::resolveItemTrend($item),
@@ -367,6 +370,16 @@ class SabCalculatorCatalogService
                 ]);
                 $canOpenProduct = SabRenderService::shouldLinkProduct($item);
                 $name = (string) (($sourceRow['name'] ?? '') ?: $slug);
+                $baseIncome = is_numeric($sourceRow['baseIncome'] ?? null) && (float) $sourceRow['baseIncome'] > 0
+                    ? (float) $sourceRow['baseIncome']
+                    : null;
+                $baseIncomeLabel = $baseIncome !== null
+                    ? (string) (SabRenderService::formatItemGameMoney($baseIncome, true) ?? '')
+                    : '';
+                $existCount = is_numeric($sourceRow['existCount'] ?? null) && (int) $sourceRow['existCount'] > 0
+                    ? (int) $sourceRow['existCount']
+                    : null;
+                $existCountLabel = $existCount !== null ? number_format($existCount) : '';
                 $search = implode(' ', array_filter([
                     $name,
                     $rarityKey,
@@ -376,6 +389,8 @@ class SabCalculatorCatalogService
                     $currentValue !== null ? number_format($currentValue, 0, '', '') : null,
                     $previousValue !== null ? (string) (int) round($previousValue) : null,
                     $previousValue !== null ? number_format($previousValue, 0, '', '') : null,
+                    $baseIncomeLabel,
+                    $existCountLabel,
                     $direction,
                     $demand,
                     $trend,
@@ -389,6 +404,10 @@ class SabCalculatorCatalogService
                     'link' => $canOpenProduct ? 1 : 0,
                     'cv' => $currentValue !== null ? number_format($currentValue) : '—',
                     'cvn' => $currentValue,
+                    'inc' => $baseIncomeLabel,
+                    'incn' => $baseIncome,
+                    'ec' => $existCountLabel,
+                    'ecn' => $existCount,
                     'pv' => $previousValue !== null ? number_format($previousValue) : '—',
                     'd' => $direction,
                     'dl' => match ($direction) {

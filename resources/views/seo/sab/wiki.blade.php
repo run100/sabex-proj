@@ -16,6 +16,7 @@
     <div class="sab-wiki-hub">
       <a href="#newest"><strong>Newest</strong><span>{{ number_format(count($wikiNewest ?? [])) }} added in the last 14 days</span></a>
       <a href="{{ $allBrainrotsHref }}"><strong>All Brainrots</strong><span>{{ number_format($wikiTotal) }} published items by rarity</span></a>
+      <a href="{{ $urlPrefix }}/wiki/tier-list"><strong>Tier List (S+ to C)</strong><span>Live Robux trading value tiers and base $/s income rankings</span></a>
       <a href="{{ $rebirthsHref }}"><strong>Rebirth List</strong><span>All 19 Rebirth requirements, rewards, and max Rebirth</span></a>
       <a href="{{ $urlPrefix }}/wiki/admin-abuse"><strong>Admin Abuse &amp; Taco Tuesday</strong><span>Next confirmed time, timezone conversion, countdown, and event FAQ</span></a>
       <a href="{{ $urlPrefix }}/wiki/mutations"><strong>Mutations List</strong><span>All 17 mutations comparing income (1x–14x) and trade value multipliers</span></a>
