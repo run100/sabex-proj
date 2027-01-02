@@ -1,9 +1,11 @@
 <?php
 
 use App\Http\Controllers\Seo\SabCalculatorCatalogController;
+use App\Http\Controllers\Seo\SabEmailSubscriptionController;
 use App\Http\Controllers\Seo\SabExistCountController;
 use App\Http\Controllers\Seo\SabWikiCatalogController;
 use App\Http\Controllers\Seo\SabPublicController;
+use App\Http\Middleware\TradeApiNoIndex;
 use App\Services\Seo\SabRenderService;
 use App\Services\Seo\SabWikiPageDefinitions;
 use Illuminate\Support\Facades\Route;
@@ -41,6 +43,12 @@ Route::withoutMiddleware($statelessMiddleware)->group(function () use ($localePa
             'version' => '[a-z0-9][a-z0-9-]*',
             'chunk' => '[0-9]{2}',
         ]);
+
+    Route::middleware([TradeApiNoIndex::class, 'cache.private', 'throttle:30,1'])->group(function (): void {
+        Route::get('/email-subscriptions/confirm', [SabEmailSubscriptionController::class, 'confirm']);
+        Route::get('/email-subscriptions/unsubscribe', [SabEmailSubscriptionController::class, 'showUnsubscribe']);
+        Route::post('/email-subscriptions/unsubscribe', [SabEmailSubscriptionController::class, 'unsubscribe']);
+    });
 
     Route::middleware('cache.public.seo')->group(function () use ($localePattern): void {
         Route::get('/robots.txt', [SabPublicController::class, 'robots']);

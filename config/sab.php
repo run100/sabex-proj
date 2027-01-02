@@ -25,4 +25,6 @@ return [
     'admin_abuse_sync_token' => (string) env('SAB_ADMIN_ABUSE_SYNC_TOKEN', ''),
     'admin_abuse_push_url' => (string) env('SAB_ADMIN_ABUSE_PUSH_URL', ''),
     'news_push_url' => (string) env('SAB_NEWS_PUSH_URL', ''),
+    'email_subscribers_path' => (string) env('SAB_EMAIL_SUBSCRIBERS_PATH', storage_path('app/seo/sab-subscribers.json')),
+    'email_deliveries_path' => (string) env('SAB_EMAIL_DELIVERIES_PATH', storage_path('app/seo/sab-email-deliveries.json')),
 ];

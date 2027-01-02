@@ -74,6 +74,12 @@
         </div>
       </section>
 
+      @include('seo.sab.partials._email-subscribe-card', [
+        'subscribeSource' => '/steal-a-brainrot-codes',
+        'subscribeTitle' => 'Get Instant Alerts When New SAB Codes Drop',
+        'subscribeLead' => 'Limited-stock and riddle codes expire fast during Saturday Admin Abuse. Get notified when verified codes and major patches go live.',
+      ])
+
       <section id="dlc-codes" class="sab-codes-section">
         <h2>{{ $c['dlc_title'] }}</h2>
         <p class="sab-codes-lede">{{ $randomDlc['description'] }}</p>

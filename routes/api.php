@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\InternalAdminAbuseSyncController;
 use App\Http\Controllers\Api\InternalNewsSyncController;
+use App\Http\Controllers\Seo\SabEmailSubscriptionController;
 use App\Http\Controllers\Trades\Api\BrainrotController;
 use App\Http\Controllers\Trades\Api\JoinRequestController;
 use App\Http\Controllers\Trades\Api\MeController;
@@ -14,6 +15,9 @@ use App\Support\TradePaths;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware([TradeApiNoIndex::class, 'cache.private'])->prefix('api/v1')->group(static function (): void {
+    Route::post('/email-subscriptions', [SabEmailSubscriptionController::class, 'store'])
+        ->middleware('throttle:20,1');
+
     Route::get('/brainrots/search', [BrainrotController::class, 'search'])
         ->middleware('throttle:trades-search');
 

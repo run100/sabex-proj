@@ -155,6 +155,12 @@
   </p>
 </section>
 
+@include('seo.sab.partials._email-subscribe-card', [
+  'subscribeSource' => '/wiki/admin-abuse',
+  'subscribeTitle' => 'Get Admin Abuse & Early Bird Email Alerts',
+  'subscribeLead' => 'Never miss a Saturday update, Taco Tuesday, or 60-minute Early Bird Secret Lucky Block drop. Free email alerts with 1-click unsubscribe.',
+])
+
 <section class="sab-wiki-panel" id="early-bird-and-schedule-shifts" aria-labelledby="early-bird-shifts-title">
   <h2 id="early-bird-shifts-title">Early Bird Drops, New Year's &amp; Holiday Schedule Shifts</h2>
   <p>Standard weekly times can expand with pre-event warm-up drops, major holiday rotations, or surprise mini-events. Unconfirmed dates are omitted from the countdown cards until verified.</p>

@@ -4,6 +4,8 @@ use App\Models\SeoNewsArticle;
 use App\Models\SeoSite;
 use App\Services\Seo\HtmlSanitizerService;
 use App\Services\Seo\SabCalculatorCatalogService;
+use App\Services\Seo\SabEmailBroadcastService;
+use App\Services\Seo\SabEmailSubscriptionStore;
 use App\Services\Seo\SabExistCountCatalogService;
 use App\Services\Seo\SabGeoflowFileSyncService;
 use App\Services\Seo\SabRenderService;
@@ -498,3 +500,60 @@ Artisan::command('seo:sab-news-upsert {path : Path to news article JSON payload}
 
     return 0;
 })->purpose('Idempotently upsert a SAB news article from a JSON file and bust sitemap/wiki caches');
+
+Artisan::command('seo:sab-email-stats', function () {
+    $stats = app(SabEmailSubscriptionStore::class)->stats();
+    $this->info('SAB Email Subscribers (JSON Store)');
+    $this->line('total='.$stats['total'].' active='.$stats['active'].' unsubscribed='.$stats['unsubscribed']);
+    foreach ($stats['by_topic'] as $topic => $count) {
+        $this->line('  topic['.$topic.']='.$count);
+    }
+
+    return 0;
+})->purpose('Show SAB email subscriber counts by status and topic from the JSON ledger');
+
+Artisan::command(
+    'seo:sab-email-send {topic : admin_abuse, codes_news, or values_digest} {--campaign=} {--subject=} {--headline=} {--intro=} {--cta-url=} {--cta-label=} {--news-slug=} {--auto-window-minutes=0} {--limit=0} {--dry-run}',
+    function () {
+        try {
+            $result = app(SabEmailBroadcastService::class)->sendTopicBroadcast(
+                (string) $this->argument('topic'),
+                [
+                    'campaign' => (string) ($this->option('campaign') ?? ''),
+                    'subject' => (string) ($this->option('subject') ?? ''),
+                    'headline' => (string) ($this->option('headline') ?? ''),
+                    'intro' => (string) ($this->option('intro') ?? ''),
+                    'cta_url' => (string) ($this->option('cta-url') ?? ''),
+                    'cta_label' => (string) ($this->option('cta-label') ?? ''),
+                    'news_slug' => (string) ($this->option('news-slug') ?? ''),
+                    'auto_window_minutes' => (int) ($this->option('auto-window-minutes') ?? 0),
+                    'limit' => (int) ($this->option('limit') ?? 0),
+                    'dry_run' => (bool) $this->option('dry-run'),
+                ],
+            );
+        } catch (\Throwable $e) {
+            $this->error($e->getMessage());
+
+            return 1;
+        }
+
+        if ($result['skipped_reason'] !== null) {
+            $this->line('Skipped: '.$result['skipped_reason']);
+
+            return 0;
+        }
+
+        $this->info(sprintf(
+            '%s topic=%s campaign=%s matched=%d sent=%d skipped_duplicate=%d failed=%d',
+            $result['dry_run'] ? '[DRY-RUN] SAB broadcast' : 'SAB broadcast completed:',
+            $result['topic'],
+            $result['campaign_key'],
+            $result['matched_subscribers'],
+            $result['sent'],
+            $result['skipped_duplicate'],
+            $result['failed'],
+        ));
+
+        return $result['failed'] > 0 && $result['sent'] === 0 ? 1 : 0;
+    }
+)->purpose('Send idempotent topic email alerts to confirmed SAB subscribers via Resend');

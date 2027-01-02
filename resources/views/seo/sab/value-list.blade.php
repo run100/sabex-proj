@@ -373,6 +373,12 @@
 </section>
 @endif
 
+@include('seo.sab.partials._email-subscribe-card', [
+  'subscribeSource' => '/sab-value-list',
+  'subscribeTitle' => 'Subscribe to SAB Values & Update Alerts',
+  'subscribeLead' => 'Track weekly Robux value gainers, drops, new Secret Brainrots, and upcoming Admin Abuse windows by email.',
+])
+
 <section id="faq" class="mb-16 scroll-mt-20">
   <h2 class="text-xl font-black text-slate-100 mb-4">{{ $t['value_list_faq_h2'] ?? 'Steal a Brainrot Value List FAQ' }}</h2>
   <div class="grid gap-4 md:grid-cols-2">

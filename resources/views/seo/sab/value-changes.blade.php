@@ -173,6 +173,12 @@
   </p>
 </section>
 
+@include('seo.sab.partials._email-subscribe-card', [
+  'subscribeSource' => '/value-changes',
+  'subscribeTitle' => 'Get Weekly SAB Value Movers & Drop Alerts',
+  'subscribeLead' => 'Receive a clean digest of the biggest Steal a Brainrot gainers, drops, and live Admin Abuse event reminders.',
+])
+
 <section id="faq" class="mb-16 scroll-mt-20 mt-10">
   <h2 class="text-xl font-black text-slate-100 mb-4">Frequently Asked Questions</h2>
   <div class="grid gap-4 md:grid-cols-2">

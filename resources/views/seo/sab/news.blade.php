@@ -88,6 +88,12 @@
       </button>
     </div>
     @endif
+
+    @include('seo.sab.partials._email-subscribe-card', [
+      'subscribeSource' => $hrefNewsIndex . '/' . ($article->slug ?? ''),
+      'subscribeTitle' => 'Get Steal a Brainrot Update & Admin Abuse Alerts',
+      'subscribeLead' => 'Stay ahead of major patches, verified redeem codes, Early Bird Admin Abuse windows, and weekly SAB Values movers.',
+    ])
   </article>
 
   @include('seo.sab.partials._news-sidebar')
